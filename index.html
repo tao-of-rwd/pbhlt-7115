@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PBHLT 7115 · Causal Methods in Public Health | The Tao of RWD</title>
-  <meta name="description" content="PBHLT 7115: Causal Methods in Public Health, a University of Utah graduate course by Andy Wilson published free and open: slides, study guides, R and Python labs, interactive primers, and Causal Navigator checkpoints." />
+  <title>PBHLT 7115 · Causal Methods in Public Health | University of Utah Course Companion</title>
+  <meta name="description" content="Official Spring 2027 course companion and open courseware hub for PBHLT 7115: Causal Methods in Public Health at the University of Utah, taught by Andy Wilson." />
+  <link rel="icon" type="image/png" href="site/utah-helix.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet" />
@@ -16,13 +17,18 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand-group">
+        <span class="utah-lockup">
+          <img src="site/utah-helix.png" alt="University of Utah Health mark" class="utah-helix-mark" width="28" height="24" />
+          <span class="course-crumb"><strong>PBHLT 7115</strong> &middot; University of Utah</span>
+        </span>
+        <span class="brand-divider" aria-hidden="true"></span>
         <a class="wordmark" href="https://www.tao-rwd.com" target="_blank" rel="noopener noreferrer" aria-label="The Tao of RWD">
           <span class="wm-tao">tao</span><span class="wm-of">of</span><span class="wm-rwd">RWD</span>
         </a>
-        <span class="course-crumb">PBHLT 7115 &middot; University of Utah</span>
       </div>
       <nav class="header-nav" aria-label="Primary">
         <ul>
+          <li><a href="#companion">Spring 2027 &amp; Canvas</a></li>
           <li><a href="#roadmap">8-Step Roadmap</a></li>
           <li><a href="#arc">Semester Arc</a></li>
           <li><a href="#sessions">Sessions</a></li>
@@ -37,8 +43,13 @@
   <main id="main-content">
     <section class="hero-band" aria-labelledby="course-title">
       <div class="container">
-        <p class="eyebrow">PBHLT 7115 &middot; University of Utah &middot; Spring 2027</p>
-        <h1 id="course-title">Causal Methods in Public Health</h1>
+        <div class="hero-institution-row">
+          <div>
+            <p class="eyebrow utah-eyebrow">Department of Population Health Sciences &middot; PBHLT 7115-001 &middot; Spring 2027 Companion</p>
+            <h1 id="course-title">Causal Methods in Public Health</h1>
+          </div>
+          <img src="site/utah-wordmark.png" alt="The University of Utah" class="utah-hero-wordmark" width="148" height="101" />
+        </div>
         <p class="hero-lede dropcap" id="course-lede">
           A graduate course on asking causal questions of real-world data and answering them honestly: from counterfactuals, DAGs, and the 8-step Causal Roadmap, through propensity scores, G-computation, TMLE, Double ML, and instrumental variables, to longitudinal ICU treatment strategies, causal price-elastic recourse (CAPRE), and quasi-experimental policy designs on live PopHIVE streams.
         </p>
@@ -46,29 +57,45 @@
         <dl class="facts-strip">
           <div>
             <dt>Instructor</dt>
-            <dd>Andy Wilson</dd>
+            <dd>Andy Wilson, Ph.D., MSTAT</dd>
           </div>
           <div>
-            <dt>Structure</dt>
-            <dd id="fact-structure">15 instructional weeks &middot; 29 sessions &middot; 6 Navigator checkpoints</dd>
+            <dt>Term &amp; Structure</dt>
+            <dd id="fact-structure">Spring 2027 &middot; 15 weeks &middot; 29 sessions &middot; 6 checkpoints</dd>
           </div>
           <div>
             <dt>Computing Stack</dt>
             <dd>R &amp; Python &middot; Base-R SCMs, Credence, TMLE/LTMLE/LMTP, CAPRE &amp; PopHIVE MCP</dd>
           </div>
           <div>
-            <dt>Open Access</dt>
-            <dd>Free &amp; public &middot; CC BY 4.0 prose, MIT code, zero logins</dd>
+            <dt>Course Access</dt>
+            <dd>U of U Canvas Companion &amp; Open Courseware (zero logins)</dd>
           </div>
         </dl>
 
+        <div class="companion-callout" id="companion" aria-label="How University of Utah students and public learners use this site">
+          <div class="companion-col">
+            <p class="companion-kicker utah-kicker">University of Utah Spring 2027 Students (PBHLT 7115)</p>
+            <p class="companion-body">
+              Use this living companion alongside <a href="https://utah.instructure.com" target="_blank" rel="noopener noreferrer">University of Utah Canvas</a>. Canvas hosts official announcements, assignment and checkpoint uploads, individualized feedback, the gradebook, and the take-home midterm. This hub provides capabilities beyond Canvas: interactive browser primers, the filterable 8-step Roadmap matrix, one-click slide decks and study guides, runnable R/Python workshops, and direct links to <a href="https://navigator.tao-rwd.com" target="_blank" rel="noopener noreferrer">Causal Navigator</a>.
+            </p>
+          </div>
+          <div class="companion-col">
+            <p class="companion-kicker">Open Learners &amp; Colleagues Worldwide</p>
+            <p class="companion-body" id="course-access">
+              Open to everyone, free, with no account required. Slides, study guides, reproducible R and Python labs, interactive primers, and student homework prompts are published session by session; exam and homework answer keys remain offline.
+            </p>
+          </div>
+        </div>
+
         <div class="hero-access-row">
-          <p class="access-copy" id="course-access">
-            Open to everyone, free, with no account required. Slides, study guides, reproducible R and Python labs, interactive primers, and student homework prompts are published session by session; exam and homework answer keys remain offline.
+          <p class="access-copy">
+            Enrolled at Utah? Bookmark both <a href="https://utah.instructure.com" target="_blank" rel="noopener noreferrer">Canvas</a> and this companion hub for Tuesday/Thursday sessions.
           </p>
           <div class="hero-links">
             <a href="./course/syllabus/Syllabus.pdf" target="_blank" rel="noopener noreferrer">Download Syllabus (PDF) &#8599;</a>
             <a href="./course/navigator-checkpoints/causal_roadmap_study_record.pdf" target="_blank" rel="noopener noreferrer">8-Step Study Record (PDF) &#8599;</a>
+            <a href="https://utah.instructure.com" target="_blank" rel="noopener noreferrer">U of U Canvas &#8599;</a>
           </div>
         </div>
       </div>

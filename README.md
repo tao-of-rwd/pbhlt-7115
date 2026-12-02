@@ -1,9 +1,18 @@
 # PBHLT 7115: Causal Methods in Public Health
 
-**Institution:** University of Utah  
-**Instructor:** Andy Wilson ([The Tao of RWD](https://www.tao-rwd.com))  
+**Official Spring 2027 Course Companion & Open Courseware Hub**  
+**Institution:** Department of Population Health Sciences, University of Utah  
+**Instructor:** Andy Wilson, Ph.D., MSTAT ([The Tao of RWD](https://www.tao-rwd.com))  
+**Companion Website:** <https://tao-of-rwd.github.io/pbhlt-7115/>  
 **Methodological Spine:** Query · Data · Model (`Q` · `D` · `M`) & the 8-Step Causal Roadmap at [Causal Navigator](https://navigator.tao-rwd.com)  
-**Open Access:** Free and public with zero login walls. Course prose, slides, and guides carry **CC BY 4.0**; simulation, analysis, and web code carry **MIT** (see [`LICENSE`](LICENSE)).
+**Open Access:** Free and public with zero login walls. Original course prose, slides, and guides carry **CC BY 4.0**; simulation, analysis, and web code carry **MIT** (see [`LICENSE`](LICENSE)).
+
+---
+
+## How Spring 2027 University of Utah Students & Open Learners Use This Hub
+
+- **Enrolled University of Utah Students (`PBHLT 7115-001`, Spring 2027):** Use this companion site alongside **University of Utah Canvas** (<https://utah.instructure.com>). Canvas handles official announcements, assignment and checkpoint submissions, individualized feedback, gradebook tracking, and the take-home midterm. This hub provides interactive capabilities beyond Canvas: live browser causal primers, the filterable 8-step Roadmap and Q-D-M matrix, up-to-date Beamer slide decks and printable math study guides, reproducible R and Python workshops (`Credence`, `CAPRE`, `PopHIVE` + MCP), and direct integration with [Causal Navigator](https://navigator.tao-rwd.com).
+- **Public Learners & Colleagues Everywhere:** All lecture slides, study guides, interactive primers, synthetic and open-data computing labs, and homework prompts run openly with zero account requirements; homework and exam answer keys remain offline.
 
 ---
 
