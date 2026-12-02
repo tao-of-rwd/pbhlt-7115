@@ -1,0 +1,256 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{RGB}{149, 6, 6}
+\definecolor{exposureblue}{RGB}{8, 145, 178}
+\definecolor{eventred}{RGB}{149, 6, 6}
+\definecolor{baselinegray}{RGB}{120, 120, 120}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\title{Self-Controlled Case Series (SCCS)}
+\subtitle{Session 5a: When Individuals Act as Their Own Control}
+\author{Andy Wilson}
+\institute{PBHLT 7115 $\cdot$ University of Utah}
+\date{Spring 2027 $\cdot$ Week 5, Session 5a}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+\section{The Self-Control Idea}
+
+\begin{frame}{The Unmeasured Confounding Challenge}
+  \begin{itemize}
+    \item Between-person cohort designs compare a \textbf{treated group} against a \textbf{control group}.
+    \item Valid identification requires measuring every baseline confounder $W$ on open backdoor paths.
+    \item In vaccine and drug safety surveillance, baseline frailty, genetics, and care-seeking habits ($U_i$) often remain unmeasured.
+  \end{itemize}
+
+  \vspace{0.5cm}
+  \begin{center}
+    \textit{What if the unit of analysis compared each person against themselves across time?}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Shifting the Unit of Analysis (Roadmap Step 3)}
+  \textbf{Between-person cohort designs:}
+  \begin{itemize}
+    \item Compare \textbf{exposed individuals} against \textbf{unexposed individuals}
+    \item Require statistical balance across measured baseline covariates $W$
+  \end{itemize}
+
+  \vspace{0.4cm}
+  \textbf{Self-Controlled Case Series (SCCS):}
+  \begin{itemize}
+    \item Compare \textbf{exposed person-time} against \textbf{unexposed person-time}
+    \item Conducted \textit{within the same individual} among cases
+  \end{itemize}
+
+  \vspace{0.4cm}
+  \begin{center}
+    \colorbox{yellow!18}{\parbox{0.84\textwidth}{\centering
+      \textbf{Key insight:} Every multiplicative time-invariant characteristic ($U_i$) cancels in the conditional likelihood.
+    }}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Visualizing Within-Person Self-Control}
+  \begin{center}
+    \IfFileExists{images/schem.png}{\includegraphics[width=0.82\textwidth]{images/schem.png}}{}
+  \end{center}
+
+  \vspace{0.2cm}
+  \textbf{Conditional question:} Given this individual experienced an event during observation, how much higher was their incidence rate during the post-exposure risk window relative to their own baseline person-time?
+\end{frame}
+
+\begin{frame}{What Cancels Out vs.\ What Still Needs Adjustment}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \textbf{Eliminated automatically (time-invariant):}
+      \begin{itemize}
+        \item Sex and genetics
+        \item Baseline chronic comorbidities
+        \item Stable socioeconomic context
+        \item Long-run healthcare utilization habits
+        \item \textbf{Unmeasured} fixed frailty $U_i$
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Requires explicit time-splitting (time-varying):}
+      \begin{itemize}
+        \item Aging across the observation window
+        \item Calendar season and viral waves
+        \item Concurrent transient medications or infections
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What SCCS Identifies vs.\ What It Omits (Roadmap Steps 4 \& 5)}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \textbf{Identified under its assumptions:}
+      \begin{itemize}
+        \item \textbf{Causal Relative Incidence ($\mathrm{RI} = \exp(\beta)$)} during the prespecified risk window
+        \item Within-person rate ratio free of fixed baseline confounding
+        \item Computable from \textbf{cases alone} (non-cases contribute zero information to $L_c$)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Omitted without external data:}
+      \begin{itemize}
+        \item Baseline \textbf{absolute incidence rate} $\lambda_0$
+        \item Population risk difference or excess cases per million doses
+        \item Cumulative long-term effects of sustained chronic exposures
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{The SCCS Likelihood and Four Structural Assumptions}
+
+\begin{frame}{Origins in Vaccine Safety Surveillance}
+  \begin{itemize}
+    \item Introduced by \textbf{Farrington (1995)} to evaluate acute vaccine adverse events when denominator registries or baseline frailty measures were incomplete.
+    \item Well suited for \textbf{transient exposures} with sharp risk windows and \textbf{acute outcomes} with clear onset dates.
+    \item Classic applications: MMR vaccine and febrile seizures or idiopathic thrombocytopenic purpura (ITP); mRNA vaccination and acute myocarditis (Session 5b).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Integer Timeline Requirements}
+  For every sampled case $i$, SCCS requires four integer timeline quantities (e.g., age in days or study day $1, \dots, T$):
+  \begin{enumerate}
+    \item \textbf{Observation start} (\texttt{astart}): start of case $i$'s follow-up
+    \item \textbf{Observation end} (\texttt{aend}): end of follow-up (including post-event person-time)
+    \item \textbf{Event day(s)} (\texttt{aevent}): acute onset day
+    \item \textbf{Exposure window(s)} (\texttt{adrug}, \texttt{aedrug}): start and end of prespecified risk window
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{The Four Structural SCCS Assumptions}
+  \begin{center}
+    \IfFileExists{images/assumptions.png}{\includegraphics[width=0.88\textwidth]{images/assumptions.png}}{}
+  \end{center}
+\end{frame}
+
+\begin{frame}{The Four Assumptions in Plain Language}
+  \begin{center}
+    \IfFileExists{images/assumptions2.png}{\includegraphics[width=0.80\textwidth]{images/assumptions2.png}}{}
+  \end{center}
+
+  \vspace{0.25cm}
+  \small
+  \begin{itemize}
+    \item \textbf{A1 (Poisson / rare events):} Recurrent events are independent given frailty, or first events are rare.
+    \item \textbf{A2 (Event-independent observation):} Experiencing the event does not truncate follow-up (violated by fatal outcomes unless extended).
+    \item \textbf{A3 (Event-independent exposure):} Events or prodromal illness do not delay or cancel future doses (check pre-exposure washout windows).
+    \item \textbf{A4 (Exposure-independent ascertainment):} Diagnostic workup does not depend on recent vaccination status.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Conditional Poisson Likelihood: Why Fixed $\phi_i$ Cancels}
+  On age/season interval $j$ and exposure status $k$ of duration $e_{ijk}$:
+  \[
+    \lambda_{ijk} = \phi_i U_i \exp(\alpha_j + \beta_k)
+  \]
+  Conditioning on individual $i$'s total event count $n_i = \sum_{j,k} y_{ijk}$ yields multinomial cell probabilities:
+  \[
+    p_{ijk} = \frac{e_{ijk} \exp(\alpha_j + \beta_k)}{\sum_{r,s} e_{irs} \exp(\alpha_r + \beta_s)}
+  \]
+  \begin{itemize}
+    \item $\phi_i U_i$ cancels identically from numerator and denominator.
+    \item $\mathrm{RI}_k = \exp(\beta_k)$ compares exposed incidence rate to within-person baseline rate at fixed time-varying stratum $j$.
+  \end{itemize}
+\end{frame}
+
+\section{Hands-On Lab: 100\% Synthetic Vaccine Safety Cohort}
+
+\begin{frame}[fragile]{Fitting \texttt{SCCS::standardsccs()} on Synthetic Timelines}
+  In \texttt{code/session\_05a\_sccs\_synthetic.Rmd}, we simulate $N = 700$ cases over days $1$--$365$ (\texttt{seed = 202705}, generating $\mathrm{RI} = 4.20$ on days $1$--$7$ and $\mathrm{RI} = 1.50$ on days $8$--$28$):
+\begin{verbatim}
+fit_pooled <- standardsccs(
+  event ~ risk_start,
+  indiv  = case_id,
+  astart = obs_start,
+  aend   = obs_end,
+  aevent = event_day,
+  adrug  = risk_start,
+  aedrug = risk_end_28,
+  data   = sccs_df
+)
+\end{verbatim}
+\end{frame}
+
+\begin{frame}{Visualizing Synthetic Person-Time Timelines}
+  \vspace{-0.15cm}
+  \begin{center}
+    \IfFileExists{images/worked_example/timeline.pdf}{\includegraphics[width=0.84\textwidth]{images/worked_example/timeline.pdf}}{}
+  \end{center}
+  \vspace{-0.2cm}
+  \small
+  \textbf{Diagnostic check:} Simulated red events cluster visibly inside the teal 28-day post-vaccination windows while continuing across post-event baseline follow-up.
+\end{frame}
+
+\begin{frame}{Simulated Event Timing Relative to Vaccination}
+  \begin{center}
+    \IfFileExists{images/worked_example/histogram.pdf}{\includegraphics[width=0.82\textwidth]{images/worked_example/histogram.pdf}}{}
+  \end{center}
+  \footnotesize
+  \textbf{Simulated summary ($N = 700$ cases):} $104$ ($14.9\%$) events occur within the 28-day post-vaccination window ($7.7\%$ of person-time) vs.\ $596$ outside.
+\end{frame}
+
+\begin{frame}{Simulated Pooled 28-Day SCCS Estimate}
+  \begin{center}
+    \begin{tabular}{lcccc}
+      \toprule
+      \textbf{Synthetic Model Term} & \textbf{\texttt{exp(coef)} (RI)} & \textbf{\texttt{exp(-coef)}} & \textbf{Lower 95\%} & \textbf{Upper 95\%} \\
+      \midrule
+      \texttt{riskStart1} (Days 1--28) & $2.10$ & $0.48$ & $1.71$ & $2.59$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+
+  \vspace{0.35cm}
+  \begin{itemize}
+    \item \textbf{Supported interpretation:} In this synthetic cohort, the average incidence rate across days $1$--$28$ post-vaccination is $2.10$ times the within-person baseline rate (matching the duration-weighted oracle target $(7 \times 4.2 + 21 \times 1.5)/28 = 2.18$).
+    \item \textbf{Omitted quantity:} Case-only timings cannot report excess cases per $100{,}000$ vaccinees without an external baseline incidence denominator.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Risk-Window Width Defines and Dilutes the Estimand}
+  \begin{center}
+    \IfFileExists{images/worked_example/windows.pdf}{\includegraphics[width=0.76\textwidth]{images/worked_example/windows.pdf}}{}
+  \end{center}
+  \footnotesize
+  \textbf{Simulated window sensitivity:} Acute 1--7 day $\mathrm{RI} = 4.45$ (95\% CI: $3.38, 5.84$; generating truth $4.20$), diluting to $2.70$ (1--14d), $2.10$ (1--28d), and $1.66$ (1--42d) as lower-risk days enter the window.
+\end{frame}
+
+\section{Synthesis \& Bridge to Session 5b}
+
+\begin{frame}{Key Takeaways \& Looking Ahead to Session 5b (\texttt{CP2})}
+  \begin{enumerate}
+    \item \textbf{Within-person conditioning} cancels all multiplicative time-invariant confounders ($U_i$).
+    \item \textbf{Causal Relative Incidence vs.\ Baseline Risk:} Under Assumptions A1--A4 and time-varying confounder adjustment, SCCS estimates a causal relative incidence while omitting baseline absolute risk.
+    \item \textbf{Prespecify windows and washout checks:} Risk-window width defines the estimand, and pre-exposure washout windows diagnose Assumption A3 deferral dips.
+    \item \textbf{Next in Session 5b:} Decompose a full clinical myocarditis safety request across case validation, SCCS, cohort prognosis, and preclinical mechanism, and log \textbf{Checkpoint 2 (\texttt{CP2})} in \url{https://navigator.tao-rwd.com}.
+  \end{enumerate}
+\end{frame}
+
+\end{document}

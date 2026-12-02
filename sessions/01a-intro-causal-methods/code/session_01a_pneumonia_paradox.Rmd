@@ -1,0 +1,215 @@
+---
+title: "The Pneumonia Vaccine Paradox in Base R"
+subtitle: "PBHLT 7115: Session 01a (Introduction to Causal Methods)"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+
+library(dplyr)
+library(ggplot2)
+library(knitr)
+library(dagitty)
+library(ggdag)
+
+scm_candidates <- c(
+  "../../../course/shared-sim/base_r_scm.R",
+  "course/shared-sim/base_r_scm.R"
+)
+scm_path <- scm_candidates[file.exists(scm_candidates)][1]
+if (is.na(scm_path)) {
+  stop("Cannot locate course/shared-sim/base_r_scm.R")
+}
+source(scm_path)
+
+theme_set(theme_minimal(base_size = 12))
+```
+
+# Motivation: Confounding by Indication
+
+Suppose a clinic registry reports the headline:
+
+> *"Patients who received the pneumococcal vaccine had a higher 1-year pneumonia hospitalization rate than patients who remained unvaccinated."*
+
+Does that observational contrast mean the vaccine causes pneumonia? In routine care, clinicians prioritize older adults and patients with prior respiratory hospitalizations for vaccination. Baseline clinical vulnerability drives both vaccination ($A = 1$) and subsequent hospitalization ($Y = 1$). When baseline risk outweighs vaccine protection, a genuinely protective vaccine appears harmful in crude comparisons.
+
+## Historical Note on `simcausal` and Open Base-R Structural Models
+
+Earlier iterations of PBHLT 7115 encoded structural causal simulations with the R package `simcausal` (Sofrygin, van der Laan, and Neugebauer, 2017), which introduced an expressive `DAG.empty() + node(...) + action(...)` grammar for longitudinal and point-treatment causal models. Because `simcausal` is now archived on CRAN, relying on it creates installation barriers for students and open-courseware readers.
+
+Writing structural equations directly in base R (`course/shared-sim/base_r_scm.R`) preserves every conceptual feature of `simcausal` with zero non-CRAN dependencies:
+
+1. Each endogenous variable is generated in topological order from its parent nodes and an explicit exogenous disturbance draw.
+2. Storing those exogenous draws allows `intervene_scm()` to execute Pearl's $do(A = a)$ operator cleanly: incoming arrows into $A$ are severed, $A$ is fixed to $a \in \{0, 1\}$, and downstream equations replay on the exact same simulated individuals.
+3. In Session 02b, we pair these transparent base-R structural equations with **Credence** (`https://github.com/andystats/causally-credible`) semi-synthetic clinical cohorts.
+
+# Step 1: Encode the Causal Graph and Simulate Observational Data
+
+We specify three baseline confounders ($W = \{\text{age}, \text{priorPneumonia}, \text{priorVaccine}\}$), current pneumococcal vaccination ($A \in \{0, 1\}$), and 1-year pneumonia hospitalization ($Y \in \{0, 1\}$). Every simulated figure below comes from an explicit synthetic data-generating process (`seed = 2026`).
+
+```{r dag-viz, fig.width=7.5, fig.height=4.2}
+g <- dagitty(
+  "dag {
+    age [pos=\"0,1\"]
+    priorPneumonia [pos=\"1,1.3\"]
+    priorVaccine [pos=\"2,1\"]
+    A [exposure, pos=\"0.5,0\"]
+    Y [outcome, pos=\"2.0,0\"]
+    age -> priorPneumonia
+    age -> priorVaccine
+    age -> A
+    age -> Y
+    priorPneumonia -> A
+    priorPneumonia -> Y
+    priorVaccine -> A
+    priorVaccine -> Y
+    A -> Y
+  }"
+)
+
+ggdag(g, text = FALSE) +
+  geom_dag_point(shape = 21, size = 14, fill = "#0891b2", color = "#0a1628") +
+  geom_dag_text(color = "white", size = 3.4) +
+  theme_dag() +
+  labs(title = "Causal DAG: Confounding by Indication in Pneumococcal Vaccination")
+```
+
+Now we draw $n = 5{,}000$ synthetic patients from `simulate_pneumonia_paradox()` in `base_r_scm.R`, where the true log-odds effect of vaccination on hospitalization is protective ($\beta_A = -0.65$).
+
+```{r simulate-obs}
+pneu_scm <- simulate_pneumonia_paradox(n = 5000L, seed = 2026L)
+dat_obs <- pneu_scm$observed
+
+summary_by_arm <- dat_obs %>%
+  group_by(Group = ifelse(A == 1L, "Vaccinated (A=1)", "Unvaccinated (A=0)")) %>%
+  summarise(
+    N = n(),
+    Mean_Age = mean(age),
+    Prior_Pneumonia_Pct = 100 * mean(priorPneumonia),
+    Prior_Vaccine_Pct = 100 * mean(priorVaccine),
+    Observed_Hosp_Pct = 100 * mean(Y),
+    .groups = "drop"
+  )
+
+kable(
+  summary_by_arm,
+  digits = 2,
+  caption = "Simulated Observational Cohort (n = 5,000): Baseline Risk Differs Sharply by Vaccination Status"
+)
+```
+
+# Step 2: Intervene with `do(A = 1)` and `do(A = 0)`
+
+Using `intervene_scm()`, we sever the confounding arrows into $A$ and evaluate counterfactual pneumonia hospitalization risk if every patient in the cohort were vaccinated versus if nobody were vaccinated.
+
+```{r interventions}
+cf_vax <- intervene_scm(pneu_scm, set_A = 1L)
+cf_novax <- intervene_scm(pneu_scm, set_A = 0L)
+
+risk_do_1 <- mean(cf_vax$Y)
+risk_do_0 <- mean(cf_novax$Y)
+true_rd <- risk_do_1 - risk_do_0
+true_rr <- risk_do_1 / risk_do_0
+
+risk_obs_1 <- mean(dat_obs$Y[dat_obs$A == 1L])
+risk_obs_0 <- mean(dat_obs$Y[dat_obs$A == 0L])
+naive_rd <- risk_obs_1 - risk_obs_0
+naive_rr <- risk_obs_1 / risk_obs_0
+
+paradox_tbl <- tibble(
+  Contrast = c(
+    "Oracle Causal Contrast: do(A=1) vs. do(A=0)",
+    "Naive Observational Contrast: E[Y|A=1] vs. E[Y|A=0]"
+  ),
+  Risk_Vaccinated = c(risk_do_1, risk_obs_1),
+  Risk_Unvaccinated = c(risk_do_0, risk_obs_0),
+  Risk_Difference = c(true_rd, naive_rd),
+  Risk_Ratio = c(true_rr, naive_rr),
+  Direction = c("Protective (RD < 0)", "Apparent Harm (RD > 0)")
+)
+
+kable(
+  paradox_tbl,
+  digits = 4,
+  caption = "Simulated Oracle Truth vs. Naive Observational Association"
+)
+```
+
+# Step 3: Previewing Adjustment (Standardization / G-Computation)
+
+Once our DAG identifies $W = \{\text{age}, \text{priorPneumonia}, \text{priorVaccine}\}$ as a sufficient backdoor adjustment set, fitting a logistic outcome model conditional on $(A, W)$ and standardizing predictions across the full cohort recovers the protective causal direction and magnitude.
+
+```{r adjusted-preview, fig.width=7.5, fig.height=4.5}
+q_fit <- glm(
+  Y ~ A + age + priorPneumonia + priorVaccine,
+  data = dat_obs,
+  family = binomial()
+)
+
+p1_hat <- predict(q_fit, newdata = mutate(dat_obs, A = 1L), type = "response")
+p0_hat <- predict(q_fit, newdata = mutate(dat_obs, A = 0L), type = "response")
+adj_rd <- mean(p1_hat - p0_hat)
+
+comp_plot_df <- tibble(
+  Method = factor(
+    c("Naive Unadjusted", "Covariate-Adjusted (G-comp)", "Oracle Truth do(A)"),
+    levels = c("Naive Unadjusted", "Covariate-Adjusted (G-comp)", "Oracle Truth do(A)")
+  ),
+  RD_pp = 100 * c(naive_rd, adj_rd, true_rd)
+)
+
+ggplot(comp_plot_df, aes(x = Method, y = RD_pp, fill = Method)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "#6b6258") +
+  geom_col(width = 0.55) +
+  geom_text(
+    aes(label = sprintf("%+.2f pp", RD_pp), vjust = ifelse(RD_pp >= 0, -0.5, 1.4)),
+    fontface = "bold",
+    size = 4
+  ) +
+  scale_fill_manual(values = c("#950606", "#008f5d", "#0891b2")) +
+  ylim(min(comp_plot_df$RD_pp) - 2.0, max(comp_plot_df$RD_pp) + 2.0) +
+  labs(
+    title = "Resolving the Simulated Pneumonia Vaccine Paradox",
+    subtitle = "Percentage-point difference in 1-year hospitalization risk (Vaccinated minus Unvaccinated)",
+    x = NULL,
+    y = "Risk Difference (percentage points)"
+  ) +
+  theme(legend.position = "none")
+```
+
+# Teaser: Ladder Rung 1 (Surveillance Seeing) vs. Rung 2 (Intervention Doing)
+
+Public-health surveillance dashboards track weekly co-movement across populations. During winter respiratory surges, emergency-department visits and mobile vaccination clinics rise at the exact same time:
+
+- **Rung 1 (Association / Seeing, $P(Y \mid A)$):** High clinic uptake weeks predict high respiratory hospitalization weeks because winter viral transmission drives both series. For forecasting hospital bed demand tomorrow, Rung 1 co-movement is genuinely informative.
+- **Rung 2 (Intervention / Doing, $P(Y \mid do(A))$):** If a county health officer asks *"What happens to hospitalizations if we cancel mobile vaccine clinics during winter peak?"*, Rung 1 correlation gives the backwards policy answer. Answering an interventional question requires severing the seasonal common cause on the causal graph, a theme we formalize next in Session 01b and revisit on live multi-state **PopHIVE** surveillance streams in Session 15a.
+
+```{r surveillance-teaser}
+set.seed(7115)
+weeks <- 1:52
+winter_surge <- exp(-0.5 * ((weeks - 6) / 6)^2) + exp(-0.5 * ((weeks - 49) / 5)^2)
+clinic_doses_per_1k <- 8 + 28 * winter_surge + rnorm(52, 0, 1.5)
+
+# True policy effect of doses is protective (-0.18 per dose/1k), overwhelmed by winter surge (+14)
+ed_visits_natural <- 12 + 14 * winter_surge - 0.18 * clinic_doses_per_1k + rnorm(52, 0, 0.8)
+ed_visits_cancel_clinics <- 12 + 14 * winter_surge - 0.18 * 0 + rnorm(52, 0, 0.8)
+
+tibble(
+  Quantity = c(
+    "Rung 1 weekly correlation cor(Clinic Doses, ED Visits)",
+    "Rung 2 policy effect of clinics vs. canceling clinics (mean ED change)"
+  ),
+  Value = c(
+    cor(clinic_doses_per_1k, ed_visits_natural),
+    mean(ed_visits_natural - ed_visits_cancel_clinics)
+  )
+) %>%
+  kable(digits = 3, caption = "Simulated 52-Week Surveillance Stream: Positive Rung 1 Co-Movement Alongside Protective Rung 2 Effect")
+```

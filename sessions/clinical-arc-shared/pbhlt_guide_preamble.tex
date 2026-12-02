@@ -1,0 +1,60 @@
+% PBHLT 7115 Clinical Arc: shared study-guide preamble
+% Lifted from Session 8a/study guide/Session 8a study guide.tex. Guides
+% \input this file after \documentclass[11pt,letterpaper]{article}, then set
+% \rhead, \title and the banner.
+%
+% Adds: natbib, the numbers contract (\loadnumbers), exercise and answer
+% environments (the arc's guides carry exercises with an answer key), and the
+% same provenance macros as the decks.
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{accentblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+
+% Header
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{PBHLT 7115: Causal Methods in Public Health}
+\cfoot{\thepage}
+
+\graphicspath{{../figures/full/}{../../clinical-arc-shared/images/}{../../clinical-arc-shared/images/repo/}}
+
+% The italic key-message banner under the title
+\newcommand{\keymessage}[1]{%
+\begin{center}
+\textit{#1}
+\end{center}
+\vspace{0.5em}
+\hrule
+\vspace{1em}}
+
+% Exercises in the body, answers in the appendix (\answer{n}{...})
+\newcounter{exercise}
+\newenvironment{exercise}{\refstepcounter{exercise}\par\medskip\noindent\textbf{Exercise \theexercise.}\ }{\par}
+\newenvironment{answer}[1]{\par\medskip\noindent\textbf{Answer to Exercise #1.}\ }{\par}
+
+% Provenance (same wording as the decks)
+\newcommand{\realcaveat}{{\small\textcolor{confoundergray}{The exposure is the charted record, rather than turning delivered; nothing here says turning helps or harms anyone.}}}
+\newcommand{\simest}[1]{\textcolor{accentblue}{In the simulation: #1}}
+\newcommand{\simtruth}[1]{\textcolor{outcomegreen}{Simulated truth: #1}}
+
+% Bibliography: cite with \bibliography{lectures} (bare name). The Makefile exports
+% BIBINPUTS=<root>/shared: so bibtex finds it from latexmk's build/ directory; for a
+% hand build run  BIBINPUTS=../../shared: latexmk -pdf -outdir=build <file>.tex
+
+% Numbers contract (see pbhlt_beamer_preamble.tex)
+\newcommand{\loadnumbers}[2]{\input{#1}\IfFileExists{#2}{\input{#2}}{}}

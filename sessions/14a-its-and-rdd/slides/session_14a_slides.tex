@@ -1,0 +1,828 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+
+% Topic-specific colors
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{rddred}{RGB}{190, 0, 0}
+\definecolor{cutoffgold}{RGB}{218, 165, 32}
+\definecolor{bandwidthpurple}{RGB}{120, 60, 150}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+\title{Interrupted Time Series and Regression Discontinuity}
+\subtitle{Cutoffs in calendar time vs.\ cutoffs in a running variable}
+\author{PBHLT 7115 $\cdot$ Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% TITLE SLIDE
+% ============================================================
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% CONTEXT
+% ============================================================
+
+\begin{frame}{Where We Are on the 8-Step Causal Roadmap}
+
+\vspace{0.3cm}
+
+Today we move into quasi-experimental designs that exploit \textbf{structure in the assignment mechanism} (Roadmap Steps 3 to 6 at \texttt{navigator.tao-rwd.com}):
+
+\vspace{0.4cm}
+
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textcolor{itsblue}{\textbf{Interrupted Time Series (ITS)}}: a break in calendar time
+  \item \textcolor{rddred}{\textbf{Regression Discontinuity (RDD)}}: a threshold in a continuous running variable
+  \item \textcolor{bandwidthpurple}{\textbf{Difference-in-Differences}} (Session 14b): group-by-time panel changes
+  \item \textbf{Policy Panels \& PopHIVE} (Session 15a): staggered state rollouts and falsification
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Weeks 14 to 16 Arc}
+
+\begin{itemize}
+\setlength{\itemsep}{9pt}
+  \item \textbf{Week 14:}
+    \begin{itemize}
+    \setlength{\itemsep}{4pt}
+      \item \textbf{14a (today):} Interrupted Time Series and Regression Discontinuity
+      \item \textbf{14b:} Difference-in-Differences, Event Studies, and Staggered Rollouts
+    \end{itemize}
+  \item \textbf{Week 15:}
+    \begin{itemize}
+    \setlength{\itemsep}{4pt}
+      \item \textbf{15a:} Vaccine Exemption Laws, Unit of Analysis, and Live PopHIVE Streams (\texttt{CP6})
+      \item \textbf{15b:} Course Synthesis and Design Studio
+    \end{itemize}
+  \item \textbf{Week 16:} IMRAD Causal Briefings and Capstone Presentations
+\end{itemize}
+
+\end{frame}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What happens when outcomes suddenly change?}}
+\end{center}
+\vfill
+\end{frame}
+
+% ============================================================
+% PART 1: INTERRUPTED TIME SERIES
+% ============================================================
+
+\section{Interrupted Time Series}
+
+\begin{frame}{The Simpsons: Writer Turnover Effect?}
+
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{The question:} Did episode ratings of \textit{The Simpsons} shift after Season 8?
+
+\vspace{0.4cm}
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{Outcome:} IMDb rating per episode
+  \item \textbf{Time axis:} episode number in broadcast order
+  \item \textbf{Hypothesized break:} Season 8/9 boundary
+\end{itemize}
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{center}
+\includegraphics[width=\linewidth]{images/Simps2}
+\end{center}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+
+{\small\color{confoundergray} Several original writers departed around Season 9, a widely cited turning point among television critics.}
+\end{frame}
+
+\begin{frame}{The Raw Pattern}
+
+\begin{center}
+\includegraphics[width=0.8\linewidth]{images/Simps1}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{The Segmented Regression Model}
+
+Start with \textbf{two regression lines} joined at the interruption point $t^*$:
+
+\vspace{0.5cm}
+\[
+Y_t = \beta_0 + \beta_1 \, t + \beta_2 \, D_t + \beta_3 \, (t - t^*) \, D_t + \epsilon_t
+\]
+
+\vspace{0.5cm}
+where $D_t = \mathbf{1}[t \geq t^*]$ indicates the post-interruption period.
+
+\vspace{0.3cm}
+\begin{center}
+\texttt{lm(rating \textasciitilde{} episode + post + time\_since)}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{ITS in Action: Dragging the Cutoff}
+
+\begin{center}
+\includegraphics[width=0.7\linewidth]{images/SimpsITS}
+\end{center}
+
+{\small\color{confoundergray} From the interactive companion. Dragging the cutoff shifts both estimated effect parameters.}
+
+\end{frame}
+
+\begin{frame}{What Each Coefficient Tells You}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parameter} & \textbf{Interpretation} \\
+\midrule
+$\beta_0$ & Baseline level at $t=0$ \\
+$\beta_1$ & Pre-interruption trend (slope) \\
+$\beta_2$ & \textbf{Immediate level change} at the interruption \\
+$\beta_3$ & \textbf{Change in slope} after the interruption \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.5cm}
+$\beta_2$ and $\beta_3$ capture the target contrast: an immediate jump, a trajectory change, or a combination of both.
+
+\end{frame}
+
+\begin{frame}{Level Change and Slope Change}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  % Axes
+  \draw[->, thick] (0,0) -- (10,0) node[right] {\small Time};
+  \draw[->, thick] (0,0) -- (0,5) node[above] {\small Outcome};
+  % Pre-period line
+  \draw[itsblue, very thick] (0.5,3.5) -- (4.5,4.0);
+  \node[itsblue, font=\small, above] at (2.5,3.9) {$\beta_1$ (pre-slope)};
+  % Post-period line (lower, steeper decline)
+  \draw[rddred, very thick] (4.5,3.2) -- (9,1.5);
+  % Cutoff
+  \draw[cutoffgold, very thick, dashed] (4.5,0) -- (4.5,4.5);
+  % Level change brace
+  \draw[decorate, decoration={brace, amplitude=6pt}, thick, black]
+    (4.7,4.0) -- (4.7,3.2);
+  \node[right, font=\small\bfseries] at (5.0,3.6) {$\beta_2$ (level shift)};
+  % Counterfactual dashed line
+  \draw[itsblue, thick, dashed] (4.5,4.0) -- (9,4.6);
+  % Slope change annotation
+  \draw[decorate, decoration={brace, amplitude=6pt}, thick, black]
+    (9.2,4.6) -- (9.2,1.5);
+  \node[right, font=\small\bfseries] at (9.4,3.0) {$\beta_2 + \beta_3 \cdot \Delta t$};
+  % Slope label
+  \node[rddred, font=\small, below] at (7,1.5) {$\beta_1 + \beta_3$ (post-slope)};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+{\small The dashed line projects the \textbf{counterfactual}: the trajectory expected absent the interruption.}
+
+\end{frame}
+
+\begin{frame}{Sensitivity to the Cutoff}
+
+What happens when we move the hypothesized break?
+
+\vspace{0.3cm}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.7]
+  % Panel 1: S7/S8
+  \begin{scope}[xshift=0cm]
+    \draw[->, thick] (0,0) -- (4,0);
+    \draw[->, thick] (0,0) -- (0,3);
+    \draw[itsblue, thick] (0.2,2) -- (1.5,2.2);
+    \draw[rddred, thick] (1.5,1.8) -- (3.5,0.8);
+    \draw[cutoffgold, thick, dashed] (1.5,0) -- (1.5,2.8);
+    \node[font=\small\bfseries] at (2,3) {Cut at S7/S8};
+  \end{scope}
+  % Panel 2: S8/S9
+  \begin{scope}[xshift=5cm]
+    \draw[->, thick] (0,0) -- (4,0);
+    \draw[->, thick] (0,0) -- (0,3);
+    \draw[itsblue, thick] (0.2,2) -- (2,2.3);
+    \draw[rddred, thick] (2,1.6) -- (3.5,0.8);
+    \draw[cutoffgold, thick, dashed] (2,0) -- (2,2.8);
+    \node[font=\small\bfseries] at (2,3) {Cut at S8/S9};
+  \end{scope}
+  % Panel 3: S10/S11
+  \begin{scope}[xshift=10cm]
+    \draw[->, thick] (0,0) -- (4,0);
+    \draw[->, thick] (0,0) -- (0,3);
+    \draw[itsblue, thick] (0.2,2) -- (2.5,1.5);
+    \draw[rddred, thick] (2.5,1.3) -- (3.5,1.0);
+    \draw[cutoffgold, thick, dashed] (2.5,0) -- (2.5,2.8);
+    \node[font=\small\bfseries] at (2,3) {Cut at S10/S11};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3cm}
+
+Moving the cutoff alters both the estimated level shift and the slope change.
+
+\vspace{0.2cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small \textbf{Key insight:} Analyst discretion over the cutoff date weakens internal validity unless an external policy date fixes $t^*$ in advance.}}
+
+\end{frame}
+
+\begin{frame}{Threats to ITS Identification}
+
+\begin{enumerate}
+\setlength{\itemsep}{8pt}
+  \item \textbf{History (concurrent shocks):} another event coincides with $t^*$
+    \begin{itemize}
+      \item {\small Competing hypothesis: network scheduling or budget changes at Season 9 alongside writer turnover}
+    \end{itemize}
+  \item \textbf{Maturation:} the outcome followed a nonlinear trajectory regardless
+    \begin{itemize}
+      \item {\small Competing hypothesis: gradual audience fatigue across long-running series}
+    \end{itemize}
+  \item \textbf{Instrumentation:} outcome measurement shifts over time
+    \begin{itemize}
+      \item {\small Competing hypothesis: online IMDb voting demographics changed across decades}
+    \end{itemize}
+  \item \textbf{Functional form:} linear pre-trend extrapolation misspecifies curvature or seasonality
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Serial Correlation in Time Series}
+
+Standard OLS assumes independent residuals, whereas consecutive time-series observations exhibit \textbf{autocorrelation}: period $t-1$ predicts period $t$.
+
+\vspace{0.4cm}
+
+Ignoring positive serial correlation produces \textbf{downward-biased standard errors} and overconfident confidence intervals.
+
+\end{frame}
+
+\begin{frame}{Modeling Autocorrelation Directly}
+
+Use \texttt{nlme::gls()} with an AR(1) residual structure to model serial dependence directly:
+
+\vspace{0.4cm}
+
+\begin{center}
+\texttt{gls(rating \textasciitilde{} episode + post + time\_since,}\\
+\texttt{\hspace{1.5cm}correlation = corAR1(form = \textasciitilde{} episode))}
+\end{center}
+
+\vspace{0.4cm}
+
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item Point estimates preserve the segmented-regression interpretation ($\beta_1, \beta_2, \beta_3$)
+  \item Standard errors widen appropriately for first-order serial correlation
+  \item The estimated $\phi$ quantifies adjacent-episode correlation
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Why \textit{The Simpsons} Is ITS Rather Than RDD}
+
+Scatter plots of episode ratings look tempting as a discontinuity design, yet three features place it squarely in ITS:
+
+\vspace{0.3cm}
+
+\begin{itemize}
+\setlength{\itemsep}{8pt}
+  \item \textbf{Calendar index vs.\ eligibility score:} Episode number tracks broadcast order rather than an individual eligibility score.
+  \item \textbf{Single series over time:} Every post-break episode belongs to the post-Season-8 regime; there is no simultaneous untreated group near $t^*$.
+  \item \textbf{Analyst-selected break:} Season 8/9 is a retrospective hypothesis rather than an institutional assignment rule.
+\end{itemize}
+
+\vspace{0.3cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small A cutoff in \textbf{calendar time} (ITS) carries different identification threats than a cutoff in a \textbf{running variable} (RDD).}}
+
+\end{frame}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{ITS models a break in calendar time.}}
+
+\vspace{0.3cm}
+{\Large\textbf{What changes when a score threshold \textit{assigns treatment}?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} From time-series interruptions to threshold-based designs.}
+\end{center}
+\vfill
+\end{frame}
+
+% ============================================================
+% PART 2: REGRESSION DISCONTINUITY DESIGN
+% ============================================================
+
+\section{Regression Discontinuity Design}
+
+\begin{frame}{The Policy: NYC Vaccine Eligibility at Age 65}
+
+In early 2021, New York City opened COVID-19 vaccine eligibility to residents aged \textbf{65 years and older} (Greene et al., 2022, \textit{Vaccine: X}).
+
+\vspace{0.4cm}
+
+\begin{center}
+\begin{tikzpicture}[scale=1]
+  % Number line
+  \draw[->, very thick] (0,0) -- (10,0);
+  \foreach \x/\l in {1/50, 3/55, 5/60, 7/65, 9/70} {
+    \draw (\x,-0.15) -- (\x,0.15);
+    \node[below, font=\small] at (\x,-0.2) {\l};
+  }
+  % Cutoff
+  \draw[rddred, line width=3pt] (7,0) -- (7,1.5);
+  \node[rddred, font=\bfseries, above] at (7,1.5) {Cutoff (65)};
+  % Labels
+  \node[confoundergray, font=\small\bfseries] at (3,1) {Age-ineligible};
+  \draw[->, confoundergray, thick] (4.7,1) -- (6.5,1);
+  \node[outcomegreen, font=\small\bfseries] at (9,1) {Age-eligible};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3cm}
+
+Residents aged 64.9 and 65.1 share nearly identical baseline risk, yet policy eligibility shifts abruptly at birthday 65.
+
+\end{frame}
+
+\begin{frame}{The RDD Setup (Greene et al., 2022)}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Component} & \textbf{NYC COVID-19 Example} \\
+\midrule
+Running variable ($X_i$) & Age in years \\
+Cutoff ($c$) & 65 years \\
+Treatment ($D_i$) & Age-based vaccine eligibility \\
+Outcome ($Y_i$) & COVID-19 hospitalization \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.5cm}
+
+Policy rules fix the cutoff externally on an individual running variable measured prior to outcome realization.
+
+\vspace{0.3cm}
+
+{\small\color{confoundergray} Contrast this institutional assignment rule with the analyst-selected Season 8/9 break in ITS.}
+
+\end{frame}
+
+\begin{frame}{The Core Intuition: Local Comparisons}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  % Axes
+  \draw[->, thick] (0,0) -- (10,0) node[right] {\small Age};
+  \draw[->, thick] (0,0) -- (0,5) node[above] {\small Hospitalization rate};
+  % Pre-cutoff points and line
+  \foreach \x/\y in {0.5/1.2, 1.2/1.5, 1.8/1.8, 2.5/2.0, 3.0/2.3, 3.5/2.1, 4.0/2.6, 4.3/2.8} {
+    \fill[itsblue, opacity=0.5] (\x,\y) circle (2.5pt);
+  }
+  \draw[itsblue, very thick] (0.3,1.1) -- (4.5,2.9);
+  % Post-cutoff points and line (lower due to treatment)
+  \foreach \x/\y in {5.0/1.8, 5.5/2.0, 6.0/1.6, 6.5/2.2, 7.2/2.4, 7.8/2.1, 8.5/2.6, 9.2/2.8} {
+    \fill[rddred, opacity=0.5] (\x,\y) circle (2.5pt);
+  }
+  \draw[rddred, very thick] (4.7,1.5) -- (9.5,2.9);
+  % Cutoff
+  \draw[cutoffgold, line width=2pt, dashed] (4.6,-0.3) -- (4.6,4.5);
+  \node[cutoffgold, font=\small\bfseries] at (4.6,4.8) {Age 65};
+  % Gap annotation
+  \draw[decorate, decoration={brace, amplitude=5pt}, thick]
+    (4.8,2.9) -- (4.8,1.5);
+  \node[right, font=\small\bfseries] at (5.0,2.5) {$\hat{\tau}$ (Cutoff LATE)};
+\end{tikzpicture}
+\end{center}
+
+The \textbf{vertical jump at $X_i = 65$} identifies the local causal effect for individuals right at the threshold.
+
+\end{frame}
+
+\begin{frame}{Identification at the Cutoff}
+
+The sharp RDD causal estimand equals the jump in conditional expectation limits at $c$:
+
+\vspace{0.3cm}
+\[
+\tau_{\mathrm{SRDD}} = E[Y_i(1) - Y_i(0) \mid X_i = c] = \lim_{x \to c^+} E[Y_i \mid X_i = x] \;-\; \lim_{x \to c^-} E[Y_i \mid X_i = x]
+\]
+
+\vspace{0.3cm}
+Identification rests on \textbf{continuity}: when conditional expectations $E[Y_i(0) \mid X_i = x]$ and $E[Y_i(1) \mid X_i = x]$ are continuous at $x = c$, any jump in observed $E[Y_i \mid X_i = x]$ reflects treatment at $c$.
+
+\end{frame}
+
+\begin{frame}{The Local Linear RDD Model}
+
+Within bandwidth $h$ around $c$ ($|X_i - c| \le h$), we fit separate slopes on each side:
+
+\vspace{0.5cm}
+\[
+Y_i = \beta_0 + \beta_1 (X_i - c) + \tau \, D_i + \beta_2 (X_i - c) \, D_i + \epsilon_i
+\]
+
+\vspace{0.5cm}
+
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item $X_i - c$: running variable centered at cutoff ($c = 65$)
+  \item $D_i = \mathbf{1}[X_i \geq c]$: threshold indicator
+  \item $\tau$: local treatment effect at $X_i = c$
+  \item $\beta_1, \beta_1 + \beta_2$: local slopes below and above $c$
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{ITS Regression vs.\ RDD Regression}
+
+Both equations join two lines at a break point; the underlying data structure separates them:
+
+\vspace{0.5cm}
+
+\begin{center}
+\small
+\begin{tabular}{lcc}
+\toprule
+& \textbf{\textcolor{itsblue}{ITS}} & \textbf{\textcolor{rddred}{RDD}} \\
+\midrule
+Horizontal axis & Calendar time ($t$) & Individual score ($X_i$) \\
+Cutoff provenance & Policy date or analyst hypothesis & Institutional eligibility rule \\
+Identification & Pre-trend continuation & Potential-outcome continuity at $c$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.3cm}
+{\small Algebraic similarity masks very different threats to Step 4 Identifiability.}
+
+\end{frame}
+
+\begin{frame}{Sharp vs.\ Fuzzy RDD}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{itsblue}{Sharp RDD}}
+
+$D_i = \mathbf{1}[X_i \geq c]$
+
+\vspace{0.2cm}
+Treatment probability jumps from $0$ to $1$ at $c$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.55]
+  \draw[->, thick] (0,0) -- (5,0) node[right] {\tiny $X$};
+  \draw[->, thick] (0,0) -- (0,3) node[above] {\tiny $P(D=1)$};
+  \draw[itsblue, very thick] (0,0.2) -- (2.5,0.2);
+  \draw[itsblue, very thick] (2.5,2.5) -- (5,2.5);
+  \draw[cutoffgold, thick, dashed] (2.5,0) -- (2.5,3);
+  \node[below, font=\tiny] at (2.5,-0.1) {$c$};
+  \node[left, font=\tiny] at (0,0.2) {0};
+  \node[left, font=\tiny] at (0,2.5) {1};
+\end{tikzpicture}
+\end{center}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{rddred}{Fuzzy RDD}}
+
+$P(D_i = 1 \mid X_i)$ jumps discontinuously at $c$ by less than $1$.
+
+\vspace{0.2cm}
+Eligibility differs from actual vaccine uptake.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.55]
+  \draw[->, thick] (0,0) -- (5,0) node[right] {\tiny $X$};
+  \draw[->, thick] (0,0) -- (0,3) node[above] {\tiny $P(D=1)$};
+  \draw[rddred, very thick] (0,0.5) -- (2.5,0.7);
+  \draw[rddred, very thick] (2.5,1.8) -- (5,2.3);
+  \draw[cutoffgold, thick, dashed] (2.5,0) -- (2.5,3);
+  \node[below, font=\tiny] at (2.5,-0.1) {$c$};
+  \node[left, font=\tiny] at (0,0.5) {0.2};
+  \node[left, font=\tiny] at (0,2.3) {0.7};
+\end{tikzpicture}
+\end{center}
+\end{column}
+\end{columns}
+
+\vspace{0.4cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small Greene et al.\ (2022) analyze a \textbf{fuzzy} setting: age-65 eligibility raised vaccination uptake while essential workers under 65 also received doses. Fuzzy RDD acts as \textbf{local IV at the cutoff}.}}
+
+\end{frame}
+
+\begin{frame}{The Fuzzy RDD Wald Ratio}
+
+Fuzzy RDD scales the intention-to-treat outcome jump by the first-stage uptake jump:
+
+\vspace{0.3cm}
+\[
+\tau_{\mathrm{FRDD}} = \frac{\displaystyle\lim_{x \to c^+} E[Y \mid X = x] \;-\; \lim_{x \to c^-} E[Y \mid X = x]}{\displaystyle\lim_{x \to c^+} E[D \mid X = x] \;-\; \lim_{x \to c^-} E[D \mid X = x]}
+\]
+
+\vspace{0.3cm}
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{Numerator:} reduced-form jump in hospitalization risk at $c$
+  \item \textbf{Denominator:} first-stage jump in vaccination uptake at $c$
+  \item Targets the LATE among \textbf{threshold compliers} at $X_i = c$ (connecting directly to Session 7b)
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Base-R Structural Simulation: Exact-Age Cohort}
+
+Public NYC surveillance tables publish 10-year age bands (`55-64`, `65-74`), so we pair public descriptive plots with a synthetic exact-age cohort (`session_14a_rdd_its.Rmd`):
+
+\vspace{0.3cm}
+
+\begin{itemize}
+\setlength{\itemsep}{8pt}
+  \item \textbf{Simulated cohort:} $N = 25{,}000$ adults with exact age $X_i \sim \mathrm{Uniform}(45, 85)$
+  \item Baseline hospitalization risk rises smoothly with age
+  \item Crossing age 65 lowers hospitalization probability by an oracle \textbf{$-0.04$ ($4$ percentage points)}
+  \item Known ground truth lets us audit \texttt{rdrobust} bandwidths and confidence interval coverage
+\end{itemize}
+
+\vspace{0.3cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small This follows the same laboratory logic as our base-R structural causal models and Credence benchmarks in Week 2: generate known truth, then verify whether the estimator recovers it.}}
+
+\end{frame}
+
+\begin{frame}{RDD Local Linear Fit in Practice}
+
+\begin{center}
+\includegraphics[width=0.65\linewidth]{images/RDD1}
+\end{center}
+
+{\small Simulated local linear discontinuity around age 65. See \texttt{session\_14a\_rdd\_its.Rmd} for \texttt{rdplot()} and ggplot2 code.}
+
+\end{frame}
+
+\begin{frame}{Bandwidth Selection: Bias-Variance Trade-Off}
+
+Local polynomial RDD weights observations \textbf{within bandwidth $h$} of $c$:
+
+\vspace{0.3cm}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, thick, rounded corners=4pt, minimum width=3.8cm, minimum height=1.8cm, align=center, font=\small},
+  >=Stealth
+]
+  \node[box, fill=bandwidthpurple!8] (narrow) at (0,0) {\textbf{Narrow $h$}\\[4pt] Fewer observations\\Higher variance\\Lower curvature bias};
+  \node[box, fill=bandwidthpurple!8] (wide) at (7,0) {\textbf{Wide $h$}\\[4pt] More observations\\Lower variance\\Higher curvature bias};
+  \draw[<->, very thick, bandwidthpurple] (narrow.east) -- node[above, font=\small\bfseries] {trade-off} (wide.west);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3cm}
+
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{Narrow ($h = 3$):} ages 62 to 68 are closely comparable, with smaller sample size
+  \item \textbf{Wide ($h = 15$):} ages 50 to 80 reduce variance while risking functional-form bias
+  \item \texttt{rdrobust} selects MSE-optimal $h$ and applies bias-corrected robust inference
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{\texttt{rdrobust}: Data-Driven Local Polynomial Estimation}
+
+The \texttt{rdrobust} package (Cattaneo, Idrobo, and Titiunik, 2019) automates modern RDD practice:
+
+\vspace{0.3cm}
+
+\begin{itemize}
+\setlength{\itemsep}{8pt}
+  \item \textbf{MSE-optimal bandwidth selection} with triangular kernel weighting
+  \item \textbf{Local polynomial regression} (linear default, higher-order bias estimation)
+  \item \textbf{Bias-corrected confidence intervals} valid at the MSE-optimal bandwidth
+  \item \textbf{Manipulation check} paired via \texttt{rddensity::rddensity(x, c = 65)}
+\end{itemize}
+
+\vspace{0.4cm}
+
+\begin{center}
+\texttt{rdrobust(y = hospitalized, x = age, c = 65)}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{RDD Identifiability Assumptions (Step 4)}
+
+\begin{enumerate}
+\setlength{\itemsep}{10pt}
+  \item \textbf{Continuity of conditional potential outcomes at $c$}
+    \begin{itemize}
+      \item {\small Absent the policy threshold, hospitalization risk varies smoothly across age 65}
+    \end{itemize}
+  \item \textbf{No precise manipulation (sorting) around $c$}
+    \begin{itemize}
+      \item {\small Individuals cannot alter birth dates to cross age 65; audit with the McCrary density check (\texttt{rddensity})}
+    \end{itemize}
+  \item \textbf{No compound treatment at the identical threshold}
+    \begin{itemize}
+      \item {\small Audit whether any other program begins at age 65 (such as Medicare insurance coverage)}
+    \end{itemize}
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Data Granularity Audit (Roadmap Step 3)}
+
+Greene et al.\ (2022) accessed NYC health-department records with \textbf{single-year age}, whereas public NYC repositories publish \textbf{10-year age bins} (`55-64`, `65-74`):
+
+\vspace{0.4cm}
+
+\begin{itemize}
+\setlength{\itemsep}{8pt}
+  \item Local continuity requires dense support immediately below and above $c = 65$
+  \item Coarse 10-year bins blend 55-year-olds with 64-year-olds and block local polynomial estimation
+  \item Step 3 (Consider Observed Data) catches this granularity mismatch before any model is fit
+\end{itemize}
+
+\vspace{0.3cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small Public aggregate bins provide descriptive context; single-year age resolution is required to identify the local cutoff jump.}}
+
+\end{frame}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Why does RDD sit higher on the internal validity ladder than ITS?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Two lines joined at a threshold, under distinct identification assumptions.}
+\end{center}
+\vfill
+\end{frame}
+
+% ============================================================
+% PART 3: THE CONTRAST
+% ============================================================
+
+\section{ITS vs.\ RDD}
+
+\begin{frame}{Side-by-Side Comparison}
+
+\begin{center}
+\small
+\begin{tabular}{p{3.5cm} p{4.5cm} p{4.5cm}}
+\toprule
+& \textbf{\textcolor{itsblue}{ITS}} & \textbf{\textcolor{rddred}{RDD}} \\
+\midrule
+\textbf{What defines the cutoff?} & A point in calendar time & A threshold in a running variable \\
+\textbf{Who sets the cutoff?} & Policy date or analyst hypothesis & Institutional assignment rule \\
+\textbf{Who is compared?} & Same series before vs.\ after $t^*$ & Contemporary units just below vs.\ above $c$ \\
+\textbf{Assignment mechanism} & Simultaneous shift at $t^*$ & Threshold rule on score $X_i$ \\
+\textbf{Core Step 4 assumption} & No concurrent shock at $t^*$ & Smooth potential outcomes + no sorting at $c$ \\
+\textbf{Internal validity} & Moderate & High (local to $X_i = c$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{The Specificity Argument}
+
+Why does RDD achieve stronger internal validity than ITS?
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{itsblue}{ITS}}
+
+Many shocks can coincide with calendar date $t^*$:
+\begin{itemize}
+\setlength{\itemsep}{3pt}
+  \item {\small Writer or staffing changes}
+  \item {\small Concurrent policy or network shifts}
+  \item {\small Seasonal surges or reporting changes}
+  \item {\small Secular audience or disease trends}
+\end{itemize}
+
+\vspace{0.2cm}
+{\small\color{confoundergray} Multiple rival hypotheses predict a break at the same calendar moment.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{rddred}{RDD}}
+
+Very few mechanisms produce a jump at \textit{exactly} $X_i = 65$:
+\begin{itemize}
+\setlength{\itemsep}{3pt}
+  \item {\small Age-65 COVID-19 vaccine eligibility}
+  \item {\small Compound-cutoff check: Medicare at 65}
+\end{itemize}
+
+\vspace{0.2cm}
+{\small\color{confoundergray} Contemporaneous 64-year-olds experience the exact same calendar shocks as 65-year-olds.}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small Comparing 64.9-year-olds and 65.1-year-olds during the same calendar week holds secular time shocks constant.}}
+
+\end{frame}
+
+\begin{frame}{The Quasi-Experimental Validity Ladder}
+
+Ordering designs by protection against unmeasured confounding (while noting external-validity scope):
+
+\vspace{0.1cm}
+\begin{center}
+\begin{tikzpicture}[
+  rung/.style={rectangle, draw, thick, rounded corners=3pt, minimum width=6.2cm, minimum height=0.7cm, align=center, font=\small\bfseries},
+  >=Stealth
+]
+  \node[rung, fill=outcomegreen!20] (rct) at (0,3.5) {RCT (randomized assignment)};
+  \node[rung, fill=rddred!15] (rdd) at (0,2.5) {RDD (local threshold assignment at $X_i = c$)};
+  \node[rung, fill=bandwidthpurple!15] (did) at (0,1.5) {DiD (group-by-time parallel trends; Session 14b)};
+  \node[rung, fill=itsblue!15] (its) at (0,0.5) {Single-series ITS (pre-trend continuation)};
+  \node[rung, fill=confoundergray!15] (pp) at (0,-0.5) {Simple pre-post (confounded by secular trends)};
+
+  \draw[->, thick, confoundergray] (4.0,3.5) -- (4.0,-0.5);
+  \node[rotate=-90, font=\small, confoundergray] at (4.6,1.5) {More rival explanations};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+{\small Stronger local identification (RDD at $c = 65$) trades broad population scope for high local credibility.}
+
+\end{frame}
+
+\begin{frame}{Empirical Anchor: Greene et al.\ (2022)}
+
+Empirical findings from New York City age-65 eligibility (\textit{Vaccine: X}, doi:10.1016/j.jvacx.2021.100134):
+
+\vspace{0.2cm}
+
+\begin{quote}
+{\footnotesize ``The regression discontinuity design in this setting was `fuzzy' and akin to a randomized trial with imperfect adherence. Vaccination coverage did not increase instantaneously following the January 12, 2021 eligibility date. Many individuals above the $\geq$ 65 years age eligibility threshold were unvaccinated, while many essential workers $<$ 65 years-old became eligible concurrently and were vaccinated.''}
+\end{quote}
+
+\vspace{0.2cm}
+
+\begin{itemize}
+\setlength{\itemsep}{4pt}
+  \item \textbf{Empirical design:} age-in-years discontinuity at 65 comparing post-eligibility vs.\ pre-eligibility ratios
+  \item \textbf{Empirical result:} $\sim$15\% reduction in COVID-19 hospitalizations at the age-65 threshold (RR $0.85$, 95\% CI: $0.74$ to $0.97$)
+  \item \textbf{Next in Session 14b:} What if a policy hits whole states at once with no age cutoff? We add untreated comparison states via \textbf{Difference-in-Differences}.
+\end{itemize}
+
+\end{frame}
+
+\end{document}

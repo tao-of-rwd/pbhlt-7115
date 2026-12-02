@@ -1,0 +1,84 @@
+lecture,macro,meaning,format
+L1,LoneN,stays in the point frame,integer with thousands separator
+L1,LonePrevA,share of stays with charted regular repositioning A = 1,percent 0 d.p.
+L1,LoneIncidence,injury risk by day 7 in the point frame,percent 1 d.p.
+L1,LoneSens,charting sensitivity used (baseline),2 d.p.
+L1,LoneSpec,charting specificity used,2 d.p.
+L1,LoneTruthRDT,true risk difference of turning delivered T (per 100),signed 2 d.p.
+L1,LoneTruthRDA,true risk difference of the charted exposure A (per 100),signed 2 d.p.
+L1,LoneCrudeRDA,crude risk difference of charted A (per 100),signed 2 d.p.
+L1,LoneCrudeRRA,crude risk ratio of charted A,2 d.p.
+L1,LoneCrudeRDT,crude risk difference of true T (per 100),signed 2 d.p.
+L1,LoneMHRR,Mantel-Haenszel risk ratio of A by severity tertile,2 d.p.
+L1,LoneGcompRD,g-computation risk difference of A (per 100),signed 2 d.p.
+L1,LoneGcompCI,bootstrap 95% CI of the g-computation RD (per 100),"(lo, hi) 2 d.p."
+L1,LoneIPWRD,stabilised IPW (Hajek) risk difference of A (per 100),signed 2 d.p.
+L1,LoneIPWCI,95% CI of the IPW RD (per 100),"(lo, hi) 2 d.p."
+L1,LoneWeightMax,largest stabilised weight,1 d.p.
+L1,LoneUconfRD,g-computation RD of A when U also drives A and Y (per 100),signed 2 d.p.
+L2,LtwoN,stays in the point frame,integer with thousands separator
+L2,LtwoNlmtp,stays in the longitudinal subsample,integer with thousands separator
+L2,LtwoTmleRD,TMLE risk difference of A (per 100),signed 2 d.p.
+L2,LtwoTmleCI,95% CI of the TMLE RD (per 100),"(lo, hi) 2 d.p."
+L2,LtwoTmleRR,TMLE risk ratio,2 d.p.
+L2,LtwoTruthPoint,true point RD of A on the landmark row (per 100),signed 2 d.p.
+L2,LtwoCrudeRD,crude RD of A on the point frame (per 100),signed 2 d.p.
+L2,LtwoGmin,smallest estimated propensity,3 d.p.
+L2,LtwoGpone,first percentile of the estimated propensity,3 d.p.
+L2,LtwoTruthNatural,true injury-free survival by day 7 under the natural course (percent),1 d.p.
+L2,LtwoTruthAlways,true injury-free survival under always adequate (percent),1 d.p.
+L2,LtwoTruthDynamic,true injury-free survival under the Braden rule (percent),1 d.p.
+L2,LtwoTruthResponsive,true injury-free survival under the responsive MTP (percent),1 d.p.
+L2,LtwoTruthImmobile,true injury-free survival under the immobile-days MTP (percent),1 d.p.
+L2,LtwoLtmleNatural,ltmle estimate of the natural course (percent injury-free),1 d.p.
+L2,LtwoLtmleAlways,ltmle estimate under always adequate (percent),1 d.p.
+L2,LtwoLtmleAlwaysCI,95% CI of the ltmle always estimate (percent),"(lo, hi) 1 d.p."
+L2,LtwoLtmleDynamic,ltmle estimate under the Braden rule (percent),1 d.p.
+L2,LtwoLtmleNever,ltmle estimate under never adequate: the positivity exhibit (percent),1 d.p.
+L2,LtwoLtmleNeverCI,95% CI of the never estimate (percent),"(lo, hi) 1 d.p."
+L2,LtwoLmtpNatural,lmtp estimate of the natural course (percent),1 d.p.
+L2,LtwoLmtpAlways,lmtp estimate under always adequate (percent),1 d.p.
+L2,LtwoLmtpResponsive,lmtp estimate under the responsive MTP (percent),1 d.p.
+L2,LtwoLmtpImmobile,lmtp estimate under the immobile-days MTP (percent),1 d.p.
+L2,LtwoContrastAlways,lmtp contrast always minus natural (per 100),signed 2 d.p.
+L2,LtwoContrastAlwaysCI,95% CI of that contrast (per 100),"(lo, hi) 2 d.p."
+L2,LtwoContrastResponsive,lmtp contrast responsive minus natural (per 100),signed 2 d.p.
+L2,LtwoContrastImmobile,lmtp contrast immobile-days minus natural (per 100),signed 2 d.p.
+L2,LtwoEssMinAlways,smallest per-node ESS of the always fit,integer
+L2,LtwoWeightMaxAlways,largest cumulative weight of the always fit,1 d.p.
+L2,LtwoWeightPninetynine,99th percentile of the cumulative weight of the always fit,1 d.p.
+L2,LtwoTrimSens,always-minus-natural contrast with trim 0.95 (per 100),signed 2 d.p.
+L3,LthreeN,stays in the point frame,integer with thousands separator
+L3,LthreeAteForest,doubly robust ATE from the causal forest (per 100),signed 2 d.p.
+L3,LthreeAteForestSE,its standard error (per 100),2 d.p.
+L3,LthreeCalibDiff,test_calibration differential coefficient,2 d.p.
+L3,LthreeCalibP,its one-sided p value,3 d.p.
+L3,LthreeAutocOne,AUTOC (benefit orientation) with half A ranking half B,3 d.p.
+L3,LthreeAutocOneZ,its z statistic,1 d.p.
+L3,LthreeAutocTwo,AUTOC with half B ranking half A,3 d.p.
+L3,LthreeAutocTwoZ,its z statistic,1 d.p.
+L3,LthreeVteNaive,naive VTE: variance of the forest predictions (x 1e-4),2 d.p.
+L3,LthreeVteCorr,noise-corrected VTE (x 1e-4),2 d.p.
+L3,LthreeVteOnestep,one-step VTE (x 1e-4),2 d.p.
+L3,LthreeVteOnestepCI,95% CI of the one-step VTE (x 1e-4),"(lo, hi) 2 d.p."
+L3,LthreeVteTrue,oracle VTE from truth_cate (x 1e-4),2 d.p.
+L3,LthreeVteTrueSE,Monte Carlo SE of the oracle VTE (x 1e-4),2 d.p.
+L3,LthreeTevimMobility,unscaled TE-VIM theta for the mobility group (x 1e-4),signed 2 d.p.
+L3,LthreeTevimPhysiology,unscaled TE-VIM theta for the physiology group (x 1e-4),signed 2 d.p.
+L3,LthreeTevimIntensity,unscaled TE-VIM theta for the measurement-intensity group (x 1e-4),signed 2 d.p.
+L3,LthreePsiMobility,normalised TE-VIM share for mobility or the words not estimable,percent 0 d.p. or text
+L3,LthreeNoneVteCI,one-step VTE 95% CI under effect none (x 1e-4),"(lo, hi) 2 d.p."
+L3,LthreeNoneStatus,normalisation status under effect none,text
+L3,LthreeEifParity,mean of D minus the lmtp contrast (per 100),signed 3 d.p.
+L3,LthreeBlpMobility,BLP coefficient of D on mobility0 (per 100 per unit),signed 2 d.p.
+L3,LthreeBiteSlope,HC1 slope of D on the fraction of days changed (per 100),signed 2 d.p.
+L3,LthreeSupportedContrast,supported immobile-days contrast vs natural (per 100),signed 2 d.p.
+L3,LthreeSupportedEss,smallest per-node ESS of the supported fit,integer
+L3,LthreeNcLogRR,death negative control log RR at u_strength 0,signed 2 d.p.
+L3,LthreeNcLogRRU,death negative control log RR at u_strength 1,signed 2 d.p.
+L3,LthreeExcInjury,excursion log RR for injury in the reference state,signed 2 d.p.
+L3,LthreeUnexposedEvents,unexposed next-day injury events in the long frame,integer
+L2,LtwoContrastImmobileMain,immobile-days minus natural with the main-effects library SL.mean + SL.glm (per 100),signed 2 d.p.
+L2,LtwoContrastImmobileMainCI,95% CI of that main-effects contrast (per 100),"(lo, hi) 2 d.p."
+L2,LtwoContrastImmobileCI,95% CI of the immobile-days contrast with the full library (per 100),"(lo, hi) 2 d.p."
+L2,LtwoTruthContrastImmobile,true immobile-days minus natural (per 100),signed 2 d.p.

@@ -1,0 +1,240 @@
+---
+title: "Session 11a: Clone-Censor-Weight in Practice"
+subtitle: "Naive vs. CCW Following Maringe et al. (2020)"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+```
+
+# Overview
+
+This companion walkthrough implements **Clone-Censor-Weighting (CCW)** step by step on the simulated Maringe et al. (2020) non-small cell lung cancer (NSCLC) dataset (`maringe_lung.rds`, $n = 200$). We compare:
+
+| Analysis | What it estimates |
+|----------|-------------------|
+| **Naive Cox** | Unadjusted future-looking surgery indicator (contaminated by immortal time bias) |
+| **CCW (IPCW)** | Target trial emulation assigning a 6-month surgical grace-period strategy at diagnosis ($t_0 = 0$) |
+
+**References:**
+
+- [Maringe et al. (2020)](https://academic.oup.com/ije/article/49/5/1719/5835351): Tutorial on trial emulation under immortal-time bias
+- [Hernan & Robins (2016)](https://doi.org/10.1093/aje/kwv254): Using big data to emulate a target trial
+- [survivalCCW package](https://github.com/mattsecrest/survivalCCW)
+
+```{r packages}
+library(tidyverse)
+library(survival)
+library(survivalCCW)
+library(boot)
+
+set.seed(54321)
+```
+
+---
+
+# Load Synthetic NSCLC Data
+
+```{r load-data}
+toy_df <- readRDS("maringe_lung.rds")
+glimpse(toy_df)
+
+table(surgery = toy_df$surgery)
+summary(toy_df$timetosurgery[toy_df$surgery == 1])
+```
+
+### Counting-Process Splitting in R 4.5 (`survival >= 3.8`)
+
+If you construct manual counting-process intervals outside `survivalCCW`, always use the formula interface required by `survival >= 3.8`:
+
+```{r survsplit-r45}
+split_preview <- survSplit(
+  Surv(fup_obs, death) ~ .,
+  data  = toy_df,
+  cut   = c(30, 90, 182.625),
+  start = "Tstart",
+  end   = "fup_obs"
+)
+head(split_preview[, c("id", "Tstart", "fup_obs", "death", "surgery")], 6)
+```
+
+---
+
+# Path 0: Naive Analysis (Biased by Immortal Time)
+
+```{r naive-cox}
+naive <- coxph(Surv(fup_obs, death) ~ surgery, data = toy_df)
+summary(naive)
+```
+
+```{r naive-km}
+km_fit <- survfit(Surv(fup_obs, death) ~ surgery, data = toy_df)
+plot(km_fit, col = c("#E07020", "#4682B4"), lwd = 2,
+     xlab = "Days since diagnosis", ylab = "Survival probability",
+     main = "Naive Kaplan-Meier: Biased by Pre-Surgery Immortal Time")
+legend("bottomleft", legend = c("No Surgery", "Surgery"),
+       col = c("#E07020", "#4682B4"), lwd = 2, bty = "n")
+```
+
+The naive HR is `r round(exp(coef(naive)), 3)`, exaggerating protection because surgical patients had to survive from diagnosis until their surgery date.
+
+---
+
+# Path 1: Clone-Censor-Weight (CCW)
+
+## Step 1: Clone Every Patient at Baseline ($t_0 = 0$)
+
+```{r create-clones}
+toy_df <- toy_df %>%
+  mutate(
+    id            = as.character(id),
+    death         = as.integer(death),
+    surgery       = as.integer(surgery),
+    sex           = as.integer(sex),
+    charlson      = as.integer(charlson),
+    perf          = as.integer(perf),
+    stage         = as.integer(stage),
+    emergency     = as.integer(emergency),
+    timetosurgery = as.integer(timetosurgery)
+  ) %>%
+  as.data.frame()
+
+clones <- create_clones(
+  df               = toy_df,
+  id               = "id",
+  event            = "death",
+  time_to_event    = "fup_obs",
+  exposure         = "surgery",
+  time_to_exposure = "timetosurgery",
+  ced_window       = 365.25 / 2
+)
+
+head(clones)
+```
+
+## Step 2: Expand to Counting-Process Format and Inspect Timelines
+
+```{r cast-long}
+clones_long <- cast_clones_to_long(clones)
+head(clones_long)
+
+plot_clone_timeline <- function(patient_id, data) {
+  patient_data <- data[data$id == patient_id, ]
+  ggplot(patient_data, aes(x = t_stop, y = as.factor(clone),
+                           color = as.factor(censor))) +
+    geom_segment(aes(x = t_start, xend = t_stop,
+                     yend = as.factor(clone)), linewidth = 1.5) +
+    geom_point(size = 3) +
+    scale_color_manual(values = c("0" = "#4682B4", "1" = "#E07020"),
+                       labels = c("Uncensored", "Censored")) +
+    scale_y_discrete(labels = c("0" = "No Surgery", "1" = "Surgery")) +
+    labs(x = "Time (days)", y = "Assigned Strategy Clone",
+         color = "Status",
+         title = paste("Patient", patient_id, "Clone Timelines"),
+         subtitle = "Both clones enter at day 0; deviating clone is censored") +
+    theme_minimal(base_size = 13)
+}
+
+surgical_ids <- toy_df$id[toy_df$surgery == 1]
+nonsurg_ids  <- toy_df$id[toy_df$surgery == 0]
+
+plot_clone_timeline(surgical_ids[1], clones_long)
+plot_clone_timeline(nonsurg_ids[1], clones_long)
+```
+
+## Step 3: Compute IPCW Weights and Fit Weighted Cox Model
+
+```{r generate-weights}
+ccw_covariates <- c("age", "sex", "perf", "stage", "deprivation",
+                    "charlson", "emergency")
+
+clones_weighted <- generate_ccw(clones_long, predvars = ccw_covariates)
+
+ccw_model <- coxph(Surv(t_start, t_stop, outcome) ~ clone,
+                   data = clones_weighted,
+                   weights = weight_cox,
+                   cluster = id)
+summary(ccw_model)
+```
+
+---
+
+# Naive vs. CCW Side by Side
+
+```{r compare}
+comparison <- tibble(
+  Analysis  = c("Naive Cox", "CCW IPCW Cox"),
+  HR        = c(exp(coef(naive)), exp(coef(ccw_model))),
+  `log(HR)` = c(coef(naive), coef(ccw_model)),
+  SE        = c(summary(naive)$coefficients[, "se(coef)"],
+                summary(ccw_model)$coefficients[, "robust se"]),
+  `p-value` = c(summary(naive)$coefficients[, "Pr(>|z|)"],
+                summary(ccw_model)$coefficients[, "Pr(>|z|)"])
+)
+
+comparison %>%
+  mutate(across(where(is.numeric), ~round(., 4))) %>%
+  knitr::kable(caption = "Hazard Ratio Estimates: Naive vs. CCW")
+```
+
+---
+
+# Patient-Level Bootstrap Inference for CCW
+
+Resample **patients** (prior to cloning) so within-patient correlation and IPCW estimation uncertainty are both reflected in confidence intervals:
+
+```{r bootstrap-fn}
+boot_ccw <- function(data, indices) {
+  boot_data <- data[indices, ]
+  ccw_df <- boot_data |>
+    create_clones(
+      id               = "id",
+      event            = "death",
+      time_to_event    = "fup_obs",
+      exposure         = "surgery",
+      time_to_exposure = "timetosurgery",
+      ced_window       = 365.25 / 2
+    ) |>
+    cast_clones_to_long() |>
+    generate_ccw(c("age", "sex", "perf", "stage", "deprivation",
+                   "charlson", "emergency"))
+
+  cox_fit <- coxph(Surv(t_start, t_stop, outcome) ~ clone,
+                   data = ccw_df, weights = weight_cox, cluster = id)
+  hr <- exp(coef(cox_fit))
+
+  surv_surg   <- survfit(Surv(t_start, t_stop, outcome) ~ 1,
+                         data = ccw_df[ccw_df$clone == 1, ], weights = weight_cox)
+  surv_nosurg <- survfit(Surv(t_start, t_stop, outcome) ~ 1,
+                         data = ccw_df[ccw_df$clone == 0, ], weights = weight_cox)
+
+  rmst_1 <- summary(surv_surg,   rmean = 365)$table["rmean"]
+  rmst_0 <- summary(surv_nosurg, rmean = 365)$table["rmean"]
+  idx_1  <- which.min(abs(surv_surg$time - 365))
+  idx_0  <- which.min(abs(surv_nosurg$time - 365))
+
+  c(
+    hr            = unname(hr),
+    rmst_diff     = unname(rmst_1 - rmst_0),
+    surv_diff_1yr = unname(surv_surg$surv[idx_1] - surv_nosurg$surv[idx_0])
+  )
+}
+
+boot_out <- boot(data = toy_df, statistic = boot_ccw, R = 50)
+boot.ci(boot_out, type = c("norm", "perc"), index = 1)
+```
+
+---
+
+# Next Steps
+
+Open `session_11a_ltmle_vs_ccw.Rmd` in this folder to see how discretized `ltmle` estimates the identical 1-year survival contrast with double robustness and closed-form influence-curve standard errors, then continue to **Session 11b** (`11b-icu-crude-roadmap`) for Clinical Arc I on ICU pressure-injury repositioning.

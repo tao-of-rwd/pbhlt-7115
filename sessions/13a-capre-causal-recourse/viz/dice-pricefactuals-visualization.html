@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAPRE: Causal Price-Elastic Recourse &amp; DiCE Explorer | Session 13a</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    .katex { font-size: 1.05em; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/recharts@2.15.0/umd/Recharts.js"></script>
+  <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+const { useState, useMemo, useCallback, useEffect, useRef } = React;
+const {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, ReferenceLine, Cell, Label, Legend
+} = Recharts;
+
+// --- Color Palette ──────────────────────────────────────────────────────────
+const COLORS = {
+  blue: "#4682B4",
+  red: "#C0392B",
+  teal: "#008080",
+  orange: "#E67E22",
+  purple: "#783C96",
+  bg: "#fffdf9",
+  text: "#1a202c",
+  subtle: "#4a5568",
+  muted: "#a0aec0",
+  border: "#e2e8f0",
+  cardBg: "rgba(255,255,255,0.85)",
+};
+
+// --- Shared Components ──────────────────────────────────────────────────────
+
+/* KaTeX rendering component */
+const Tex = ({ math, display }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && typeof katex !== 'undefined') {
+      katex.render(String(math), ref.current, { throwOnError: false, displayMode: !!display });
+    }
+  }, [math, display]);
+  return display
+    ? <div ref={ref} style={{ margin: '4px 0', overflowX: 'auto', textAlign: 'center' }} />
+    : <span ref={ref} />;
+};
+
+const MathBlock = ({ children }) => (
+  <div style={{ padding: "14px 20px", background: "rgba(45,55,72,0.04)", borderLeft: "3px solid rgba(45,55,72,0.15)", borderRadius: "0 6px 6px 0", margin: "14px 0", overflowX: "auto" }}>
+    {children}
+  </div>
+);
+
+/* Tab navigation bar */
+const SectionNav = ({ sections, active, onSelect }) => (
+  <nav style={{ display: "flex", gap: "2px", padding: "6px", background: "rgba(45,55,72,0.04)", borderRadius: "10px", marginBottom: "32px", flexWrap: "wrap" }}>
+    {sections.map((s, i) => (
+      <button key={i} onClick={() => onSelect(i)} style={{
+        flex: "1 1 auto", padding: "10px 14px", border: "none", borderRadius: "8px",
+        background: active === i ? "#2d3748" : "transparent",
+        color: active === i ? "#f7fafc" : "#4a5568",
+        fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem",
+        fontWeight: active === i ? 600 : 500, cursor: "pointer",
+        transition: "all 0.2s", letterSpacing: "0.02em", whiteSpace: "nowrap"
+      }}>
+        <span style={{ opacity: 0.5, marginRight: 6 }}>{i + 1}</span>{s}
+      </button>
+    ))}
+  </nav>
+);
+
+/* Teal-bordered callout box with explicit label */
+const InsightBox = ({ children, label = "Note" }) => (
+  <div style={{
+    marginTop: 24, padding: "16px 20px",
+    background: "linear-gradient(135deg, rgba(0,128,128,0.06), rgba(0,128,128,0.02))",
+    borderLeft: `4px solid ${COLORS.teal}`, borderRadius: "0 10px 10px 0",
+    border: `1px solid ${COLORS.border}`, borderLeftWidth: 4, borderLeftColor: COLORS.teal
+  }}>
+    <h4 style={{ margin: "0 0 6px", color: COLORS.teal, fontSize: "0.88rem", fontFamily: "'Source Sans 3', sans-serif", fontWeight: 700, letterSpacing: "0.03em" }}>{label.toUpperCase()}</h4>
+    <p style={{ margin: 0, color: COLORS.subtle, lineHeight: 1.7, fontSize: "0.92rem", fontFamily: "'Source Sans 3', sans-serif" }}>{children}</p>
+  </div>
+);
+
+/* Glass-style card */
+const GlassCard = ({ children, style }) => (
+  <div style={{
+    background: COLORS.cardBg, borderRadius: 12, padding: "20px 24px",
+    border: `1px solid ${COLORS.border}`,
+    backdropFilter: "blur(10px)", boxShadow: "0 2px 12px rgba(0,0,0,0.04)",
+    ...style
+  }}>{children}</div>
+);
+
+/* Slider component */
+const SliderControl = ({ label, value, min, max, step, onChange, color, unit, width }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
+    <label style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600, color: COLORS.text, minWidth: width || 120 }}>{label}</label>
+    <input type="range" min={min} max={max} step={step || 0.1} value={value} onChange={e => onChange(parseFloat(e.target.value))} style={{ flex: 1, minWidth: 100, accentColor: color || COLORS.teal }} />
+    <span style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600, color: color || COLORS.teal, minWidth: 50, textAlign: "right" }}>{typeof value === 'number' ? value.toFixed(step >= 1 ? 0 : 1) : value}{unit || ""}</span>
+  </div>
+);
+
+/* Previous / Next buttons */
+const PrevNextNav = ({ active, total, onSelect }) => (
+  <div style={{ display: "flex", justifyContent: "space-between", marginTop: 32, paddingTop: 20, borderTop: `1px solid ${COLORS.border}` }}>
+    <button disabled={active === 0} onClick={() => onSelect(active - 1)} style={{
+      padding: "10px 20px", borderRadius: 8, border: `1px solid ${COLORS.border}`,
+      background: active === 0 ? "#f7f7f7" : "white", color: active === 0 ? COLORS.muted : COLORS.text,
+      fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600,
+      cursor: active === 0 ? "default" : "pointer", transition: "all 0.2s"
+    }}>&#8592; Previous</button>
+    {active < total - 1 && (
+      <button onClick={() => onSelect(active + 1)} style={{
+        padding: "10px 20px", borderRadius: 8, border: `1px solid ${COLORS.border}`,
+        background: "white", color: COLORS.text,
+        fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600,
+        cursor: "pointer", transition: "all 0.2s"
+      }}>Next &#8594;</button>
+    )}
+  </div>
+);
+
+const SectionTitle = ({ children }) => (
+  <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.5rem", fontWeight: 700, color: COLORS.text, marginBottom: 16 }}>{children}</h2>
+);
+
+const Para = ({ children }) => (
+  <p style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.95rem", lineHeight: 1.75, color: COLORS.subtle, marginBottom: 14 }}>{children}</p>
+);
+
+
+// --- Pod Mascot SVG Component ───────────────────────────────────────────────
+
+const Pod = ({ happy, size = 60, style }) => {
+  const s = size / 60; // scale factor based on default 60
+  return (
+    <svg width={size} height={size * 1.33} viewBox="0 0 60 80" style={style}>
+      {/* Antenna stalk */}
+      <line x1="30" y1="16" x2="30" y2="6" stroke="#888" strokeWidth="2" strokeLinecap="round" />
+      {/* Antenna ball */}
+      <circle cx="30" cy="5" r="4" fill="#C9A86A" stroke="#B8975A" strokeWidth="0.8" />
+
+      {/* Body */}
+      <rect x="12" y="16" width="36" height="38" rx="6" ry="6" fill="#F5F3F0" stroke="#999" strokeWidth="1.5" />
+
+      {/* Face area */}
+      <rect x="16" y="20" width="28" height="20" rx="4" ry="4" fill="rgba(192,122,95,0.19)" />
+
+      {/* Eyes */}
+      {happy ? (
+        <>
+          {/* Happy squinted eyes */}
+          <path d="M22,28 Q24,25 26,28" fill="none" stroke="#B0654D" strokeWidth="2" strokeLinecap="round" />
+          <path d="M34,28 Q36,25 38,28" fill="none" stroke="#B0654D" strokeWidth="2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          {/* Neutral eyes - white circles with brown pupils */}
+          <circle cx="24" cy="28" r="4" fill="white" stroke="#ccc" strokeWidth="0.5" />
+          <circle cx="24" cy="28" r="2" fill="#B0654D" />
+          <circle cx="36" cy="28" r="4" fill="white" stroke="#ccc" strokeWidth="0.5" />
+          <circle cx="36" cy="28" r="2" fill="#B0654D" />
+        </>
+      )}
+
+      {/* Mouth */}
+      {happy ? (
+        <path d="M24,35 Q30,41 36,35" fill="none" stroke="#B0654D" strokeWidth="1.8" strokeLinecap="round" />
+      ) : (
+        <line x1="24" y1="36" x2="36" y2="36" stroke="#B0654D" strokeWidth="1.8" strokeLinecap="round" />
+      )}
+
+      {/* Arms */}
+      {happy ? (
+        <>
+          {/* Left arm - raised in wave */}
+          <line x1="12" y1="28" x2="3" y2="19" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+          <line x1="3" y1="19" x2="6" y2="14" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+          {/* Right arm - relaxed down */}
+          <line x1="48" y1="34" x2="56" y2="42" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          {/* Both arms relaxed down */}
+          <line x1="12" y1="34" x2="4" y2="42" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+          <line x1="48" y1="34" x2="56" y2="42" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+
+      {/* Legs */}
+      <line x1="22" y1="54" x2="22" y2="66" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+      <line x1="22" y1="66" x2="17" y2="66" stroke="#999" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="38" y1="54" x2="38" y2="66" stroke="#999" strokeWidth="2" strokeLinecap="round" />
+      <line x1="38" y1="66" x2="43" y2="66" stroke="#999" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+};
+
+/* Pod with speech bubble */
+const PodWithBubble = ({ happy, message, size = 60, style }) => (
+  <div style={{ display: "flex", alignItems: "flex-start", gap: 12, ...style }}>
+    <Pod happy={happy} size={size} />
+    {message && (
+      <div style={{
+        position: "relative",
+        background: "white",
+        border: `1px solid ${COLORS.border}`,
+        borderRadius: 10,
+        padding: "10px 14px",
+        fontFamily: "'Source Sans 3', sans-serif",
+        fontSize: "0.84rem",
+        color: COLORS.subtle,
+        lineHeight: 1.5,
+        maxWidth: 280,
+        boxShadow: "0 2px 8px rgba(0,0,0,0.06)"
+      }}>
+        <div style={{
+          position: "absolute", left: -8, top: 14,
+          width: 0, height: 0,
+          borderTop: "6px solid transparent",
+          borderBottom: "6px solid transparent",
+          borderRight: `8px solid ${COLORS.border}`,
+        }} />
+        <div style={{
+          position: "absolute", left: -6, top: 14,
+          width: 0, height: 0,
+          borderTop: "6px solid transparent",
+          borderBottom: "6px solid transparent",
+          borderRight: "8px solid white",
+        }} />
+        {message}
+      </div>
+    )}
+  </div>
+);
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 0: The Problem
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const Tab0_TheProblem = () => {
+  const svgW = 700, svgH = 140;
+
+  return (
+    <div>
+      <SectionTitle>The Problem: Your Model Predicts Something Bad</SectionTitle>
+      <Para>
+        A clinical ML model flags a patient as high-risk. The prediction is correct, but now what?
+        The clinician needs to know: <strong>what would need to change</strong> for this patient's predicted risk
+        to decrease? This is the question counterfactual explanations answer.
+      </Para>
+
+      <GlassCard style={{ marginTop: 20, marginBottom: 20 }}>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: "100%", maxWidth: 700 }}>
+            {/* Patient box */}
+            <rect x="10" y="35" width="100" height="50" rx="8" fill="rgba(192,57,43,0.12)" stroke={COLORS.red} strokeWidth="2" />
+            <text x="60" y="57" textAnchor="middle" fontSize="12" fontFamily="Source Sans 3, sans-serif" fontWeight="700" fill={COLORS.red}>Patient</text>
+            <text x="60" y="73" textAnchor="middle" fontSize="10" fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>(features)</text>
+
+            {/* Arrow 1 */}
+            <line x1="115" y1="60" x2="175" y2="60" stroke="#555" strokeWidth="2" markerEnd="url(#arrowhead)" />
+
+            {/* Model box */}
+            <rect x="180" y="35" width="100" height="50" rx="8" fill="rgba(45,55,72,0.08)" stroke="#555" strokeWidth="2" />
+            <text x="230" y="57" textAnchor="middle" fontSize="12" fontFamily="Source Sans 3, sans-serif" fontWeight="700" fill={COLORS.text}>ML Model</text>
+            <text x="230" y="73" textAnchor="middle" fontSize="10" fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>f(x)</text>
+
+            {/* Arrow 2 */}
+            <line x1="285" y1="60" x2="345" y2="60" stroke="#555" strokeWidth="2" markerEnd="url(#arrowhead)" />
+
+            {/* Prediction box */}
+            <rect x="350" y="30" width="110" height="60" rx="8" fill="rgba(192,57,43,0.15)" stroke={COLORS.red} strokeWidth="2.5" />
+            <text x="405" y="55" textAnchor="middle" fontSize="13" fontFamily="Source Sans 3, sans-serif" fontWeight="700" fill={COLORS.red}>HIGH RISK</text>
+            <text x="405" y="73" textAnchor="middle" fontSize="10" fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>prediction</text>
+
+            {/* Arrow 3 */}
+            <line x1="465" y1="60" x2="510" y2="60" stroke="#555" strokeWidth="2" markerEnd="url(#arrowhead)" />
+
+            {/* Question mark */}
+            <circle cx="530" cy="60" r="22" fill="rgba(230,126,34,0.15)" stroke={COLORS.orange} strokeWidth="2" />
+            <text x="530" y="67" textAnchor="middle" fontSize="24" fontFamily="Playfair Display, serif" fontWeight="700" fill={COLORS.orange}>?</text>
+
+            {/* Arrow 4 */}
+            <line x1="555" y1="60" x2="590" y2="60" stroke={COLORS.teal} strokeWidth="2" markerEnd="url(#arrowheadTeal)" />
+
+            {/* Goal box */}
+            <rect x="593" y="25" width="100" height="70" rx="8" fill="rgba(0,128,128,0.1)" stroke={COLORS.teal} strokeWidth="2" />
+            <text x="643" y="48" textAnchor="middle" fontSize="10" fontFamily="Source Sans 3, sans-serif" fontWeight="600" fill={COLORS.teal}>What changes</text>
+            <text x="643" y="62" textAnchor="middle" fontSize="10" fontFamily="Source Sans 3, sans-serif" fontWeight="600" fill={COLORS.teal}>would make</text>
+            <text x="643" y="76" textAnchor="middle" fontSize="11" fontFamily="Source Sans 3, sans-serif" fontWeight="700" fill={COLORS.teal}>LOW RISK?</text>
+
+            {/* Arrow marker definitions */}
+            <defs>
+              <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#555" />
+              </marker>
+              <marker id="arrowheadTeal" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill={COLORS.teal} />
+              </marker>
+            </defs>
+          </svg>
+        </div>
+      </GlassCard>
+
+      <div style={{ display: "flex", gap: 20, alignItems: "flex-start", marginBottom: 20 }}>
+        <div style={{ flex: 1 }}>
+          <Para>
+            A counterfactual explanation describes an alternative version of the patient -- one where the model would have predicted a different (better) outcome.
+            Unlike feature importance methods that say <em>which</em> features mattered, counterfactuals say <em>how much</em> each feature
+            would need to change to flip the prediction. This makes them <em>potentially</em> actionable* -- but only if the suggested changes are clinically feasible.
+          </Para>
+          <Para>
+            But not all counterfactuals are created equal. A naive counterfactual might suggest changes that are
+            clinically impossible, economically prohibitive, or simply never observed in real patients.
+            This is where <strong>DiCE</strong> and <strong>price-aware constraints</strong> come in.
+          </Para>
+        </div>
+        <PodWithBubble
+          happy={false}
+          message="Let's figure out what this patient would need to change."
+          size={55}
+          style={{ flexShrink: 0, marginTop: 4 }}
+        />
+      </div>
+
+      {/* References */}
+      <GlassCard style={{ marginTop: 16, background: "rgba(45,55,72,0.03)" }}>
+        <h4 style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem", fontWeight: 700, color: COLORS.muted, letterSpacing: "0.05em", marginBottom: 8, textTransform: "uppercase" }}>Key References</h4>
+        <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.8 }}>
+          <div style={{ marginBottom: 4 }}>Mothilal, R. K., Sharma, A., &amp; Tan, C. (2020). Explaining machine learning classifiers through diverse counterfactual explanations. <em>FAT* 2020</em>.</div>
+          <div style={{ marginBottom: 4 }}>Rudin, C. (2019). Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead. <em>Nature Machine Intelligence</em>, 1(5), 206--215.</div>
+          <div>Gennatas, E. D., et al. (2020). Expert-augmented machine learning. <em>Proceedings of the National Academy of Sciences</em>, 117(9), 4571--4577.</div>
+        </div>
+      </GlassCard>
+
+      <InsightBox label="The question">
+        Counterfactual explanations answer: what is the smallest realistic change that would flip the prediction?
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 1: The DiCE Objective (merged with old Crossing the Boundary)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const Tab1_DiceObjective = () => {
+  /* ---- Boundary crossing interactive (from old Tab 2) ---- */
+  const svgRef = useRef(null);
+  const [patientPos, setPatientPos] = useState({ albumin: 2.0, lactate: 10.0 });
+  const [counterfactuals, setCounterfactuals] = useState([]);
+  const [animating, setAnimating] = useState(false);
+  const [animProgress, setAnimProgress] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  const boundaryFn = (alb) => 12 - 2.5 * alb + 0.3 * alb * alb;
+  const isHighRisk = (alb, lac) => lac > boundaryFn(alb);
+
+  const svgW = 600, svgH = 400;
+  const margin = { left: 55, right: 20, top: 20, bottom: 45 };
+  const plotW = svgW - margin.left - margin.right;
+  const plotH = svgH - margin.top - margin.bottom;
+  const albMin = 1, albMax = 5, lacMin = 0, lacMax = 15;
+
+  const toSvgX = (alb) => margin.left + (alb - albMin) / (albMax - albMin) * plotW;
+  const toSvgY = (lac) => margin.top + (1 - (lac - lacMin) / (lacMax - lacMin)) * plotH;
+  const fromSvgX = (sx) => albMin + (sx - margin.left) / plotW * (albMax - albMin);
+  const fromSvgY = (sy) => lacMin + (1 - (sy - margin.top) / plotH) * (lacMax - lacMin);
+
+  const boundaryPath = useMemo(() => {
+    const pts = [];
+    for (let a = albMin; a <= albMax; a += 0.05) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    return "M" + pts.join(" L");
+  }, []);
+
+  const riskRegion = useMemo(() => {
+    const pts = [];
+    pts.push(`${toSvgX(albMin)},${toSvgY(lacMax)}`);
+    pts.push(`${toSvgX(albMax)},${toSvgY(lacMax)}`);
+    const bAtMax = boundaryFn(albMax);
+    pts.push(`${toSvgX(albMax)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMax)))}`);
+    for (let a = albMax; a >= albMin; a -= 0.1) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    const bAtMin = boundaryFn(albMin);
+    if (bAtMin < lacMax) {
+      pts.push(`${toSvgX(albMin)},${toSvgY(Math.min(lacMax, bAtMin))}`);
+    }
+    return pts.join(" ");
+  }, []);
+
+  const safeRegion = useMemo(() => {
+    const pts = [];
+    const bAtMin = boundaryFn(albMin);
+    if (bAtMin > lacMin) {
+      pts.push(`${toSvgX(albMin)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMin)))}`);
+    }
+    for (let a = albMin; a <= albMax; a += 0.1) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    const bAtMax = boundaryFn(albMax);
+    pts.push(`${toSvgX(albMax)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMax)))}`);
+    pts.push(`${toSvgX(albMax)},${toSvgY(lacMin)}`);
+    pts.push(`${toSvgX(albMin)},${toSvgY(lacMin)}`);
+    return pts.join(" ");
+  }, []);
+
+  const generateCFs = useCallback(() => {
+    const cfs = [];
+    const seeded = (s) => { let x = s; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
+    const rng = seeded(Math.floor(patientPos.albumin * 1000 + patientPos.lactate * 100));
+
+    for (let attempt = 0; attempt < 200 && cfs.length < 4; attempt++) {
+      const dAlb = (rng() - 0.3) * 2.5;
+      const dLac = -(rng() * 4 + 1);
+      const newAlb = Math.max(albMin + 0.2, Math.min(albMax - 0.2, patientPos.albumin + dAlb));
+      const newLac = Math.max(lacMin + 0.5, Math.min(lacMax - 0.5, patientPos.lactate + dLac));
+      if (!isHighRisk(newAlb, newLac)) {
+        const tooClose = cfs.some(c => Math.abs(c.albumin - newAlb) < 0.4 && Math.abs(c.lactate - newLac) < 1.0);
+        if (!tooClose) {
+          cfs.push({ albumin: parseFloat(newAlb.toFixed(2)), lactate: parseFloat(newLac.toFixed(2)) });
+        }
+      }
+    }
+    setCounterfactuals(cfs);
+    setAnimating(true);
+    setAnimProgress(0);
+  }, [patientPos]);
+
+  useEffect(() => {
+    if (!animating) return;
+    let frame;
+    let start = null;
+    const duration = 1200;
+    const tick = (ts) => {
+      if (!start) start = ts;
+      const p = Math.min(1, (ts - start) / duration);
+      setAnimProgress(p);
+      if (p < 1) frame = requestAnimationFrame(tick);
+      else setAnimating(false);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [animating]);
+
+  const handleMouseDown = (e) => {
+    e.preventDefault();
+    setDragging(true);
+  };
+
+  const handleMouseMove = useCallback((e) => {
+    if (!dragging) return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) / rect.width * svgW;
+    const sy = (e.clientY - rect.top) / rect.height * svgH;
+    const alb = Math.max(albMin + 0.1, Math.min(albMax - 0.1, fromSvgX(sx)));
+    const lac = Math.max(lacMin + 0.5, Math.min(lacMax - 0.5, fromSvgY(sy)));
+    setPatientPos({ albumin: parseFloat(alb.toFixed(2)), lactate: parseFloat(lac.toFixed(2)) });
+    setCounterfactuals([]);
+  }, [dragging]);
+
+  const handleMouseUp = useCallback(() => setDragging(false), []);
+
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [handleMouseMove, handleMouseUp]);
+
+  const patientRisk = isHighRisk(patientPos.albumin, patientPos.lactate);
+
+  const podHappy = !patientRisk || counterfactuals.length > 0;
+  const podMessage = !patientRisk
+    ? "We're already safe! No counterfactual needed."
+    : counterfactuals.length > 0
+      ? "Routes found! Here are diverse paths to safety."
+      : "This patient is high-risk. Generate counterfactuals to find routes to safety.";
+
+  const xTicks = [1, 2, 3, 4, 5];
+  const yTicks = [0, 3, 6, 9, 12, 15];
+
+  return (
+    <div>
+      <SectionTitle>The DiCE Objective</SectionTitle>
+      <Para>
+        DiCE (Diverse Counterfactual Explanations; Mothilal, Sharma, and Tan, 2020) generates multiple counterfactual explanations simultaneously by optimizing a single objective that balances three competing goals.
+      </Para>
+
+      <MathBlock>
+        <Tex display math={String.raw`\min_{c_1,\ldots,c_k} \;\underbrace{\frac{1}{k}\sum_{i=1}^{k} \ell\bigl(f(c_i),\, y'\bigr)}_{\text{validity}} \;+\; \underbrace{\frac{\lambda_1}{k}\sum_{i=1}^{k} d(c_i, x)}_{\text{proximity}} \;-\; \underbrace{\frac{\lambda_2}{\binom{k}{2}}\sum_{i < j} d(c_i, c_j)}_{\text{diversity}}`} />
+        <p style={{ fontSize: "0.78rem", color: COLORS.muted, fontFamily: "'Source Sans 3', sans-serif", marginTop: 8, fontStyle: "italic" }}>
+          Mothilal et al. (2020), Eq. 1. Note: the original paper uses a Determinantal Point Process (DPP) for diversity; the pairwise sum shown here is a common simplification.
+        </p>
+      </MathBlock>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, margin: "18px 0" }}>
+        <GlassCard style={{ textAlign: "center", borderTop: `3px solid ${COLORS.blue}` }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "1rem", fontWeight: 700, color: COLORS.blue }}>Validity</div>
+          <div style={{ fontSize: "0.82rem", color: COLORS.subtle, marginTop: 4, fontFamily: "'Source Sans 3', sans-serif" }}>Flip the prediction to the desired class</div>
+        </GlassCard>
+        <GlassCard style={{ textAlign: "center", borderTop: `3px solid ${COLORS.orange}` }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "1rem", fontWeight: 700, color: COLORS.orange }}>Proximity</div>
+          <div style={{ fontSize: "0.82rem", color: COLORS.subtle, marginTop: 4, fontFamily: "'Source Sans 3', sans-serif" }}>Stay close to the original patient</div>
+        </GlassCard>
+        <GlassCard style={{ textAlign: "center", borderTop: `3px solid ${COLORS.teal}` }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "1rem", fontWeight: 700, color: COLORS.teal }}>Diversity</div>
+          <div style={{ fontSize: "0.82rem", color: COLORS.subtle, marginTop: 4, fontFamily: "'Source Sans 3', sans-serif" }}>Spread the explanations apart</div>
+        </GlassCard>
+      </div>
+
+      {/* Boundary crossing interactive */}
+      <Para>
+        A counterfactual explanation is a point on the <strong>other side</strong> of the model's decision boundary. Drag the <span style={{ color: COLORS.red, fontWeight: 700 }}>red patient dot</span> anywhere in the high-risk zone, then click "Generate Counterfactuals" to see possible paths to safety.
+      </Para>
+
+      <GlassCard>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <svg ref={svgRef} viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: "100%", maxWidth: 600, cursor: dragging ? "grabbing" : "default" }}>
+            {/* Background regions */}
+            <polygon points={riskRegion} fill="rgba(192,57,43,0.10)" />
+            <polygon points={safeRegion} fill="rgba(0,128,128,0.08)" />
+
+            {/* Grid lines */}
+            {xTicks.map(t => (
+              <line key={`gx${t}`} x1={toSvgX(t)} x2={toSvgX(t)} y1={margin.top} y2={svgH - margin.bottom} stroke="#eee" strokeWidth={1} />
+            ))}
+            {yTicks.map(t => (
+              <line key={`gy${t}`} x1={margin.left} x2={svgW - margin.right} y1={toSvgY(t)} y2={toSvgY(t)} stroke="#eee" strokeWidth={1} />
+            ))}
+
+            {/* Decision boundary */}
+            <path d={boundaryPath} fill="none" stroke="#333" strokeWidth={2.5} strokeDasharray="8,4" />
+            <text x={toSvgX(4.3)} y={toSvgY(boundaryFn(4.3)) - 10} fontSize={11} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill="#333" textAnchor="middle">Decision Boundary</text>
+
+            {/* Region labels */}
+            <text x={toSvgX(1.5)} y={toSvgY(13.5)} fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.red} opacity={0.7}>HIGH RISK</text>
+            <text x={toSvgX(3.8)} y={toSvgY(1.5)} fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.teal} opacity={0.7}>LOW RISK</text>
+
+            {/* Counterfactual connections and dots */}
+            {counterfactuals.map((cf, i) => {
+              const eased = Math.min(1, animProgress * 1.5);
+              const cx = toSvgX(patientPos.albumin) + (toSvgX(cf.albumin) - toSvgX(patientPos.albumin)) * eased;
+              const cy = toSvgY(patientPos.lactate) + (toSvgY(cf.lactate) - toSvgY(patientPos.lactate)) * eased;
+              return (
+                <g key={i}>
+                  <line
+                    x1={toSvgX(patientPos.albumin)} y1={toSvgY(patientPos.lactate)}
+                    x2={cx} y2={cy}
+                    stroke={COLORS.teal} strokeWidth={2} strokeDasharray="6,3" opacity={0.7}
+                  />
+                  <circle cx={toSvgX(cf.albumin)} cy={toSvgY(cf.lactate)} r={8} fill={COLORS.teal} opacity={animProgress > 0.3 ? Math.min(1, (animProgress - 0.3) * 2) : 0} stroke="white" strokeWidth={2} />
+                  {animProgress >= 1 && (
+                    <text x={toSvgX(cf.albumin) + 12} y={toSvgY(cf.lactate) + 4} fontSize={10} fontFamily="Source Sans 3, sans-serif" fill={COLORS.teal} fontWeight={600}>
+                      CF{i + 1}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Patient dot (draggable) */}
+            <circle
+              cx={toSvgX(patientPos.albumin)} cy={toSvgY(patientPos.lactate)} r={10}
+              fill={patientRisk ? COLORS.red : COLORS.teal} stroke="white" strokeWidth={3}
+              style={{ cursor: "grab", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))" }}
+              onMouseDown={handleMouseDown}
+            />
+            <text x={toSvgX(patientPos.albumin)} y={toSvgY(patientPos.lactate) - 16} fontSize={11} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={patientRisk ? COLORS.red : COLORS.teal} textAnchor="middle">
+              Patient
+            </text>
+
+            {/* Axes */}
+            <line x1={margin.left} x2={svgW - margin.right} y1={svgH - margin.bottom} y2={svgH - margin.bottom} stroke="#333" strokeWidth={1.5} />
+            <line x1={margin.left} x2={margin.left} y1={margin.top} y2={svgH - margin.bottom} stroke="#333" strokeWidth={1.5} />
+            {xTicks.map(t => (
+              <text key={`xt${t}`} x={toSvgX(t)} y={svgH - margin.bottom + 18} textAnchor="middle" fontSize={11} fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>{t}</text>
+            ))}
+            {yTicks.map(t => (
+              <text key={`yt${t}`} x={margin.left - 10} y={toSvgY(t) + 4} textAnchor="end" fontSize={11} fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>{t}</text>
+            ))}
+            <text x={margin.left + plotW / 2} y={svgH - 5} textAnchor="middle" fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.text}>Albumin (g/dL)</text>
+            <text x={14} y={margin.top + plotH / 2} textAnchor="middle" fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.text} transform={`rotate(-90, 14, ${margin.top + plotH / 2})`}>Lactate (mmol/L)</text>
+          </svg>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "center", gap: 16, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", color: COLORS.subtle }}>
+            Albumin: <strong>{patientPos.albumin.toFixed(1)}</strong> &nbsp;|&nbsp; Lactate: <strong>{patientPos.lactate.toFixed(1)}</strong> &nbsp;|&nbsp;
+            Prediction: <span style={{ color: patientRisk ? COLORS.red : COLORS.teal, fontWeight: 700 }}>{patientRisk ? "HIGH RISK" : "LOW RISK"}</span>
+          </div>
+          <button onClick={generateCFs} style={{
+            padding: "8px 20px", borderRadius: 8, border: "none",
+            background: COLORS.teal, color: "white",
+            fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600,
+            cursor: "pointer", transition: "all 0.2s"
+          }}>Generate Counterfactuals</button>
+        </div>
+      </GlassCard>
+
+      <div style={{ marginTop: 16 }}>
+        <PodWithBubble happy={podHappy} message={podMessage} size={50} />
+      </div>
+
+      {/* Prominent callout */}
+      <div style={{
+        marginTop: 20, padding: "18px 22px",
+        background: "linear-gradient(135deg, rgba(230,126,34,0.08), rgba(230,126,34,0.02))",
+        borderLeft: `4px solid ${COLORS.orange}`, borderRadius: "0 10px 10px 0",
+        border: `1px solid ${COLORS.border}`, borderLeftWidth: 4, borderLeftColor: COLORS.orange
+      }}>
+        <p style={{ margin: 0, color: COLORS.subtle, lineHeight: 1.7, fontSize: "0.94rem", fontFamily: "'Source Sans 3', sans-serif" }}>
+          In the unconstrained world, every high-risk patient always has at least one route to the safe side. This is both the power and the limitation of the approach: the routes exist, but they may not be clinically achievable.
+        </p>
+      </div>
+
+      <InsightBox label="Observe">
+        Three terms, three intuitions: flip the prediction, stay close, spread out. The optimizer always finds routes in the unconstrained case. The real question is which of those routes a clinician can actually execute.
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 2: When Reality Constrains (formerly Tab 3)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const Tab2_ConstrainedBoundary = () => {
+  const svgRef = useRef(null);
+  const [patientPos, setPatientPos] = useState({ albumin: 2.0, lactate: 10.0 });
+  const [counterfactuals, setCounterfactuals] = useState([]);
+  const [animating, setAnimating] = useState(false);
+  const [animProgress, setAnimProgress] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [kdTree, setKdTree] = useState(false);
+  const [budgetOn, setBudgetOn] = useState(false);
+  const [budgetVal, setBudgetVal] = useState(4.0);
+
+  const boundaryFn = (alb) => 12 - 2.5 * alb + 0.3 * alb * alb;
+  const isHighRisk = (alb, lac) => lac > boundaryFn(alb);
+
+  const svgW = 600, svgH = 400;
+  const margin = { left: 55, right: 20, top: 20, bottom: 45 };
+  const plotW = svgW - margin.left - margin.right;
+  const plotH = svgH - margin.top - margin.bottom;
+  const albMin = 1, albMax = 5, lacMin = 0, lacMax = 15;
+
+  const toSvgX = (alb) => margin.left + (alb - albMin) / (albMax - albMin) * plotW;
+  const toSvgY = (lac) => margin.top + (1 - (lac - lacMin) / (lacMax - lacMin)) * plotH;
+  const fromSvgX = (sx) => albMin + (sx - margin.left) / plotW * (albMax - albMin);
+  const fromSvgY = (sy) => lacMin + (1 - (sy - margin.top) / plotH) * (lacMax - lacMin);
+
+  const boundaryPath = useMemo(() => {
+    const pts = [];
+    for (let a = albMin; a <= albMax; a += 0.05) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    return "M" + pts.join(" L");
+  }, []);
+
+  const riskRegion = useMemo(() => {
+    const pts = [];
+    pts.push(`${toSvgX(albMin)},${toSvgY(lacMax)}`);
+    pts.push(`${toSvgX(albMax)},${toSvgY(lacMax)}`);
+    const bAtMax = boundaryFn(albMax);
+    pts.push(`${toSvgX(albMax)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMax)))}`);
+    for (let a = albMax; a >= albMin; a -= 0.1) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    const bAtMin = boundaryFn(albMin);
+    if (bAtMin < lacMax) pts.push(`${toSvgX(albMin)},${toSvgY(Math.min(lacMax, bAtMin))}`);
+    return pts.join(" ");
+  }, []);
+
+  const safeRegion = useMemo(() => {
+    const pts = [];
+    const bAtMin = boundaryFn(albMin);
+    if (bAtMin > lacMin) pts.push(`${toSvgX(albMin)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMin)))}`);
+    for (let a = albMin; a <= albMax; a += 0.1) {
+      const l = boundaryFn(a);
+      if (l >= lacMin && l <= lacMax) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(l).toFixed(1)}`);
+    }
+    const bAtMax = boundaryFn(albMax);
+    pts.push(`${toSvgX(albMax)},${toSvgY(Math.max(lacMin, Math.min(lacMax, bAtMax)))}`);
+    pts.push(`${toSvgX(albMax)},${toSvgY(lacMin)}`);
+    pts.push(`${toSvgX(albMin)},${toSvgY(lacMin)}`);
+    return pts.join(" ");
+  }, []);
+
+  const observedPatients = useMemo(() => {
+    const pts = [];
+    const seed = 42;
+    let x = seed;
+    const rng = () => { x = (x * 16807) % 2147483647; return x / 2147483647; };
+
+    for (let i = 0; i < 12; i++) {
+      const alb = 3.5 + rng() * 1.3;
+      const lac = 1.0 + rng() * 3.0;
+      if (!isHighRisk(alb, lac)) pts.push({ albumin: parseFloat(alb.toFixed(2)), lactate: parseFloat(lac.toFixed(2)) });
+    }
+    for (let i = 0; i < 10; i++) {
+      const alb = 2.5 + rng() * 1.0;
+      const lac = 3.0 + rng() * 3.0;
+      if (!isHighRisk(alb, lac)) pts.push({ albumin: parseFloat(alb.toFixed(2)), lactate: parseFloat(lac.toFixed(2)) });
+    }
+    for (let i = 0; i < 8; i++) {
+      const alb = 1.5 + rng() * 1.0;
+      const lac = 1.0 + rng() * 4.0;
+      if (!isHighRisk(alb, lac)) pts.push({ albumin: parseFloat(alb.toFixed(2)), lactate: parseFloat(lac.toFixed(2)) });
+    }
+    return pts;
+  }, []);
+
+  const unreachableZone = useMemo(() => {
+    const pts = [];
+    const aStart = 1.0, aEnd = 2.3;
+    const lTop = 8, lBot = 5;
+    for (let a = aStart; a <= aEnd; a += 0.1) {
+      const bndry = boundaryFn(a);
+      const top = Math.min(bndry - 0.3, lTop);
+      if (top > lBot) pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(top).toFixed(1)}`);
+    }
+    for (let a = aEnd; a >= aStart; a -= 0.1) {
+      pts.push(`${toSvgX(a).toFixed(1)},${toSvgY(lBot).toFixed(1)}`);
+    }
+    return pts.join(" ");
+  }, []);
+
+  const albMAD = 0.5, lacMAD = 1.5;
+  const priceDist = (alb1, lac1, alb2, lac2) => {
+    return Math.abs(alb1 - alb2) / albMAD + Math.abs(lac1 - lac2) / lacMAD;
+  };
+
+  const generateCFs = useCallback(() => {
+    const cfs = [];
+    const seeded = (s) => { let x = s; return () => { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
+    const rng = seeded(Math.floor(patientPos.albumin * 1000 + patientPos.lactate * 100 + (kdTree ? 7777 : 0)));
+
+    if (kdTree) {
+      const scored = observedPatients.map(p => ({
+        ...p,
+        dist: priceDist(patientPos.albumin, patientPos.lactate, p.albumin, p.lactate)
+      })).sort((a, b) => a.dist - b.dist);
+
+      const candidates = scored.filter(p => {
+        if (budgetOn && p.dist > budgetVal) return false;
+        return true;
+      });
+
+      for (const c of candidates) {
+        if (cfs.length >= 4) break;
+        const tooClose = cfs.some(existing => Math.abs(existing.albumin - c.albumin) < 0.3 && Math.abs(existing.lactate - c.lactate) < 0.8);
+        if (!tooClose) cfs.push({ albumin: c.albumin, lactate: c.lactate });
+      }
+    } else {
+      for (let attempt = 0; attempt < 300 && cfs.length < 4; attempt++) {
+        const dAlb = (rng() - 0.3) * 2.5;
+        const dLac = -(rng() * 4 + 1);
+        const newAlb = Math.max(albMin + 0.2, Math.min(albMax - 0.2, patientPos.albumin + dAlb));
+        const newLac = Math.max(lacMin + 0.5, Math.min(lacMax - 0.5, patientPos.lactate + dLac));
+        if (!isHighRisk(newAlb, newLac)) {
+          const dist = priceDist(patientPos.albumin, patientPos.lactate, newAlb, newLac);
+          if (budgetOn && dist > budgetVal) continue;
+          const tooClose = cfs.some(c => Math.abs(c.albumin - newAlb) < 0.4 && Math.abs(c.lactate - newLac) < 1.0);
+          if (!tooClose) cfs.push({ albumin: parseFloat(newAlb.toFixed(2)), lactate: parseFloat(newLac.toFixed(2)) });
+        }
+      }
+    }
+    setCounterfactuals(cfs);
+    setAnimating(true);
+    setAnimProgress(0);
+  }, [patientPos, kdTree, budgetOn, budgetVal, observedPatients]);
+
+  useEffect(() => {
+    if (!animating) return;
+    let frame;
+    let start = null;
+    const duration = 1200;
+    const tick = (ts) => {
+      if (!start) start = ts;
+      const p = Math.min(1, (ts - start) / duration);
+      setAnimProgress(p);
+      if (p < 1) frame = requestAnimationFrame(tick);
+      else setAnimating(false);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [animating]);
+
+  const handleMouseDown = (e) => { e.preventDefault(); setDragging(true); };
+  const handleMouseMove = useCallback((e) => {
+    if (!dragging) return;
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) / rect.width * svgW;
+    const sy = (e.clientY - rect.top) / rect.height * svgH;
+    const alb = Math.max(albMin + 0.1, Math.min(albMax - 0.1, fromSvgX(sx)));
+    const lac = Math.max(lacMin + 0.5, Math.min(lacMax - 0.5, fromSvgY(sy)));
+    setPatientPos({ albumin: parseFloat(alb.toFixed(2)), lactate: parseFloat(lac.toFixed(2)) });
+    setCounterfactuals([]);
+  }, [dragging]);
+  const handleMouseUp = useCallback(() => setDragging(false), []);
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => { window.removeEventListener('mousemove', handleMouseMove); window.removeEventListener('mouseup', handleMouseUp); };
+  }, [handleMouseMove, handleMouseUp]);
+
+  useEffect(() => { setCounterfactuals([]); }, [kdTree, budgetOn, budgetVal]);
+
+  const patientRisk = isHighRisk(patientPos.albumin, patientPos.lactate);
+
+  const budgetRx = budgetVal * albMAD;
+  const budgetRy = budgetVal * lacMAD;
+
+  let podHappy = false;
+  let podMessage = "";
+  if (!patientRisk) {
+    podHappy = true;
+    podMessage = "Already safe! No counterfactual needed.";
+  } else if (counterfactuals.length > 0) {
+    podHappy = true;
+    podMessage = `Found ${counterfactuals.length} route${counterfactuals.length > 1 ? "s" : ""} to safety under the current constraints.`;
+  } else if (counterfactuals.length === 0 && animProgress >= 1) {
+    podHappy = false;
+    if (kdTree && budgetOn) {
+      podMessage = "Under real-world constraints, some patients have no feasible counterfactual.";
+    } else if (kdTree) {
+      podMessage = "No real patient with a similar profile had a better outcome. This profile is uniformly high-risk in the observed data.";
+    } else if (budgetOn) {
+      podMessage = "No affordable route exists. This patient needs a fundamentally different care strategy.";
+    } else {
+      podMessage = "Drag the patient dot and generate counterfactuals to explore.";
+    }
+  } else {
+    podHappy = false;
+    podMessage = "Toggle constraints and generate counterfactuals to see what changes.";
+  }
+
+  const xTicks = [1, 2, 3, 4, 5];
+  const yTicks = [0, 3, 6, 9, 12, 15];
+
+  return (
+    <div>
+      <SectionTitle>When Reality Constrains</SectionTitle>
+      <Para>
+        The unconstrained search can always find a path. But in the real world, two constraints limit what's reachable:
+        we may only trust counterfactuals that correspond to <strong>observed patients</strong> (KD-Tree search),
+        and clinical interventions have <strong>limited budgets</strong>.
+      </Para>
+
+      {/* Toggle buttons */}
+      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <button onClick={() => setKdTree(!kdTree)} style={{
+          padding: "9px 18px", borderRadius: 8,
+          border: kdTree ? `2px solid ${COLORS.purple}` : `1px solid ${COLORS.border}`,
+          background: kdTree ? "rgba(120,60,150,0.1)" : "white",
+          color: kdTree ? COLORS.purple : COLORS.subtle,
+          fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.86rem", fontWeight: 600,
+          cursor: "pointer", transition: "all 0.2s"
+        }}>
+          {kdTree ? "\u2713 " : ""}KD-Tree (observed patients only)
+        </button>
+        <button onClick={() => setBudgetOn(!budgetOn)} style={{
+          padding: "9px 18px", borderRadius: 8,
+          border: budgetOn ? `2px solid ${COLORS.orange}` : `1px solid ${COLORS.border}`,
+          background: budgetOn ? "rgba(230,126,34,0.1)" : "white",
+          color: budgetOn ? COLORS.orange : COLORS.subtle,
+          fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.86rem", fontWeight: 600,
+          cursor: "pointer", transition: "all 0.2s"
+        }}>
+          {budgetOn ? "\u2713 " : ""}Budget constraint
+        </button>
+        {budgetOn && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", fontWeight: 600, color: COLORS.orange }}>B =</label>
+            <input type="range" min={1} max={12} step={0.5} value={budgetVal} onChange={e => setBudgetVal(parseFloat(e.target.value))} style={{ width: 120, accentColor: COLORS.orange }} />
+            <span style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.86rem", fontWeight: 700, color: COLORS.orange }}>{budgetVal.toFixed(1)}</span>
+          </div>
+        )}
+      </div>
+
+      <GlassCard>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <svg ref={svgRef} viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: "100%", maxWidth: 600, cursor: dragging ? "grabbing" : "default" }}>
+            <defs>
+              <pattern id="hatch" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(120,60,150,0.25)" strokeWidth="2" />
+              </pattern>
+              <radialGradient id="budgetGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="rgba(0,128,128,0.15)" />
+                <stop offset="60%" stopColor="rgba(230,126,34,0.08)" />
+                <stop offset="100%" stopColor="rgba(192,57,43,0.12)" />
+              </radialGradient>
+            </defs>
+
+            {/* Background regions */}
+            <polygon points={riskRegion} fill="rgba(192,57,43,0.10)" />
+            <polygon points={safeRegion} fill="rgba(0,128,128,0.08)" />
+
+            {/* Grid lines */}
+            {xTicks.map(t => (
+              <line key={`gx${t}`} x1={toSvgX(t)} x2={toSvgX(t)} y1={margin.top} y2={svgH - margin.bottom} stroke="#eee" strokeWidth={1} />
+            ))}
+            {yTicks.map(t => (
+              <line key={`gy${t}`} x1={margin.left} x2={svgW - margin.right} y1={toSvgY(t)} y2={toSvgY(t)} stroke="#eee" strokeWidth={1} />
+            ))}
+
+            {/* KD-Tree: unreachable zone with hatching */}
+            {kdTree && (
+              <g>
+                <polygon points={unreachableZone} fill="url(#hatch)" opacity={0.8} />
+                <polygon points={unreachableZone} fill="none" stroke="rgba(120,60,150,0.35)" strokeWidth={1} strokeDasharray="4,3" />
+                <text x={toSvgX(1.6)} y={toSvgY(6.5)} fontSize={8.5} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.purple} opacity={0.8} textAnchor="middle">
+                  No observed patients
+                </text>
+                <text x={toSvgX(1.6)} y={toSvgY(6.5) + 11} fontSize={8.5} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.purple} opacity={0.8} textAnchor="middle">
+                  in this region
+                </text>
+              </g>
+            )}
+
+            {/* Budget ellipse */}
+            {budgetOn && patientRisk && (
+              <g>
+                <ellipse
+                  cx={toSvgX(patientPos.albumin)} cy={toSvgY(patientPos.lactate)}
+                  rx={Math.abs(toSvgX(patientPos.albumin + budgetRx) - toSvgX(patientPos.albumin))}
+                  ry={Math.abs(toSvgY(patientPos.lactate + budgetRy) - toSvgY(patientPos.lactate))}
+                  fill="url(#budgetGrad)" stroke={COLORS.orange} strokeWidth={2} strokeDasharray="6,3"
+                  opacity={0.7}
+                />
+                <text
+                  x={toSvgX(patientPos.albumin) + Math.abs(toSvgX(patientPos.albumin + budgetRx) - toSvgX(patientPos.albumin)) + 4}
+                  y={toSvgY(patientPos.lactate) - 4}
+                  fontSize={9} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.orange}
+                >
+                  Budget B={budgetVal.toFixed(1)}
+                </text>
+              </g>
+            )}
+
+            {/* Decision boundary */}
+            <path d={boundaryPath} fill="none" stroke="#333" strokeWidth={2.5} strokeDasharray="8,4" />
+            <text x={toSvgX(4.3)} y={toSvgY(boundaryFn(4.3)) - 10} fontSize={11} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill="#333" textAnchor="middle">Decision Boundary</text>
+
+            {/* Region labels */}
+            <text x={toSvgX(1.5)} y={toSvgY(13.5)} fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.red} opacity={0.7}>HIGH RISK</text>
+            <text x={toSvgX(3.8)} y={toSvgY(1.5)} fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.teal} opacity={0.7}>LOW RISK</text>
+
+            {/* Observed patient dots (when KD-Tree on) */}
+            {kdTree && observedPatients.map((p, i) => {
+              const withinBudget = !budgetOn || priceDist(patientPos.albumin, patientPos.lactate, p.albumin, p.lactate) <= budgetVal;
+              return (
+                <circle key={`obs${i}`}
+                  cx={toSvgX(p.albumin)} cy={toSvgY(p.lactate)} r={4}
+                  fill={withinBudget ? "rgba(0,128,128,0.5)" : "rgba(160,160,160,0.3)"}
+                  stroke={withinBudget ? "rgba(0,128,128,0.7)" : "rgba(160,160,160,0.4)"}
+                  strokeWidth={1}
+                />
+              );
+            })}
+
+            {/* Counterfactual connections and dots */}
+            {counterfactuals.map((cf, i) => {
+              const eased = Math.min(1, animProgress * 1.5);
+              const cx = toSvgX(patientPos.albumin) + (toSvgX(cf.albumin) - toSvgX(patientPos.albumin)) * eased;
+              const cy = toSvgY(patientPos.lactate) + (toSvgY(cf.lactate) - toSvgY(patientPos.lactate)) * eased;
+              return (
+                <g key={i}>
+                  <line
+                    x1={toSvgX(patientPos.albumin)} y1={toSvgY(patientPos.lactate)}
+                    x2={cx} y2={cy}
+                    stroke={COLORS.teal} strokeWidth={2} strokeDasharray="6,3" opacity={0.7}
+                  />
+                  <circle cx={toSvgX(cf.albumin)} cy={toSvgY(cf.lactate)} r={kdTree ? 6 : 8}
+                    fill={COLORS.teal}
+                    opacity={animProgress > 0.3 ? Math.min(1, (animProgress - 0.3) * 2) : 0}
+                    stroke="white" strokeWidth={2} />
+                  {animProgress >= 1 && (
+                    <text x={toSvgX(cf.albumin) + 10} y={toSvgY(cf.lactate) + 4} fontSize={10} fontFamily="Source Sans 3, sans-serif" fill={COLORS.teal} fontWeight={600}>
+                      CF{i + 1}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Patient dot (draggable) */}
+            <circle
+              cx={toSvgX(patientPos.albumin)} cy={toSvgY(patientPos.lactate)} r={10}
+              fill={patientRisk ? COLORS.red : COLORS.teal} stroke="white" strokeWidth={3}
+              style={{ cursor: "grab", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))" }}
+              onMouseDown={handleMouseDown}
+            />
+            <text x={toSvgX(patientPos.albumin)} y={toSvgY(patientPos.lactate) - 16} fontSize={11} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={patientRisk ? COLORS.red : COLORS.teal} textAnchor="middle">
+              Patient
+            </text>
+
+            {/* Axes */}
+            <line x1={margin.left} x2={svgW - margin.right} y1={svgH - margin.bottom} y2={svgH - margin.bottom} stroke="#333" strokeWidth={1.5} />
+            <line x1={margin.left} x2={margin.left} y1={margin.top} y2={svgH - margin.bottom} stroke="#333" strokeWidth={1.5} />
+            {xTicks.map(t => (
+              <text key={`xt${t}`} x={toSvgX(t)} y={svgH - margin.bottom + 18} textAnchor="middle" fontSize={11} fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>{t}</text>
+            ))}
+            {yTicks.map(t => (
+              <text key={`yt${t}`} x={margin.left - 10} y={toSvgY(t) + 4} textAnchor="end" fontSize={11} fontFamily="Source Sans 3, sans-serif" fill={COLORS.subtle}>{t}</text>
+            ))}
+            <text x={margin.left + plotW / 2} y={svgH - 5} textAnchor="middle" fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.text}>Albumin (g/dL)</text>
+            <text x={14} y={margin.top + plotH / 2} textAnchor="middle" fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.text} transform={`rotate(-90, 14, ${margin.top + plotH / 2})`}>Lactate (mmol/L)</text>
+          </svg>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "center", gap: 16, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", color: COLORS.subtle }}>
+            Albumin: <strong>{patientPos.albumin.toFixed(1)}</strong> &nbsp;|&nbsp; Lactate: <strong>{patientPos.lactate.toFixed(1)}</strong> &nbsp;|&nbsp;
+            Prediction: <span style={{ color: patientRisk ? COLORS.red : COLORS.teal, fontWeight: 700 }}>{patientRisk ? "HIGH RISK" : "LOW RISK"}</span>
+          </div>
+          <button onClick={generateCFs} style={{
+            padding: "8px 20px", borderRadius: 8, border: "none",
+            background: COLORS.teal, color: "white",
+            fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.88rem", fontWeight: 600,
+            cursor: "pointer", transition: "all 0.2s"
+          }}>Generate Counterfactuals</button>
+        </div>
+
+        {/* Legend */}
+        {kdTree && (
+          <div style={{ display: "flex", gap: 16, justifyContent: "center", flexWrap: "wrap", marginTop: 10, fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.8rem", color: COLORS.subtle }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <div style={{ width: 8, height: 8, borderRadius: "50%", background: "rgba(0,128,128,0.5)", border: "1px solid rgba(0,128,128,0.7)" }} />
+              Observed safe patients{budgetOn ? " (within budget)" : ""}
+            </div>
+            {budgetOn && (
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: "rgba(160,160,160,0.3)", border: "1px solid rgba(160,160,160,0.5)" }} />
+                Observed but over budget
+              </div>
+            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <div style={{ width: 16, height: 8, background: "repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(120,60,150,0.25) 2px, rgba(120,60,150,0.25) 4px)" }} />
+              No observed patients
+            </div>
+          </div>
+        )}
+      </GlassCard>
+
+      <div style={{ marginTop: 16 }}>
+        <PodWithBubble happy={podHappy} message={podMessage} size={50} />
+      </div>
+
+      <InsightBox label="Consider">
+        Without constraints, you can reach anything. But real-world constraints create unreachable zones. Identifying these patients is itself a valuable clinical finding.
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 3: From Distance to Price (merged Proximity + Clinical Inertia)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const INERTIA_FEATURES = [
+  { name: "Heart Rate", defaultInertia: 0.15, minLen: 10, maxLen: 160, description: "Beta-blockers, rate control" },
+  { name: "Albumin",    defaultInertia: 0.45, minLen: 10, maxLen: 160, description: "Nutritional support, slow response" },
+  { name: "Lactate",    defaultInertia: 0.70, minLen: 10, maxLen: 160, description: "Source control, perfusion" },
+  { name: "Vasopressors", defaultInertia: 0.90, minLen: 10, maxLen: 160, description: "Hemodynamic dependency" },
+  { name: "Age",        defaultInertia: 1.00, minLen: 10, maxLen: 160, description: "Immutable" },
+];
+
+const Tab3_DistanceToPrice = () => {
+  const [showPrices, setShowPrices] = useState(false);
+  const [inertias, setInertias] = useState(INERTIA_FEATURES.map(f => f.defaultInertia));
+
+  const updateInertia = (idx, val) => setInertias(prev => prev.map((v, i) => i === idx ? val : v));
+
+  const vectors = useMemo(() => {
+    return INERTIA_FEATURES.map((f, i) => {
+      const inertia = showPrices ? inertias[i] : (f.name === "Age" ? 1.0 : 0.3);
+      const thickness = 2 + inertia * 18;
+      const length = inertia >= 1.0 ? 0 : f.maxLen * (1 - inertia * 0.92);
+      return { ...f, inertia, thickness, length };
+    });
+  }, [inertias, showPrices]);
+
+  const svgW = 600, svgH = 340;
+  const startX = 150;
+  const rowH = 58;
+  const topPad = 30;
+
+  return (
+    <div>
+      <SectionTitle>From Distance to Price</SectionTitle>
+      <Para>
+        DiCE measures proximity with MAD-scaled distance: a 1-unit albumin change (MAD = 0.5) counts much more than a 1-unit heart rate change (MAD = 15), because albumin varies less across patients. But this treats every feature as equally <em>difficult</em> to change.
+      </Para>
+
+      {/* Two equations side by side */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 18 }}>
+        <GlassCard style={{ textAlign: "center", opacity: showPrices ? 0.5 : 1, transition: "opacity 0.3s", borderTop: showPrices ? "none" : `3px solid ${COLORS.blue}` }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "0.95rem", fontWeight: 700, color: COLORS.blue, marginBottom: 8 }}>Standard distance</div>
+          <Tex display math={String.raw`d(c, x) = \sum_{j} \underbrace{1}_{\text{uniform}} \cdot \frac{|c_j - x_j|}{\text{MAD}_j}`} />
+          <p style={{ fontSize: "0.78rem", color: COLORS.muted, marginTop: 6, fontFamily: "'Source Sans 3', sans-serif" }}>All features weighted equally</p>
+        </GlassCard>
+        <GlassCard style={{ textAlign: "center", opacity: showPrices ? 1 : 0.5, transition: "opacity 0.3s", borderTop: showPrices ? `3px solid ${COLORS.teal}` : "none" }}>
+          <div style={{ fontFamily: "'Playfair Display', serif", fontSize: "0.95rem", fontWeight: 700, color: COLORS.teal, marginBottom: 8 }}>Price-aware distance</div>
+          <Tex display math={String.raw`d_{\text{price}}(c, x) = \sum_{j} \color{teal}{p_j} \cdot \frac{|c_j - x_j|}{\text{MAD}_j}`} />
+          <p style={{ fontSize: "0.78rem", color: COLORS.muted, marginTop: 6, fontFamily: "'Source Sans 3', sans-serif" }}>Prices encode clinical difficulty</p>
+        </GlassCard>
+      </div>
+
+      {/* Toggle */}
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: 18 }}>
+        <button onClick={() => setShowPrices(!showPrices)} style={{
+          padding: "10px 24px", borderRadius: 8, border: "none",
+          background: showPrices ? COLORS.teal : COLORS.blue,
+          color: "white", fontFamily: "'Source Sans 3', sans-serif",
+          fontSize: "0.9rem", fontWeight: 600, cursor: "pointer", transition: "all 0.3s"
+        }}>
+          {showPrices ? "Showing: Price-aware (adjustable)" : "Showing: Uniform weights (all equal)"}
+        </button>
+      </div>
+
+      <GlassCard>
+        <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.05rem", marginBottom: 6, color: COLORS.text }}>
+          {showPrices ? "Clinical Inertia" : "Uniform Weights"}
+        </h3>
+        <p style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", color: COLORS.muted, marginBottom: 16, lineHeight: 1.5 }}>
+          {showPrices
+            ? "Thickness = clinical inertia. Drag sliders to adjust each feature's resistance to change."
+            : "Under uniform weights, every feature looks equally changeable. Toggle to see what prices reveal."}
+        </p>
+
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: "100%", maxWidth: 600 }}>
+            {vectors.map((v, i) => {
+              const y = topPad + i * rowH + rowH / 2;
+              const endX = startX + v.length;
+              const isDot = v.inertia >= 1.0;
+              return (
+                <g key={i}>
+                  <text x={startX - 14} y={y + 1} textAnchor="end" fontSize={13} fontFamily="Source Sans 3, sans-serif" fontWeight={600} fill={COLORS.text}>
+                    {v.name}
+                  </text>
+                  <text x={startX - 14} y={y + 15} textAnchor="end" fontSize={9.5} fontFamily="Source Sans 3, sans-serif" fill={COLORS.muted}>
+                    {v.description}
+                  </text>
+                  {isDot ? (
+                    <circle cx={startX + 4} cy={y} r={6} fill="#5a6577" opacity={0.7} />
+                  ) : (
+                    <line x1={startX} y1={y} x2={endX} y2={y}
+                      stroke="#5a6577" strokeWidth={v.thickness}
+                      strokeLinecap="round" opacity={0.7}
+                      style={{ transition: "all 0.4s ease" }}
+                    />
+                  )}
+                  <text x={Math.max(endX + 16, startX + 24)} y={y + 5} fontSize={11} fontFamily="Source Sans 3, sans-serif" fontWeight={700} fill={COLORS.subtle}>
+                    p = {v.inertia.toFixed(2)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Sliders only when prices are on */}
+        {showPrices && (
+          <div style={{ marginTop: 16 }}>
+            {INERTIA_FEATURES.map((f, i) => f.name !== "Age" && (
+              <SliderControl
+                key={f.name} label={f.name} value={inertias[i]}
+                min={0.05} max={0.95} step={0.05}
+                onChange={(val) => updateInertia(i, val)}
+                color="#5a6577" width={120}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Legend */}
+        <div style={{
+          display: "flex", gap: 24, justifyContent: "center", flexWrap: "wrap", marginTop: 20, paddingTop: 16,
+          borderTop: `1px solid ${COLORS.border}`,
+          fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem", color: COLORS.subtle
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <svg width="40" height="12"><line x1="2" y1="6" x2="38" y2="6" stroke="#5a6577" strokeWidth="2" strokeLinecap="round" opacity="0.7" /></svg>
+            Thin, long = low inertia
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <svg width="24" height="16"><line x1="2" y1="8" x2="22" y2="8" stroke="#5a6577" strokeWidth="10" strokeLinecap="round" opacity="0.7" /></svg>
+            Thick, short = high inertia
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="#5a6577" opacity="0.7" /></svg>
+            Dot = immovable
+          </div>
+        </div>
+      </GlassCard>
+
+      <InsightBox label="Notice">
+        {showPrices
+          ? "Prices make the optimizer avoid expensive features. Vasopressors (p = 0.90) barely budges; heart rate (p = 0.15) moves freely. The same math, different clinical realism."
+          : "With uniform weights, the optimizer treats vasopressor weaning the same as adjusting heart rate. Toggle to 'Price-aware' to see what a clinician sees."}
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 5: The Budget Constraint (reworked from old Tab 6)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const FEATURES = [
+  { name: "Albumin", unit: "g/dL", mad: 0.5 },
+  { name: "Hemoglobin", unit: "g/dL", mad: 2.0 },
+  { name: "Lactate", unit: "mmol/L", mad: 1.5 },
+  { name: "Heart Rate", unit: "bpm", mad: 15 },
+  { name: "SBP", unit: "mmHg", mad: 20 },
+];
+const CLINICAL_PRICES = [3.0, 1.5, 4.0, 1.0, 2.0]; // Albumin, Hgb, Lactate, HR, SBP
+
+const Tab5_BudgetConstraint = () => {
+  const [budget, setBudget] = useState(25);
+  const prices = CLINICAL_PRICES;
+
+  const routes = useMemo(() => [
+    {
+      name: "Route 1: Albumin + Hemoglobin",
+      description: "Nutritional support, transfusion",
+      changes: [{ idx: 0, delta: 1.2 }, { idx: 1, delta: 3.0 }, { idx: 2, delta: -0.5 }, { idx: 3, delta: -5 }, { idx: 4, delta: 5 }],
+      color: COLORS.teal,
+    },
+    {
+      name: "Route 2: Lactate + Heart Rate",
+      description: "Fluid resuscitation, rate control",
+      changes: [{ idx: 0, delta: 0.3 }, { idx: 1, delta: 0.5 }, { idx: 2, delta: -3.0 }, { idx: 3, delta: -25 }, { idx: 4, delta: 10 }],
+      color: COLORS.blue,
+    },
+    {
+      name: "Route 3: Aggressive Lactate",
+      description: "Vasopressor weaning, source control",
+      changes: [{ idx: 0, delta: 0.2 }, { idx: 1, delta: 0.3 }, { idx: 2, delta: -5.0 }, { idx: 3, delta: -10 }, { idx: 4, delta: 15 }],
+      color: COLORS.orange,
+    },
+    {
+      name: "Route 4: Multi-system",
+      description: "Broad intervention across all features",
+      changes: [{ idx: 0, delta: 0.8 }, { idx: 1, delta: 2.0 }, { idx: 2, delta: -2.5 }, { idx: 3, delta: -20 }, { idx: 4, delta: 15 }],
+      color: COLORS.purple,
+    },
+  ], []);
+
+  const routeCosts = useMemo(() => {
+    return routes.map(r => {
+      const featureCosts = r.changes.map(c => {
+        const f = FEATURES[c.idx];
+        return { name: f.name, cost: prices[c.idx] * Math.abs(c.delta) / f.mad, price: prices[c.idx] };
+      });
+      const total = featureCosts.reduce((s, fc) => s + fc.cost, 0);
+      return { ...r, featureCosts, total: parseFloat(total.toFixed(2)), affordable: total <= budget };
+    });
+  }, [routes, budget]);
+
+  const affordable = routeCosts.filter(r => r.affordable);
+  const eliminated = routeCosts.filter(r => !r.affordable);
+
+  return (
+    <div>
+      <SectionTitle>The Budget Constraint</SectionTitle>
+      <Para>
+        Prices alone re-weight the optimizer. A <strong>budget constraint</strong> goes further: it sets a hard limit on total cost, eliminating routes that exceed what is clinically achievable. This is analogous to a resource constraint in optimization: the care team has finite capacity.
+      </Para>
+
+      <MathBlock>
+        <Tex display math={String.raw`\sum_{j=1}^{p} p_j \cdot \frac{|c_j - x_j|}{\text{MAD}_j} \;\leq\; B`} />
+        <p style={{ fontSize: "0.78rem", color: COLORS.muted, fontFamily: "'Source Sans 3', sans-serif", marginTop: 8, fontStyle: "italic" }}>
+          When p_j = 1 for all j and B = &infin;, this reduces to the standard unconstrained DiCE formulation.
+        </p>
+      </MathBlock>
+
+      <GlassCard style={{ marginTop: 16 }}>
+        <SliderControl label="Budget (B)" value={budget} min={1} max={50} step={1} onChange={setBudget} color={COLORS.red} width={100} unit="" />
+
+        <div style={{ marginTop: 16 }}>
+          <ResponsiveContainer width="100%" height={180}>
+            <BarChart data={routeCosts} layout="vertical" margin={{ left: 10, right: 40, top: 5, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+              <XAxis type="number" domain={[0, Math.max(50, ...routeCosts.map(r => r.total))]} tick={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12 }}>
+                <Label value="Total Price-Weighted Distance" position="bottom" offset={-5} style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 12, fill: COLORS.subtle }} />
+              </XAxis>
+              <YAxis type="category" dataKey="name" tick={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: 11, fontWeight: 600 }} width={190} />
+              <Tooltip content={({ payload }) => {
+                if (!payload || !payload[0]) return null;
+                const d = payload[0].payload;
+                return (
+                  <div style={{ background: "white", border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: "8px 12px", fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem" }}>
+                    <strong>{d.name}</strong><br />
+                    Total cost: {d.total.toFixed(2)}<br />
+                    Budget: {budget}<br />
+                    {d.affordable ? <span style={{ color: COLORS.teal }}>Within budget</span> : <span style={{ color: COLORS.red }}>Over budget</span>}
+                  </div>
+                );
+              }} />
+              <ReferenceLine x={budget} stroke={COLORS.red} strokeWidth={2.5} strokeDasharray="6,3" label={{ value: `B=${budget}`, position: "top", fill: COLORS.red, fontFamily: "'Source Sans 3', sans-serif", fontSize: 12, fontWeight: 700 }} />
+              <Bar dataKey="total" radius={[0, 6, 6, 0]} barSize={24}>
+                {routeCosts.map((r, i) => (
+                  <Cell key={i} fill={r.affordable ? r.color : "#ddd"} opacity={r.affordable ? 1 : 0.5} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 20 }}>
+          <div>
+            <h4 style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.92rem", fontWeight: 700, color: COLORS.teal, marginBottom: 8 }}>
+              Affordable Routes ({affordable.length})
+            </h4>
+            {affordable.length === 0 ? (
+              <div style={{
+                padding: "16px", borderRadius: 8, background: "rgba(192,57,43,0.08)",
+                border: `1px solid rgba(192,57,43,0.3)`, textAlign: "center",
+                fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.92rem", fontWeight: 700, color: COLORS.red
+              }}>
+                No affordable route exists
+              </div>
+            ) : (
+              affordable.map((r, i) => (
+                <div key={i} style={{
+                  padding: "8px 12px", borderRadius: 8, marginBottom: 6,
+                  background: `${r.color}10`, borderLeft: `3px solid ${r.color}`,
+                  fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem"
+                }}>
+                  <strong style={{ color: r.color }}>{r.name}</strong>
+                  <div style={{ color: COLORS.subtle, fontSize: "0.8rem" }}>{r.description} :  Cost: {r.total.toFixed(1)}</div>
+                </div>
+              ))
+            )}
+          </div>
+          <div>
+            <h4 style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.92rem", fontWeight: 700, color: COLORS.red, marginBottom: 8 }}>
+              Eliminated Routes ({eliminated.length})
+            </h4>
+            {eliminated.map((r, i) => (
+              <div key={i} style={{
+                padding: "8px 12px", borderRadius: 8, marginBottom: 6,
+                background: "rgba(0,0,0,0.03)", borderLeft: "3px solid #ddd",
+                fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem",
+                textDecoration: "line-through", opacity: 0.6
+              }}>
+                <strong>{r.name}</strong>
+                <div style={{ color: COLORS.subtle, fontSize: "0.8rem" }}>{r.description} :  Cost: {r.total.toFixed(1)}</div>
+              </div>
+            ))}
+            {eliminated.length === 0 && (
+              <div style={{ padding: "8px 12px", fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", color: COLORS.muted }}>
+                None eliminated at this budget level.
+              </div>
+            )}
+          </div>
+        </div>
+      </GlassCard>
+
+      <InsightBox label="In practice">
+        "No affordable route" is itself a clinical finding: it identifies patients who need fundamentally different care strategies.
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TAB 6: Bonus :  Preserving the Data Manifold
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const Tab6_PreservingManifold = () => {
+  const svgW = 700, svgH = 240;
+
+  return (
+    <div>
+      <SectionTitle>Bonus: Preserving the Data Manifold</SectionTitle>
+      <Para>
+        We tested Random, Genetic, KD-Tree, and Gradient methods on the same pressure injury data. The question: do the counterfactuals land in plausible regions of feature space, or do they drift into combinations no real patient has ever had?
+      </Para>
+
+      {/* Empirical figure 1: where CFs land */}
+      <GlassCard style={{ marginTop: 16, marginBottom: 16 }}>
+        <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.05rem", marginBottom: 8, color: COLORS.text }}>Where Do Counterfactuals Land?</h3>
+        <p style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", color: COLORS.muted, marginBottom: 12, lineHeight: 1.5 }}>
+          Gray dots = training data. Red X = original patients. Colored dots = counterfactuals from each method.
+        </p>
+        <img src="images/fig1_feature_space.png" alt="Feature space scatter: 4 methods x 2 feature pairs" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+        <p style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem", color: COLORS.muted, marginTop: 8, fontStyle: "italic" }}>
+          Random (orange) scatters outside the training cloud. KD-Tree (green) sits exactly on observed patients. Genetic (purple) stays closer than random. Gradient failed on binary features.
+        </p>
+      </GlassCard>
+
+      {/* Conceptual map: data → manifold → synthetic CFs */}
+      <GlassCard style={{ marginBottom: 20 }}>
+        <h3 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.05rem", marginBottom: 12, color: COLORS.text }}>What If We Could Learn the Shape of the Data?</h3>
+        <Para>
+          KD-tree guarantees plausibility but is limited to patients we have already observed. What if we could learn the <em>structure</em> of the data and generate new, jointly plausible counterfactuals?
+        </Para>
+
+        <div style={{ display: "flex", justifyContent: "center", margin: "16px 0" }}>
+          <svg viewBox="0 0 780 260" style={{ width: "100%", maxWidth: 780 }}>
+            <defs>
+              <marker id="flowA" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#5a6577" />
+              </marker>
+            </defs>
+
+            {/* Panel 1: Observed data (scattered dots in diagonal cloud) */}
+            <text x={120} y={22} textAnchor="middle" fontSize="12" fontFamily="Playfair Display, serif" fontWeight="700" fill={COLORS.text}>1. Observed patients</text>
+            <rect x={20} y={32} width={200} height={190} rx="10" fill="rgba(70,130,180,0.04)" stroke={COLORS.border} strokeWidth="1" />
+            {/* Diagonal scatter cloud */}
+            <g opacity="0.3" fill="#4682B4">
+              <circle cx={55} cy={190} r="3.5"/><circle cx={65} cy={180} r="3.5"/><circle cx={72} cy={185} r="3.5"/>
+              <circle cx={80} cy={170} r="3.5"/><circle cx={90} cy={160} r="3.5"/><circle cx={85} cy={165} r="3.5"/>
+              <circle cx={100} cy={150} r="3.5"/><circle cx={110} cy={140} r="3.5"/><circle cx={105} cy={148} r="3.5"/>
+              <circle cx={120} cy={130} r="3.5"/><circle cx={130} cy={120} r="3.5"/><circle cx={125} cy={135} r="3.5"/>
+              <circle cx={140} cy={110} r="3.5"/><circle cx={150} cy={100} r="3.5"/><circle cx={145} cy={115} r="3.5"/>
+              <circle cx={160} cy={90} r="3.5"/><circle cx={170} cy={80} r="3.5"/><circle cx={165} cy={95} r="3.5"/>
+              <circle cx={180} cy={70} r="3.5"/><circle cx={190} cy={60} r="3.5"/><circle cx={185} cy={75} r="3.5"/>
+              <circle cx={95} cy={155} r="3.5"/><circle cx={115} cy={138} r="3.5"/><circle cx={135} cy={118} r="3.5"/>
+              <circle cx={155} cy={95} r="3.5"/><circle cx={175} cy={78} r="3.5"/>
+            </g>
+            <text x={120} y={215} textAnchor="middle" fontSize="9" fontFamily="Source Sans 3, sans-serif" fill={COLORS.muted} fontStyle="italic">Correlated features</text>
+
+            {/* Arrow 1→2 */}
+            <line x1={228} y1={127} x2={272} y2={127} stroke="#5a6577" strokeWidth="1.5" markerEnd="url(#flowA)" />
+            <text x={250} y={118} textAnchor="middle" fontSize="9" fontFamily="Source Sans 3, sans-serif" fontWeight="600" fill={COLORS.purple}>Learn</text>
+
+            {/* Panel 2: Learned manifold (smooth curve through the cloud) */}
+            <text x={390} y={22} textAnchor="middle" fontSize="12" fontFamily="Playfair Display, serif" fontWeight="700" fill={COLORS.purple}>2. Learned manifold</text>
+            <rect x={280} y={32} width={220} height={190} rx="10" fill="rgba(120,60,150,0.04)" stroke={COLORS.border} strokeWidth="1" />
+            {/* Faint dots (same cloud, faded) */}
+            <g opacity="0.12" fill="#4682B4">
+              <circle cx={315} cy={190} r="3"/><circle cx={325} cy={180} r="3"/><circle cx={340} cy={165} r="3"/>
+              <circle cx={355} cy={150} r="3"/><circle cx={370} cy={135} r="3"/><circle cx={385} cy={120} r="3"/>
+              <circle cx={400} cy={105} r="3"/><circle cx={415} cy={90} r="3"/><circle cx={430} cy={75} r="3"/>
+              <circle cx={445} cy={60} r="3"/><circle cx={335} cy={172} r="3"/><circle cx={365} cy={142} r="3"/>
+              <circle cx={395} cy={112} r="3"/><circle cx={425} cy={82} r="3"/>
+            </g>
+            {/* Smooth manifold curve */}
+            <path d="M 310 195 Q 360 140, 390 120 Q 420 100, 450 55" fill="none" stroke={COLORS.purple} strokeWidth="2.5" opacity="0.6" />
+            {/* Shaded ribbon around curve */}
+            <path d="M 305 200 Q 355 145, 385 125 Q 415 105, 445 60 L 455 50 Q 425 95, 395 115 Q 365 135, 315 190 Z" fill={COLORS.purple} opacity="0.06" />
+            <text x={390} y={215} textAnchor="middle" fontSize="9" fontFamily="Source Sans 3, sans-serif" fill={COLORS.muted} fontStyle="italic">Structure captured</text>
+
+            {/* Arrow 2→3 */}
+            <line x1={508} y1={127} x2={548} y2={127} stroke="#5a6577" strokeWidth="1.5" markerEnd="url(#flowA)" />
+            <text x={528} y={118} textAnchor="middle" fontSize="9" fontFamily="Source Sans 3, sans-serif" fontWeight="600" fill={COLORS.teal}>Generate</text>
+
+            {/* Panel 3: Synthetic CFs on the manifold */}
+            <text x={660} y={22} textAnchor="middle" fontSize="12" fontFamily="Playfair Display, serif" fontWeight="700" fill={COLORS.teal}>3. Synthetic counterfactuals</text>
+            <rect x={555} y={32} width={220} height={190} rx="10" fill="rgba(0,128,128,0.04)" stroke={COLORS.border} strokeWidth="1" />
+            {/* Manifold curve (same shape, faded) */}
+            <path d="M 585 195 Q 635 140, 665 120 Q 695 100, 725 55" fill="none" stroke={COLORS.purple} strokeWidth="1.5" opacity="0.2" strokeDasharray="4,3" />
+            <path d="M 580 200 Q 630 145, 660 125 Q 690 105, 720 60 L 730 50 Q 700 95, 670 115 Q 640 135, 590 190 Z" fill={COLORS.purple} opacity="0.03" />
+            {/* New CFs on the curve (teal, larger) */}
+            <circle cx={615} cy={165} r="6" fill={COLORS.teal} opacity="0.8" stroke="white" strokeWidth="1.5" />
+            <circle cx={650} cy={132} r="6" fill={COLORS.teal} opacity="0.8" stroke="white" strokeWidth="1.5" />
+            <circle cx={690} cy={98} r="6" fill={COLORS.teal} opacity="0.8" stroke="white" strokeWidth="1.5" />
+            <circle cx={710} cy={72} r="6" fill={COLORS.teal} opacity="0.8" stroke="white" strokeWidth="1.5" />
+            {/* Original patient (red, on high-risk side) */}
+            <circle cx={590} cy={185} r="7" fill={COLORS.red} opacity="0.9" stroke="white" strokeWidth="1.5" />
+            <text x={590} y={205} textAnchor="middle" fontSize="8.5" fontFamily="Source Sans 3, sans-serif" fontWeight="700" fill={COLORS.red}>Patient</text>
+            <text x={665} y={215} textAnchor="middle" fontSize="9" fontFamily="Source Sans 3, sans-serif" fill={COLORS.muted} fontStyle="italic">New but plausible</text>
+          </svg>
+        </div>
+
+        <Para>
+          A <strong>Variational Autoencoder</strong> learns to compress patient features into a low-dimensional representation where correlations are preserved (the manifold). New counterfactuals are generated <em>along this learned surface</em>, then mapped back to feature values. The result: synthetic patients that have never been observed, but whose feature combinations are jointly plausible by construction.
+        </Para>
+      </GlassCard>
+
+      <GlassCard style={{ background: "rgba(45,55,72,0.03)" }}>
+        <h4 style={{ fontFamily: "'Playfair Display', serif", fontSize: "0.95rem", fontWeight: 700, color: COLORS.text, marginBottom: 8 }}>References</h4>
+        <ul style={{ fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", color: COLORS.subtle, lineHeight: 1.8, paddingLeft: 18, margin: 0 }}>
+          <li><strong>Pawelczyk, Broelemann, Kasneci</strong> (2020). "Learning Model-Agnostic Counterfactual Explanations for Tabular Data." <em>WWW 2020</em>. [VAE-based counterfactuals for mixed data types]</li>
+          <li><strong>Poyiadzi et al.</strong> (2020). "FACE: Feasible and Actionable Counterfactual Explanations." <em>AAAI/ACM AIES</em>. [Shortest paths along the data manifold]</li>
+          <li><strong>Mahajan, Tan, Sharma</strong> (2019). "Preserving Causal Constraints in Counterfactual Explanations." <em>NeurIPS CausalML Workshop</em>. [Causal feasibility constraints for DiCE]</li>
+        </ul>
+      </GlassCard>
+
+      <InsightBox label="Open question">
+        KD-tree is simple and guarantees plausibility but limited to observed patients. The VAE approach generates novel plausible patients but requires training an additional model. Can we get the best of both? CAPRE v0.3.0 (https://github.com/andystats/capre) operationalizes this synthesis by pairing DAG ancestor gating and Abduct-Act-Predict propagation with effort-isometric pricing, SuperLearner model-dependence bounds, and Mahalanobis Kish overlap ESS.
+      </InsightBox>
+    </div>
+  );
+};
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Main App
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const SECTION_NAMES = [
+  "The Problem",
+  "The DiCE Objective",
+  "When Reality Constrains",
+  "From Distance to Price",
+  "The Budget Constraint",
+  "Preserving the Manifold",
+];
+
+const App = () => {
+  const [activeTab, setActiveTab] = useState(0);
+
+  const renderSection = () => {
+    switch (activeTab) {
+      case 0: return <Tab0_TheProblem />;
+      case 1: return <Tab1_DiceObjective />;
+      case 2: return <Tab2_ConstrainedBoundary />;
+      case 3: return <Tab3_DistanceToPrice />;
+      case 4: return <Tab5_BudgetConstraint />;
+      case 5: return <Tab6_PreservingManifold />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: COLORS.bg,
+      fontFamily: "'Source Sans 3', sans-serif",
+    }}>
+      {/* Header */}
+      <header style={{
+        background: "linear-gradient(135deg, #1a202c 0%, #2d3748 100%)",
+        padding: "28px 24px 22px", textAlign: "center"
+      }}>
+        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+          <p style={{
+            fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.78rem",
+            color: "rgba(255,255,255,0.5)", letterSpacing: "0.12em",
+            textTransform: "uppercase", marginBottom: 8
+          }}>
+            PBHLT 7115: Causal Methods in Public Health &nbsp;&bull;&nbsp; Session 13a
+          </p>
+          <h1 style={{
+            fontFamily: "'Playfair Display', serif", fontSize: "1.8rem",
+            fontWeight: 700, color: "#f7fafc", lineHeight: 1.3, margin: 0
+          }}>
+            CAPRE: Causal Price-Elastic Recourse (DiCE 2.0)
+          </h1>
+          <p style={{
+            fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.92rem",
+            color: "rgba(255,255,255,0.6)", marginTop: 8, lineHeight: 1.5
+          }}>
+            From associative counterfactuals (DiCE) to DAG-gated, workflow-priced clinical recourse (capre v0.3.0)
+          </p>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main style={{ maxWidth: 900, margin: "0 auto", padding: "32px 24px 48px" }}>
+        <SectionNav sections={SECTION_NAMES} active={activeTab} onSelect={setActiveTab} />
+        {renderSection()}
+        <PrevNextNav active={activeTab} total={SECTION_NAMES.length} onSelect={setActiveTab} />
+      </main>
+
+      {/* Footer */}
+      <footer style={{
+        textAlign: "center", padding: "20px 24px",
+        borderTop: `1px solid ${COLORS.border}`,
+        fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.78rem", color: COLORS.muted
+      }}>
+        PBHLT 7115: Causal Methods in Public Health &nbsp;&bull;&nbsp; Spring 2027
+      </footer>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

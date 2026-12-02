@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Session 11a: From Target Trials to Targeted Learning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #fffdf9;
+  font-family: 'Source Sans 3', sans-serif;
+  color: #2c2c2c;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+h1, h2, h3, h4 { font-family: 'Playfair Display', serif; font-weight: 600; }
+#root { max-width: 940px; margin: 0 auto; padding: 24px 20px 60px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script crossorigin="anonymous" src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+<script crossorigin="anonymous" src="https://unpkg.com/recharts@2.15.0/umd/Recharts.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, Cell, ResponsiveContainer } = Recharts;
+
+/* ── Palette ── */
+const C = {
+  blue: '#4682B4', purple: '#783C96', red: '#BE0000',
+  green: '#228B22', orange: '#D2691E', bg: '#fffdf9',
+  cardBg: 'rgba(255,255,255,0.7)',
+};
+
+/* ── KaTeX helper ── */
+function Tex({ math, display = false }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) {
+      try {
+        katex.render(math, ref.current, { displayMode: display, throwOnError: false });
+      } catch(e) { ref.current.textContent = math; }
+    }
+  }, [math, display]);
+  return <span ref={ref} />;
+}
+
+/* ── Shared UI components ── */
+const glassCard = {
+  background: C.cardBg,
+  backdropFilter: 'blur(10px)',
+  WebkitBackdropFilter: 'blur(10px)',
+  border: '1px solid rgba(200,200,200,0.35)',
+  borderRadius: 14,
+  padding: '24px 28px',
+  marginBottom: 22,
+  boxShadow: '0 2px 16px rgba(0,0,0,0.06)',
+};
+
+function Card({ children, style, ...rest }) {
+  return <div style={{ ...glassCard, ...style }} {...rest}>{children}</div>;
+}
+
+function InsightBox({ children }) {
+  return (
+    <Card style={{ borderLeft: `4px solid ${C.orange}`, background: 'rgba(210,105,30,0.06)' }}>
+      <div style={{ fontWeight: 600, marginBottom: 6, color: C.orange, fontSize: 14, letterSpacing: 0.5, textTransform: 'uppercase' }}>Key Insight</div>
+      <div style={{ fontSize: 15, lineHeight: 1.7 }}>{children}</div>
+    </Card>
+  );
+}
+
+function Slider({ label, value, onChange, min, max, step = 1, unit = '' }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ fontWeight: 600, fontSize: 14 }}>{label}: <span style={{ color: C.blue }}>{value}{unit}</span></label>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))}
+        style={{ width: '100%', marginTop: 4, accentColor: C.blue }} />
+    </div>
+  );
+}
+
+function NavButtons({ tab, setTab, total }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 30 }}>
+      <button disabled={tab === 0} onClick={() => setTab(tab - 1)}
+        style={{ padding: '10px 28px', borderRadius: 8, border: `1px solid ${C.blue}`, background: tab === 0 ? '#eee' : 'white', color: tab === 0 ? '#999' : C.blue, fontFamily: 'Source Sans 3', fontWeight: 600, fontSize: 15, cursor: tab === 0 ? 'default' : 'pointer' }}>
+        Previous
+      </button>
+      <button disabled={tab === total - 1} onClick={() => setTab(tab + 1)}
+        style={{ padding: '10px 28px', borderRadius: 8, border: 'none', background: tab === total - 1 ? '#ccc' : C.blue, color: 'white', fontFamily: 'Source Sans 3', fontWeight: 600, fontSize: 15, cursor: tab === total - 1 ? 'default' : 'pointer' }}>
+        Next
+      </button>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  TAB 1 : Immortal Time Bias                                      */
+/* ================================================================ */
+function Tab1() {
+  const [surgeryTime, setSurgeryTime] = useState(4);
+  const [deathTime, setDeathTime] = useState(6);
+
+  const svgW = 800, svgH = 210, pad = 60, trackW = svgW - 2 * pad;
+  const toX = t => pad + (t / 12) * trackW;
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: 18 }}>Immortal Time Bias</h2>
+      <Card>
+        <p style={{ marginBottom: 16 }}>Adjust the sliders to see how immortal time bias works. Patient A receives surgery at the chosen time; Patient B (untreated) dies at the chosen time.</p>
+        <Slider label="Time of surgery for Patient A" value={surgeryTime} onChange={setSurgeryTime} min={0} max={12} unit=" months" />
+        <Slider label="Time of death for Patient B" value={deathTime} onChange={setDeathTime} min={0} max={12} unit=" months" />
+
+        <div style={{ overflowX: 'auto', marginTop: 10 }}>
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', maxWidth: svgW, display: 'block', margin: '0 auto' }}>
+            {/* Axis */}
+            <line x1={pad} y1={180} x2={svgW - pad} y2={180} stroke="#999" strokeWidth={1} />
+            {[0,2,4,6,8,10,12].map(t => (
+              <g key={t}>
+                <line x1={toX(t)} y1={177} x2={toX(t)} y2={183} stroke="#999" />
+                <text x={toX(t)} y={198} textAnchor="middle" fontSize={12} fill="#666">{t}</text>
+              </g>
+            ))}
+            <text x={svgW / 2} y={215} textAnchor="middle" fontSize={13} fill="#666" fontFamily="Source Sans 3">Months since diagnosis</text>
+
+            {/* Patient A */}
+            <text x={pad - 8} y={55} textAnchor="end" fontSize={14} fontWeight="600" fill={C.blue}>Patient A</text>
+            <text x={pad - 8} y={70} textAnchor="end" fontSize={11} fill="#888">(Surgery)</text>
+            <line x1={toX(0)} y1={60} x2={toX(12)} y2={60} stroke={C.blue} strokeWidth={3} />
+            {/* Immortal time bracket */}
+            {surgeryTime > 0 && (
+              <g>
+                <rect x={toX(0)} y={42} width={toX(surgeryTime) - toX(0)} height={36} fill={C.red} fillOpacity={0.12} rx={4} />
+                <line x1={toX(0)} y1={38} x2={toX(0)} y2={42} stroke={C.red} strokeWidth={1.5} />
+                <line x1={toX(surgeryTime)} y1={38} x2={toX(surgeryTime)} y2={42} stroke={C.red} strokeWidth={1.5} />
+                <line x1={toX(0)} y1={38} x2={toX(surgeryTime)} y2={38} stroke={C.red} strokeWidth={1.5} />
+                <text x={(toX(0) + toX(surgeryTime)) / 2} y={32} textAnchor="middle" fontSize={11} fill={C.red} fontWeight="600">Immortal time</text>
+              </g>
+            )}
+            {/* Diamond at surgery */}
+            <polygon points={`${toX(surgeryTime)},${60 - 9} ${toX(surgeryTime) + 7},60 ${toX(surgeryTime)},${60 + 9} ${toX(surgeryTime) - 7},60`} fill={C.green} />
+
+            {/* Patient B */}
+            <text x={pad - 8} y={125} textAnchor="end" fontSize={14} fontWeight="600" fill={C.purple}>Patient B</text>
+            <text x={pad - 8} y={140} textAnchor="end" fontSize={11} fill="#888">(Untreated)</text>
+            <line x1={toX(0)} y1={130} x2={toX(deathTime)} y2={130} stroke={C.purple} strokeWidth={3} />
+            {/* X at death */}
+            <g>
+              <line x1={toX(deathTime) - 7} y1={123} x2={toX(deathTime) + 7} y2={137} stroke={C.red} strokeWidth={3} />
+              <line x1={toX(deathTime) + 7} y1={123} x2={toX(deathTime) - 7} y2={137} stroke={C.red} strokeWidth={3} />
+            </g>
+          </svg>
+        </div>
+      </Card>
+
+      <Card>
+        <h3 style={{ fontSize: 18, marginBottom: 12 }}>Computed Metrics</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div style={{ padding: 14, background: 'rgba(190,0,0,0.06)', borderRadius: 8 }}>
+            <div style={{ fontSize: 13, color: '#888' }}>Immortal time for surgery group</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: C.red }}>{surgeryTime} months</div>
+          </div>
+          <div style={{ padding: 14, background: 'rgba(190,0,0,0.06)', borderRadius: 8 }}>
+            <div style={{ fontSize: 13, color: '#888' }}>Bias direction</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: C.red }}>Always favors treated group</div>
+          </div>
+        </div>
+        <div style={{ marginTop: 14, padding: 14, background: 'rgba(190,0,0,0.06)', borderRadius: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 500 }}>
+            Naive comparison: surgery group is <strong>guaranteed {surgeryTime} months</strong> of survival before treatment even starts.
+            {deathTime < surgeryTime && (
+              <span style={{ color: C.red, fontWeight: 700 }}> Patient B dies at {deathTime} months -- before Patient A could even receive surgery. Comparing these patients is fundamentally unfair.</span>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <InsightBox>
+        <Tex math="\text{Immortal time bias arises because conditioning on a future event (receiving treatment) guarantees survival up to that event.}" display={false} />
+        {' '}The treated group gets "free" survival time attributed to the treatment. In the TTE framework, we avoid this by aligning eligibility, assignment, and follow-up start at a common time zero.
+      </InsightBox>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  TAB 2 : Target Trial Protocol                                   */
+/* ================================================================ */
+const lungEx = [
+  { element: 'Eligibility', target: 'Stage I--II NSCLC, age >= 65', emulation: 'Same criteria applied to cancer registry data' },
+  { element: 'Treatment strategies', target: 'Surgery within 6 months of diagnosis vs. no surgery', emulation: 'Observed surgery timing from claims/EHR' },
+  { element: 'Assignment', target: 'Randomize at diagnosis', emulation: 'Adjust for baseline covariates L_0' },
+  { element: 'Follow-up start', target: 'From date of randomization', emulation: 'From diagnosis date (time zero)' },
+  { element: 'Outcome', target: '5-year all-cause mortality', emulation: 'Same, ascertained via NDI/registry' },
+  { element: 'Causal contrast', target: 'Per-protocol effect', emulation: 'Per-protocol effect' },
+  { element: 'Analysis plan', target: 'Cox proportional hazards', emulation: 'CCW or LTMLE' },
+];
+const statinEx = [
+  { element: 'Eligibility', target: 'Age 50-75, no prior CVD, LDL > 130', emulation: 'Same criteria from EHR cohort' },
+  { element: 'Treatment strategies', target: 'Initiate statin within 1 year vs. no statin', emulation: 'Observed statin initiation from pharmacy data' },
+  { element: 'Assignment', target: 'Randomize at first LDL measurement', emulation: 'Adjust for baseline covariates L_0' },
+  { element: 'Follow-up start', target: 'From randomization', emulation: 'From qualifying LDL measurement' },
+  { element: 'Outcome', target: '10-year major cardiovascular event', emulation: 'Same, from diagnosis codes' },
+  { element: 'Causal contrast', target: 'Intention-to-treat effect', emulation: 'Intention-to-treat effect' },
+  { element: 'Analysis plan', target: 'Cox model', emulation: 'CCW or LTMLE' },
+];
+
+function Tab2() {
+  const [example, setExample] = useState('lung');
+  const data = example === 'lung' ? lungEx : statinEx;
+  return (
+    <div>
+      <h2 style={{ marginBottom: 18 }}>Target Trial Protocol</h2>
+      <Card>
+        <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
+          <button onClick={() => setExample('lung')} style={{ padding: '8px 20px', borderRadius: 8, border: `1px solid ${C.blue}`, background: example === 'lung' ? C.blue : 'white', color: example === 'lung' ? 'white' : C.blue, fontWeight: 600, cursor: 'pointer', fontFamily: 'Source Sans 3', fontSize: 14 }}>Lung Cancer Surgery</button>
+          <button onClick={() => setExample('statin')} style={{ padding: '8px 20px', borderRadius: 8, border: `1px solid ${C.purple}`, background: example === 'statin' ? C.purple : 'white', color: example === 'statin' ? 'white' : C.purple, fontWeight: 600, cursor: 'pointer', fontFamily: 'Source Sans 3', fontSize: 14 }}>Statin &amp; CVD</button>
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 14 }}>
+            <thead>
+              <tr>
+                <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: `2px solid ${C.blue}`, width: '18%' }}>#</th>
+                <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: `2px solid ${C.blue}`, width: '41%' }}>Target Trial</th>
+                <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: `2px solid ${C.blue}`, width: '41%' }}>Emulation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((row, i) => {
+                const isStat = i === 6;
+                const borderColor = isStat ? C.blue : C.green;
+                return (
+                  <tr key={i} style={{ borderLeft: `3px solid ${borderColor}` }}>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid #eee', fontWeight: 600, fontSize: 13, color: '#555' }}>
+                      {i + 1}. {row.element}
+                      {isStat && <span style={{ display: 'block', fontSize: 11, color: C.blue, marginTop: 2 }}>Statistical</span>}
+                      {!isStat && <span style={{ display: 'block', fontSize: 11, color: C.green, marginTop: 2 }}>Clinical</span>}
+                    </td>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid #eee' }}>{row.target}</td>
+                    <td style={{ padding: '10px 12px', borderBottom: '1px solid #eee' }}>{row.emulation}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <InsightBox>
+        <Tex math="\text{TTE is a }" display={false} /><em>design</em> framework, not an estimation method. It tells you <strong>what</strong> to estimate, not <strong>how</strong>. Elements 1--6 are clinical decisions that define the causal question; element 7 is the statistical approach to answering it.
+      </InsightBox>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  TAB 3 : Clone-Censor-Weight                                    */
+/* ================================================================ */
+function Tab3() {
+  const [step, setStep] = useState(1);
+  const [grace, setGrace] = useState(6);
+  const [surgTime, setSurgTime] = useState(4);
+  const [noSurg, setNoSurg] = useState(false);
+
+  const actualSurg = noSurg ? null : surgTime;
+
+  // Determine clone fates for Step 2
+  let surgCloneCensored = null, ctrlCloneCensored = null, surgCloneLabel = '', ctrlCloneLabel = '';
+  if (actualSurg !== null && actualSurg <= grace) {
+    surgCloneLabel = 'Follows protocol (surgery observed within grace period)';
+    ctrlCloneLabel = `Censored at month ${actualSurg} (deviated by receiving surgery)`;
+    ctrlCloneCensored = actualSurg;
+  } else {
+    surgCloneLabel = `Censored at month ${grace} (no surgery within grace period)`;
+    ctrlCloneLabel = 'Follows protocol (no surgery observed)';
+    surgCloneCensored = grace;
+  }
+
+  const weightData = [
+    { id: 'Patient 1', weight: 1.0 },
+    { id: 'Patient 2', weight: 1.8 },
+    { id: 'Patient 3', weight: 1.0 },
+    { id: 'Patient 4', weight: 2.4 },
+    { id: 'Patient 5', weight: 1.1 },
+    { id: 'Patient 6', weight: 3.1 },
+  ];
+
+  const svgW = 700, padL = 130, padR = 40, trackW = svgW - padL - padR;
+  const toX = t => padL + (t / 18) * trackW;
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: 18 }}>Clone-Censor-Weight</h2>
+
+      {/* Step selector */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+        {[1, 2, 3].map(s => (
+          <button key={s} onClick={() => setStep(s)}
+            style={{ flex: 1, padding: '12px 0', borderRadius: 8, border: `2px solid ${C.purple}`, background: step === s ? C.purple : 'white', color: step === s ? 'white' : C.purple, fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: 'Source Sans 3' }}>
+            Step {s}: {['Clone', 'Censor', 'Weight'][s - 1]}
+          </button>
+        ))}
+      </div>
+
+      {/* Step 1 - Clone */}
+      {step === 1 && (
+        <Card>
+          <h3 style={{ marginBottom: 14, fontSize: 18 }}>Step 1: Clone Each Patient</h3>
+          <p style={{ marginBottom: 16 }}>Every eligible patient is duplicated. One copy is assigned to the surgery strategy; the other to the control strategy. Both begin follow-up at the same time zero.</p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 20, flexWrap: 'wrap', margin: '20px 0' }}>
+            <div style={{ width: 160, padding: 20, background: '#f0f0f0', borderRadius: 10, textAlign: 'center', fontWeight: 600, border: '2px solid #aaa' }}>
+              Original Patient<br /><span style={{ fontSize: 13, color: '#888' }}>ID: 42</span>
+            </div>
+            <div style={{ fontSize: 32, color: C.purple }}>&#8594;</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ width: 200, padding: 16, background: 'rgba(34,139,34,0.08)', borderRadius: 10, textAlign: 'center', fontWeight: 600, border: `2px solid ${C.green}` }}>
+                Clone A (Surgery)<br /><span style={{ fontSize: 13, color: '#888' }}>ID: 42-S</span>
+              </div>
+              <div style={{ width: 200, padding: 16, background: 'rgba(120,60,150,0.08)', borderRadius: 10, textAlign: 'center', fontWeight: 600, border: `2px solid ${C.purple}` }}>
+                Clone B (Control)<br /><span style={{ fontSize: 13, color: '#888' }}>ID: 42-C</span>
+              </div>
+            </div>
+          </div>
+          <div style={{ overflowX: 'auto', marginTop: 16 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead>
+                <tr style={{ borderBottom: `2px solid ${C.purple}` }}>
+                  <th style={{ padding: 8, textAlign: 'left' }}>ID</th><th style={{ padding: 8 }}>Strategy</th><th style={{ padding: 8 }}>Time 0</th><th style={{ padding: 8 }}>Covariates</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style={{ borderBottom: '1px solid #eee' }}><td style={{ padding: 8 }}>42-S</td><td style={{ padding: 8 }}>Surgery within grace period</td><td style={{ padding: 8 }}>Diagnosis</td><td style={{ padding: 8 }}>Identical</td></tr>
+                <tr><td style={{ padding: 8 }}>42-C</td><td style={{ padding: 8 }}>No surgery</td><td style={{ padding: 8 }}>Diagnosis</td><td style={{ padding: 8 }}>Identical</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* Step 2 - Censor */}
+      {step === 2 && (
+        <Card>
+          <h3 style={{ marginBottom: 14, fontSize: 18 }}>Step 2: Censor Protocol Deviators</h3>
+          <p style={{ marginBottom: 16 }}>When a clone's observed behavior deviates from its assigned strategy, that clone is artificially censored at the time of deviation.</p>
+          <Slider label="Grace period" value={grace} onChange={setGrace} min={1} max={12} unit=" months" />
+          <div style={{ marginBottom: 8 }}>
+            <label style={{ fontWeight: 600, fontSize: 14, marginRight: 14 }}>
+              <input type="checkbox" checked={noSurg} onChange={e => setNoSurg(e.target.checked)} style={{ marginRight: 6 }} />
+              Patient never receives surgery
+            </label>
+          </div>
+          {!noSurg && <Slider label="Patient's actual surgery time" value={surgTime} onChange={setSurgTime} min={0} max={18} unit=" months" />}
+
+          <div style={{ overflowX: 'auto', marginTop: 14 }}>
+            <svg viewBox={`0 0 ${svgW} 180`} style={{ width: '100%', maxWidth: svgW, display: 'block', margin: '0 auto' }}>
+              {/* Axis */}
+              <line x1={padL} y1={155} x2={svgW - padR} y2={155} stroke="#999" strokeWidth={1} />
+              {[0,3,6,9,12,15,18].map(t => (
+                <g key={t}><line x1={toX(t)} y1={152} x2={toX(t)} y2={158} stroke="#999" /><text x={toX(t)} y={172} textAnchor="middle" fontSize={11} fill="#666">{t}</text></g>
+              ))}
+              <text x={(padL + svgW - padR) / 2} y={188} textAnchor="middle" fontSize={12} fill="#666">Months</text>
+
+              {/* Grace period shading */}
+              <rect x={toX(0)} y={20} width={toX(grace) - toX(0)} height={130} fill={C.purple} fillOpacity={0.06} rx={4} />
+              <text x={(toX(0) + toX(grace)) / 2} y={16} textAnchor="middle" fontSize={11} fill={C.purple} fontWeight="600">Grace period</text>
+
+              {/* Surgery clone */}
+              <text x={padL - 8} y={55} textAnchor="end" fontSize={13} fontWeight="600" fill={C.green}>Surgery Clone</text>
+              {surgCloneCensored !== null ? (
+                <g>
+                  <line x1={toX(0)} y1={50} x2={toX(surgCloneCensored)} y2={50} stroke={C.green} strokeWidth={3} />
+                  <line x1={toX(surgCloneCensored)} y1={50} x2={toX(Math.min(surgCloneCensored + 3, 18))} y2={50} stroke={C.green} strokeWidth={2} strokeDasharray="5,4" opacity={0.4} />
+                  <text x={toX(surgCloneCensored) + 4} y={42} fontSize={11} fill={C.red} fontWeight="600">Censored</text>
+                </g>
+              ) : (
+                <line x1={toX(0)} y1={50} x2={toX(18)} y2={50} stroke={C.green} strokeWidth={3} />
+              )}
+              {actualSurg !== null && (
+                <polygon points={`${toX(actualSurg)},${50 - 8} ${toX(actualSurg) + 6},50 ${toX(actualSurg)},${50 + 8} ${toX(actualSurg) - 6},50`} fill={C.green} />
+              )}
+
+              {/* Control clone */}
+              <text x={padL - 8} y={110} textAnchor="end" fontSize={13} fontWeight="600" fill={C.purple}>Control Clone</text>
+              {ctrlCloneCensored !== null ? (
+                <g>
+                  <line x1={toX(0)} y1={105} x2={toX(ctrlCloneCensored)} y2={105} stroke={C.purple} strokeWidth={3} />
+                  <line x1={toX(ctrlCloneCensored)} y1={105} x2={toX(Math.min(ctrlCloneCensored + 3, 18))} y2={105} stroke={C.purple} strokeWidth={2} strokeDasharray="5,4" opacity={0.4} />
+                  <text x={toX(ctrlCloneCensored) + 4} y={97} fontSize={11} fill={C.red} fontWeight="600">Censored</text>
+                </g>
+              ) : (
+                <line x1={toX(0)} y1={105} x2={toX(18)} y2={105} stroke={C.purple} strokeWidth={3} />
+              )}
+            </svg>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
+            <div style={{ padding: 12, background: 'rgba(34,139,34,0.06)', borderRadius: 8, fontSize: 13 }}>
+              <strong>Surgery clone:</strong> {surgCloneLabel}
+            </div>
+            <div style={{ padding: 12, background: 'rgba(120,60,150,0.06)', borderRadius: 8, fontSize: 13 }}>
+              <strong>Control clone:</strong> {ctrlCloneLabel}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Step 3 - Weight */}
+      {step === 3 && (
+        <Card>
+          <h3 style={{ marginBottom: 14, fontSize: 18 }}>Step 3: Apply IPCW Weights</h3>
+          <p style={{ marginBottom: 16 }}>Artificial censoring from Step 2 creates informative missingness. Inverse-probability-of-censoring weights (IPCW) restore the balance by upweighting patients who remain uncensored but are similar to those who were censored.</p>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 20, margin: '16px 0' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ padding: 14, background: '#f4f4f4', borderRadius: 10, border: '1px solid #ddd', marginBottom: 6, fontSize: 13 }}>
+                <span style={{ textDecoration: 'line-through', color: '#aaa' }}>Censored patients</span>
+              </div>
+              <div style={{ fontSize: 12, color: '#888' }}>Leave gaps in the data</div>
+            </div>
+            <div style={{ fontSize: 28, color: C.purple }}>&#8594;</div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ padding: 14, background: 'rgba(120,60,150,0.08)', borderRadius: 10, border: `2px solid ${C.purple}`, marginBottom: 6, fontSize: 13 }}>
+                <strong>IPCW weights</strong> upweight similar uncensored patients
+              </div>
+              <div style={{ fontSize: 12, color: '#888' }}>Fill in the gaps</div>
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'center', margin: '20px 0', padding: 16, background: 'rgba(120,60,150,0.04)', borderRadius: 10 }}>
+            <Tex math="W_i(t) = \prod_{s=1}^{t} \frac{1}{\Pr\!\bigl(\text{Uncensored at } s \mid \bar{L}(s)\bigr)}" display={true} />
+          </div>
+
+          <div style={{ maxWidth: 500, margin: '0 auto' }}>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={weightData} margin={{ top: 10, right: 10, bottom: 5, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                <XAxis dataKey="id" tick={{ fontSize: 12 }} />
+                <YAxis domain={[0, 4]} tick={{ fontSize: 12 }} label={{ value: 'IPCW Weight', angle: -90, position: 'insideLeft', fontSize: 12 }} />
+                <Tooltip />
+                <Bar dataKey="weight" radius={[6, 6, 0, 0]}>
+                  {weightData.map((d, i) => (
+                    <Cell key={i} fill={d.weight > 1.5 ? C.purple : C.blue} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+            <p style={{ fontSize: 12, color: '#888', textAlign: 'center' }}>Patients with weights above 1 are "standing in" for censored, similar patients.</p>
+          </div>
+        </Card>
+      )}
+
+      <InsightBox>
+        CCW implements the G-formula heuristically through <strong>cloning</strong> (defining strategies), <strong>censoring</strong> (protocol deviations), and <strong>weighting</strong> (IPCW correction). It relies solely on the censoring model -- this is <strong>single robustness</strong>. If the censoring model is misspecified, the estimator is inconsistent.
+      </InsightBox>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  TAB 4 : LTMLE vs CCW                                           */
+/* ================================================================ */
+function Tab4() {
+  const [qCorrect, setQCorrect] = useState(true);
+  const [gCorrect, setGCorrect] = useState(true);
+
+  const trueEffect = -0.12;
+  // LTMLE: unbiased if either correct
+  const ltmleEst = (qCorrect || gCorrect) ? -0.12 : -0.17;
+  const ltmleOk = Math.abs(ltmleEst - trueEffect) < 0.01;
+  // CCW: unbiased only if g correct
+  const ccwEst = gCorrect ? -0.12 : -0.17;
+  const ccwOk = Math.abs(ccwEst - trueEffect) < 0.01;
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: 18 }}>LTMLE vs. CCW</h2>
+
+      {/* Pipeline diagrams */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
+        <Card style={{ borderTop: `3px solid ${C.purple}` }}>
+          <h3 style={{ color: C.purple, fontSize: 16, marginBottom: 12 }}>CCW Pipeline</h3>
+          {['Raw Data', 'Clone', 'Censor', 'IPCW', 'Estimate'].map((s, i, a) => (
+            <div key={i} style={{ textAlign: 'center' }}>
+              <div style={{ padding: '6px 0', fontWeight: i === a.length - 1 ? 700 : 400, fontSize: 14 }}>{s}</div>
+              {i < a.length - 1 && <div style={{ color: C.purple, fontSize: 16 }}>&#8595;</div>}
+            </div>
+          ))}
+        </Card>
+        <Card style={{ borderTop: `3px solid ${C.blue}` }}>
+          <h3 style={{ color: C.blue, fontSize: 16, marginBottom: 12 }}>LTMLE Pipeline</h3>
+          {['Raw Data', 'Discretize', 'Q-models (backward)', 'Target (fluctuate)', 'Estimate'].map((s, i, a) => (
+            <div key={i} style={{ textAlign: 'center' }}>
+              <div style={{ padding: '6px 0', fontWeight: i === a.length - 1 ? 700 : 400, fontSize: 14 }}>{s}</div>
+              {i < a.length - 1 && <div style={{ color: C.blue, fontSize: 16 }}>&#8595;</div>}
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {/* Misspecification simulator */}
+      <Card>
+        <h3 style={{ fontSize: 18, marginBottom: 14 }}>Model Misspecification Simulator</h3>
+        <div style={{ display: 'flex', gap: 24, marginBottom: 18, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
+            Q-model correct?
+            <span onClick={() => setQCorrect(!qCorrect)} style={{ display: 'inline-block', width: 48, height: 26, borderRadius: 13, background: qCorrect ? C.green : '#ccc', position: 'relative', cursor: 'pointer', transition: 'background 0.2s' }}>
+              <span style={{ position: 'absolute', top: 3, left: qCorrect ? 25 : 3, width: 20, height: 20, borderRadius: '50%', background: 'white', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }} />
+            </span>
+            <span style={{ color: qCorrect ? C.green : C.red }}>{qCorrect ? 'Yes' : 'No'}</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>
+            g-model correct?
+            <span onClick={() => setGCorrect(!gCorrect)} style={{ display: 'inline-block', width: 48, height: 26, borderRadius: 13, background: gCorrect ? C.green : '#ccc', position: 'relative', cursor: 'pointer', transition: 'background 0.2s' }}>
+              <span style={{ position: 'absolute', top: 3, left: gCorrect ? 25 : 3, width: 20, height: 20, borderRadius: '50%', background: 'white', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)' }} />
+            </span>
+            <span style={{ color: gCorrect ? C.green : C.red }}>{gCorrect ? 'Yes' : 'No'}</span>
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+          <div style={{ padding: 16, background: '#f9f9f9', borderRadius: 10, textAlign: 'center' }}>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>True Effect</div>
+            <div style={{ fontSize: 26, fontWeight: 700 }}>{trueEffect.toFixed(2)}</div>
+          </div>
+          <div style={{ padding: 16, background: ltmleOk ? 'rgba(34,139,34,0.08)' : 'rgba(190,0,0,0.08)', borderRadius: 10, textAlign: 'center', border: `2px solid ${ltmleOk ? C.green : C.red}` }}>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>LTMLE Estimate</div>
+            <div style={{ fontSize: 26, fontWeight: 700, color: ltmleOk ? C.green : C.red }}>{ltmleEst.toFixed(2)}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: ltmleOk ? C.green : C.red, marginTop: 4 }}>{ltmleOk ? 'Consistent' : 'Biased'}</div>
+          </div>
+          <div style={{ padding: 16, background: ccwOk ? 'rgba(34,139,34,0.08)' : 'rgba(190,0,0,0.08)', borderRadius: 10, textAlign: 'center', border: `2px solid ${ccwOk ? C.green : C.red}` }}>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>CCW Estimate</div>
+            <div style={{ fontSize: 26, fontWeight: 700, color: ccwOk ? C.green : C.red }}>{ccwEst.toFixed(2)}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: ccwOk ? C.green : C.red, marginTop: 4 }}>{ccwOk ? 'Consistent' : 'Biased'}</div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Comparison table */}
+      <Card>
+        <h3 style={{ fontSize: 18, marginBottom: 14 }}>Feature Comparison</h3>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <thead>
+              <tr style={{ borderBottom: `2px solid #ddd` }}>
+                <th style={{ padding: '8px 10px', textAlign: 'left' }}>Feature</th>
+                <th style={{ padding: '8px 10px', textAlign: 'center', color: C.purple }}>CCW</th>
+                <th style={{ padding: '8px 10px', textAlign: 'center', color: C.blue }}>LTMLE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ['Robustness', 'Single (g only)', 'Double (Q or g)'],
+                ['Efficiency', 'Not semiparametric efficient', 'Achieves efficiency bound'],
+                ['Dynamic regimes', 'Not directly', 'Yes (via lmtp)'],
+                ['Continuous treatments', 'No', 'Yes (via lmtp)'],
+                ['Implementation', 'Intuitive cloning', 'More complex iterative fitting'],
+                ['Key risk', 'Extreme IPCW weights', 'Q-model extrapolation'],
+              ].map(([feat, ccw, ltmle], i) => (
+                <tr key={i} style={{ borderBottom: '1px solid #eee' }}>
+                  <td style={{ padding: '8px 10px', fontWeight: 600 }}>{feat}</td>
+                  <td style={{ padding: '8px 10px', textAlign: 'center' }}>{ccw}</td>
+                  <td style={{ padding: '8px 10px', textAlign: 'center' }}>{ltmle}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <InsightBox>
+        Both CCW and LTMLE target the same G-formula estimand under the same identification assumptions. LTMLE adds <strong>double robustness</strong>: if either the outcome model (Q) or the treatment/censoring model (g) is correctly specified, the estimate is consistent. CCW relies on g alone.
+      </InsightBox>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  TAB 5 : Why LTMLE Subsumes CCW                                 */
+/* ================================================================ */
+function Tab5() {
+  const [expanded, setExpanded] = useState({ est: true, eff: false, flex: false });
+  const toggle = key => setExpanded(prev => ({ ...prev, [key]: !prev[key] }));
+
+  const effData = [
+    { n: '500', CCW: 0.38, LTMLE: 0.28 },
+    { n: '1000', CCW: 0.27, LTMLE: 0.19 },
+    { n: '2000', CCW: 0.19, LTMLE: 0.13 },
+    { n: '5000', CCW: 0.12, LTMLE: 0.08 },
+    { n: '10000', CCW: 0.085, LTMLE: 0.057 },
+  ];
+
+  const flexRows = [
+    ['ATE (static treatment)', true, true],
+    ['Dynamic treatment rule', false, true],
+    ['Modified treatment policy', false, true],
+    ['Marginal structural model', false, true],
+    ['Continuous treatment shift', false, true],
+  ];
+
+  const cardHead = (title, key) => (
+    <div onClick={() => toggle(key)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', userSelect: 'none' }}>
+      <h3 style={{ fontSize: 18, margin: 0 }}>{title}</h3>
+      <span style={{ fontSize: 22, color: C.blue, fontWeight: 700, transition: 'transform 0.2s', transform: expanded[key] ? 'rotate(0)' : 'rotate(-90deg)' }}>&#9662;</span>
+    </div>
+  );
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: 18 }}>Why LTMLE Subsumes CCW</h2>
+
+      {/* Card 1: Estimation */}
+      <Card>
+        {cardHead('1. Estimation: Double Robustness', 'est')}
+        {expanded.est && (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: C.blue, marginBottom: 10 }}>LTMLE</div>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
+                  <div style={{ width: 70, height: 90, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: `linear-gradient(135deg, ${C.blue}, ${C.green})`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 13 }}>Q</div>
+                  <div style={{ width: 70, height: 90, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: `linear-gradient(135deg, ${C.blue}, ${C.green})`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 13 }}>g</div>
+                </div>
+                <div style={{ fontSize: 13, color: '#666', marginTop: 8 }}>Two shields -- either protects consistency</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: C.purple, marginBottom: 10 }}>CCW</div>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
+                  <div style={{ width: 70, height: 90, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: '#ddd', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontWeight: 700, fontSize: 13 }}>Q</div>
+                  <div style={{ width: 70, height: 90, borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: `linear-gradient(135deg, ${C.purple}, ${C.blue})`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 700, fontSize: 13 }}>g</div>
+                </div>
+                <div style={{ fontSize: 13, color: '#666', marginTop: 8 }}>One shield -- g alone must be correct</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Card 2: Efficiency */}
+      <Card>
+        {cardHead('2. Efficiency: Tighter Confidence Intervals', 'eff')}
+        {expanded.eff && (
+          <div style={{ marginTop: 16 }}>
+            <p style={{ fontSize: 14, marginBottom: 12 }}>LTMLE achieves the semiparametric efficiency bound, meaning no regular estimator can have a smaller asymptotic variance. CCW, as a pure IPW estimator, does not.</p>
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={effData} margin={{ top: 10, right: 30, bottom: 10, left: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#eee" />
+                <XAxis dataKey="n" label={{ value: 'Sample Size', position: 'insideBottom', offset: -4, fontSize: 13 }} tick={{ fontSize: 12 }} />
+                <YAxis label={{ value: '95% CI Width', angle: -90, position: 'insideLeft', fontSize: 13 }} tick={{ fontSize: 12 }} domain={[0, 0.45]} />
+                <Tooltip />
+                <Legend verticalAlign="top" />
+                <Line type="monotone" dataKey="CCW" stroke={C.purple} strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="LTMLE" stroke={C.blue} strokeWidth={2.5} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+            <p style={{ fontSize: 12, color: '#888', textAlign: 'center', marginTop: 4 }}>Both converge, but LTMLE is consistently tighter at every sample size.</p>
+          </div>
+        )}
+      </Card>
+
+      {/* Card 3: Flexibility */}
+      <Card>
+        {cardHead('3. Flexibility: Causal Contrasts', 'flex')}
+        {expanded.flex && (
+          <div style={{ marginTop: 16 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead>
+                <tr style={{ borderBottom: `2px solid #ddd` }}>
+                  <th style={{ padding: '8px 10px', textAlign: 'left' }}>Causal Contrast</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'center', color: C.purple }}>CCW</th>
+                  <th style={{ padding: '8px 10px', textAlign: 'center', color: C.blue }}>LTMLE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {flexRows.map(([label, ccw, ltmle], i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid #eee' }}>
+                    <td style={{ padding: '8px 10px' }}>{label}</td>
+                    <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 18, color: ccw ? C.green : C.red }}>{ccw ? '\u2713' : '\u2717'}</td>
+                    <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 18, color: ltmle ? C.green : C.red }}>{ltmle ? '\u2713' : '\u2717'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ fontSize: 13, color: '#666', marginTop: 12 }}>
+              LTMLE supports dynamic and modified treatment policies via the <code>lmtp</code> R package, marginal structural models via <code>ltmleMSM</code>, and continuous treatment shifts -- none of which CCW handles natively.
+            </p>
+          </div>
+        )}
+      </Card>
+
+      <InsightBox>
+        CCW is a special case: an IPW-only estimator of the longitudinal G-formula. LTMLE is the doubly robust, semiparametrically efficient estimator of the same quantity. Everything CCW can estimate, LTMLE can estimate with <strong>better statistical properties</strong>: double robustness, tighter confidence intervals, and greater flexibility in the causal contrasts it supports.
+      </InsightBox>
+    </div>
+  );
+}
+
+/* ================================================================ */
+/*  MAIN APP                                                        */
+/* ================================================================ */
+const TABS = [
+  { label: 'Immortal Time Bias', comp: Tab1 },
+  { label: 'Target Trial Protocol', comp: Tab2 },
+  { label: 'Clone-Censor-Weight', comp: Tab3 },
+  { label: 'LTMLE vs CCW', comp: Tab4 },
+  { label: 'Why LTMLE Subsumes CCW', comp: Tab5 },
+];
+
+function App() {
+  const [tab, setTab] = useState(0);
+  const TabComp = TABS[tab].comp;
+
+  return (
+    <div>
+      {/* Header */}
+      <div style={{ textAlign: 'center', marginBottom: 28, paddingTop: 10 }}>
+        <h1 style={{ fontSize: 30, color: '#2c2c2c', marginBottom: 4, lineHeight: 1.3 }}>Session 11a: From Target Trials to Targeted Learning</h1>
+        <div style={{ fontSize: 15, color: '#888', fontWeight: 500, letterSpacing: 0.3 }}>Interactive Companion &nbsp;|&nbsp; PBHLT 7115</div>
+      </div>
+
+      {/* Tab bar */}
+      <div style={{ display: 'flex', gap: 0, marginBottom: 26, overflowX: 'auto', borderBottom: '2px solid #e8e4df' }}>
+        {TABS.map((t, i) => (
+          <button key={i} onClick={() => setTab(i)}
+            style={{
+              flex: '0 0 auto', padding: '10px 18px', border: 'none', borderBottom: tab === i ? `3px solid ${C.blue}` : '3px solid transparent',
+              background: 'none', fontFamily: 'Source Sans 3', fontSize: 14, fontWeight: tab === i ? 700 : 500,
+              color: tab === i ? C.blue : '#888', cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s',
+            }}>
+            {i + 1}. {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
+      <TabComp />
+
+      {/* Nav */}
+      <NavButtons tab={tab} setTab={setTab} total={TABS.length} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

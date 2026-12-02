@@ -1,0 +1,113 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,enumitem}
+\usepackage[numbers]{natbib}
+\usepackage[colorlinks=true,urlcolor=blue,citecolor=blue,linkcolor=black]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlist{nosep}
+\input{../code/output/results.tex}
+
+\title{\textbf{Session 05b Study Guide}\\Myocarditis: From a Safety Question to a Study Architecture (\texttt{CP2})}
+\author{Andy Wilson\\PBHLT 7115: Causal Methods in Public Health}
+\date{University of Utah $\cdot$ Spring 2027}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+The starting point is a real study-planning problem from 2021: characterize myocarditis after vaccination, its subsequent course, possible risk factors, and methods for finding cases in routine data. This guide adapts that planning problem for PBHLT 7115 and links it directly to \textbf{Checkpoint 2 (\texttt{CP2}: Steps 1, 3, and 5)} of the 8-step Causal Roadmap (\url{https://navigator.tao-rwd.com}). A proposal describes intended work; it does not establish that a proposed analysis was performed or that its assumptions held.
+
+The central task is to separate questions that sound similar in ordinary language. Identifying a likely case is a measurement problem. Estimating an effect of vaccination on incidence is a causal problem. Describing recovery after diagnosis is a prognosis problem. Testing a biological pathway is an experimental problem. A useful study brief connects each question to the unit of analysis and evidence capable of answering it.
+
+\textbf{Learning objectives.} Specify a target before selecting a method; explain the SCCS conditional comparison; identify time-varying and event-dependent threats; distinguish prognosis among cases from an incidence effect; and state what a mechanistic experiment contributes to a clinical claim.
+
+\section{Key Concepts: Four Questions, Four Architectures}
+\begin{center}
+\begin{tabular}{p{0.19\textwidth}p{0.32\textwidth}p{0.39\textwidth}}
+\toprule
+Question & Example Target Quantity & Information Needed \\
+\midrule
+Case finding & Positive predictive value and sensitivity of a case rule & Representative adjudication sample (including algorithm negatives) and clinical reference standard \\
+Short-term safety & Incidence rate ratio in a prespecified post-dose window & Exposure and event dates, observation person-time, and valid baseline comparison \\
+Long-term course & Outcome probability by 180 days among validated cases & Validated onset index date, baseline severity, competing-mortality handling, longitudinal follow-up \\
+Mechanism & Cardiac injury response to cytokine blockade & Experimental controls, measured biomarkers, and model-to-human transport assumptions \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\newpage
+\section{Required Assumptions in Within-Person Safety Designs}
+SCCS uses within-person comparisons, which remove fixed person-level multiplicative baseline effects. Time-varying causes of exposure and outcome still require explicit modeling. Standard SCCS also requires suitable event and observation processes; event-induced changes in later vaccination or follow-up can invalidate a routine fit. Independent recurrent events, or a justified rare non-recurrent-event approximation, are important features of the standard model \citep{petersen2016}.
+
+Distinguish symptom onset, presentation, diagnosis, and billing dates. A dose postponed because of illness is scheduled endogenously with respect to health state. Likewise, mortality or transfer that ends observation differs from a fixed administrative end date.
+
+\textbf{Identification questions for the study brief (Roadmap Steps 1--4)}
+\begin{enumerate}
+\item Is the exposure defined well enough to interpret a hypothetical intervention? Specify product, dose, timing, and eligibility.
+\item Are the reference periods credible counterfactual comparisons after accounting for calendar time, age, infection, and other changing causes? Consider temporal ordering before deciding whether to adjust for infection.
+\item Could exposure affect whether the outcome is detected or recorded? Validation should examine exposure groups and calendar periods.
+\item Does an event change later doses, survival, or available follow-up? Diagnose the problem before selecting an SCCS extension or cohort design.
+\item Does the data contain enough within-person variation across risk and baseline periods to estimate the parameters precisely?
+\end{enumerate}
+
+\section{Steps and Procedure}
+\textbf{1. Translate the request (Step 1).} Specify population, exposure, comparator, outcome, and window. For prognosis, define entry into the case cohort and the start of follow-up.
+
+\textbf{2. Establish measurement (Step 3).} Define a reproducible phenotype and validate against clinical adjudication. Include algorithm-negative records to estimate sensitivity; reviewing positives alone mainly informs positive predictive value.
+
+\textbf{3. Build person-time (Step 3).} Define observation independently of the event where required. Resolve duplicate diagnoses and all relevant doses. Split follow-up at exposure-window and time-varying covariate boundaries.
+
+\textbf{4. Prespecify the estimand and estimator (Steps 5--6).} Declare a primary window, outcome definition, time-varying adjustments, subgroup contrasts, and sensitivity analyses. Risk-window width defines the estimand itself.
+
+\textbf{5. Interpret within the target (Step 8).} Report the comparison, uncertainty, diagnostics, and vulnerable assumptions. Distinguish simulated teaching checks from clinical risk estimates, and separate population relative incidence from individual attribution.
+
+\newpage
+\section{Synthetic Base-R Conditional Poisson Workflow}
+The workshop uses base R and generates 2,000 independent synthetic cases (\texttt{seed = 7115}). Zero records or timing intervals are copied from patient data. Each synthetic case has one event during days 0--179. Vaccination occurs on a randomly assigned day from 50 through 105. The generating incidence multiplier is $2.5$ during days 1--7 after vaccination, and the background calendar multiplier is $3.0$ during days 60--119.
+
+From \texttt{sessions/05b-myocarditis-study-design/}, run:
+\begin{verbatim}
+Rscript code/myocarditis_workshop.R
+\end{verbatim}
+The script writes synthetic case records, aggregated exposure-by-calendar cells, model estimates, a vector figure, and validation checks under \texttt{code/output/}.
+
+\begin{center}
+\includegraphics[width=\textwidth]{../code/output/synthetic_results.pdf}
+\end{center}
+In this synthetic cohort, the unadjusted 7-day relative incidence estimate is \CrudeRI, while the calendar-adjusted 7-day estimate is \AdjustedRI\ (95\% interval \AdjustedLow--\AdjustedHigh), recovering the generating value of $2.5$. Person-level conditioning removes fixed individual frailty $\alpha_i$; it leaves the calendar-wave multiplier active. Because vaccination days overlap the elevated calendar wave (days 60--119), omitting calendar adjustment inflates the crude estimate.
+
+The calendar-adjusted 30-day single-window estimate is \WideRI, pooling 7 elevated days with 23 unaffected days ($\mathrm{RI} = 1.0$). All figures above are simulated pedagogical checks rather than clinical vaccine safety estimates.
+
+\newpage
+\section{Post-Diagnosis Prognosis and Collider Bias}
+Suppose a study team enrolls patients at adjudicated myocarditis onset ($M=1$) and compares 180-day functional recovery ($L$) between post-vaccination cases ($V=1$) and non-vaccine cases ($V=0$).
+
+\begin{center}
+\includegraphics[width=0.72\textwidth]{../slides/images/selection_dag.pdf}
+\end{center}
+In this causal graph, both vaccination ($V$) and alternative causes such as severe viral infection ($U$) cause myocarditis ($M$), while $U$ also worsens 180-day functional outcomes ($L$). Restricting the study cohort to diagnosed myocarditis cases ($M=1$) conditions on a \textbf{collider}, opening the non-causal pathway $V \to M \gets U \to L$. Even if vaccination had zero direct effect on recovery once myocarditis occurred, post-vaccination cases could exhibit better (or different) recovery simply because they are less likely to carry severe viral etiology $U$! Descriptive prognosis cohorts remain clinically valuable for patient counseling, whereas causal claims about etiology require measuring $U$ and modeling competing mortality explicitly.
+
+\section{Connecting Epidemiology and Translational Mechanism}
+Le Vu et al.\ \citep{levu2022} used French nationwide registries in matched case-control analyses across age, sex, product, and dose. Cao et al.\ \citep{cao2025,stanford2025} investigated CXCL10 and IFN-$\gamma$ in human plasma samples alongside cellular and mouse experiments (\href{https://doi.org/10.1126/scitranslmed.adq0143}{doi:10.1126/scitranslmed.adq0143}). Inhibiting CXCL10 and IFN-$\gamma$ attenuated cardiac injury biomarkers in preclinical models, supporting a biological mechanism in the studied experimental systems while leaving human population incidence and clinical prophylaxis to human epidemiological and trial designs.
+
+\section{Key Conditional Likelihood Formulas}
+For case $i$ and interval $j$ with duration $d_{ij}$, event count $Y_{ij}$, exposure indicator $E_{ij}$, and calendar indicator $C_{ij}$, assume $Y_{ij} \sim \operatorname{Poisson}[d_{ij}\exp(\alpha_i + \beta E_{ij} + \gamma C_{ij})]$. Conditioning on $N_i = \sum_j Y_{ij}$ yields multinomial cell probabilities
+\[
+  p_{ij} = \frac{d_{ij}\exp(\beta E_{ij} + \gamma C_{ij})}{\sum_k d_{ik}\exp(\beta E_{ik} + \gamma C_{ik})},
+\]
+eliminating $\exp(\alpha_i)$ \citep{whitaker2006}. Dropping parameter-free constants gives the conditional log-likelihood
+\[
+  \ell(\beta, \gamma) = \sum_{ij} Y_{ij}(\beta E_{ij} + \gamma C_{ij}) - \sum_i N_i \log\!\left[\sum_j d_{ij}\exp(\beta E_{ij} + \gamma C_{ij})\right].
+\]
+If a compatible external constant baseline rate $\lambda_0$ over window length $w$ is supplied from a cohort denominator, model-implied excess expected events per exposed person equal $\Delta_{\text{events}} = w\lambda_0(\mathrm{RI} - 1)$, a quantity omitted by case-only data alone.
+
+\begin{thebibliography}{9}
+\bibitem{petersen2016} Petersen I, Douglas I, Whitaker H. Self controlled case series methods: an alternative to standard epidemiological study designs. \emph{BMJ}. 2016;354:i4515.
+\bibitem{whitaker2006} Whitaker HJ, Farrington CP, Spiessens B, Musonda P. Tutorial in biostatistics: the self-controlled case series method. \emph{Statistics in Medicine}. 2006;25:1768--1797.
+\bibitem{levu2022} Le Vu S, Bertrand M, Jabagi MJ, et al. Age and sex-specific risks of myocarditis and pericarditis following Covid-19 messenger RNA vaccines. \emph{Nature Communications}. 2022;13:3633.
+\bibitem{cao2025} Cao X, Manhas A, Chen YI, et al. Inhibition of CXCL10 and IFN-gamma ameliorates myocarditis in preclinical models of SARS-CoV-2 mRNA vaccination. \emph{Science Translational Medicine}. 2025;17(828):eadq0143.
+\bibitem{stanford2025} Goldman B. Stanford Medicine study shows why mRNA COVID-19 vaccine can cause myocarditis. Stanford Medicine News, December 10, 2025.
+\end{thebibliography}
+
+\end{document}

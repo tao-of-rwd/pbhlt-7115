@@ -1,0 +1,384 @@
+---
+title: "Session 6b Lab: Doubly Robust Estimation (AIPW & Point-Treatment TMLE)"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(7115)
+```
+
+# Overview: Replacing `simcausal` with Base-R SCMs and Credence Benchmarks
+
+In **Causal Roadmap Step 6 (`M`: Choose Estimator)**, doubly robust estimators combine an outcome regression $\hat{Q}(A, W) = \hat{E}[Y \mid A, W]$ with a propensity score model $\hat{g}(W) = \hat{P}(A = 1 \mid W)$.
+
+Historically, R labs used `simcausal` (now archived on CRAN) to verify double robustness. In PBHLT 7115, we use two portable, zero-archive-dependency tools:
+
+1. **Explicit Base-R Structural Causal Models (SCMs):** Pure base-R structural equations with stored exogenous noise so `do(A = 1)` and `do(A = 0)` compute exact oracle counterfactuals on every laptop.
+2. **Credence (`https://github.com/andystats/causally-credible`):** Semi-synthetic pneumonia vaccination cohorts in `../../course/shared-sim/data/` where estimators are fit on `observed.csv` first and scored against `oracle_truth.csv` afterward.
+
+```{r packages}
+has_sl <- requireNamespace("SuperLearner", quietly = TRUE)
+has_tmle <- requireNamespace("tmle", quietly = TRUE)
+has_matchit <- requireNamespace("MatchIt", quietly = TRUE)
+
+# Source shared course SCM helpers when running from code/, session root, or repo root
+shared_scm_candidates <- c(
+  "../../../course/shared-sim/base_r_scm.R",
+  "../../course/shared-sim/base_r_scm.R",
+  "course/shared-sim/base_r_scm.R"
+)
+shared_scm_loaded <- FALSE
+for (p in shared_scm_candidates) {
+  if (file.exists(p)) {
+    source(p)
+    shared_scm_loaded <- TRUE
+    break
+  }
+}
+cat("Shared SCM toolkit loaded:", shared_scm_loaded, "\n")
+```
+
+---
+
+# 1. Manual AIPW and Logistic-Tilting TMLE from Scratch
+
+Before calling any package, let us write clean, self-contained base-R implementations of **Hajek IPW**, **G-computation**, **AIPW**, and **Point-Treatment TMLE** (using van der Laan's bounded logistic fluctuation so continuous and binary outcomes both respect their parameter bounds).
+
+```{r manual-estimators}
+bound_prob <- function(p, eps = 0.01) pmin(pmax(p, eps), 1 - eps)
+
+fit_four_estimators <- function(df, y_col, a_col, q_formula, g_formula) {
+  Y <- df[[y_col]]
+  A <- df[[a_col]]
+  n <- length(Y)
+
+  # 1. Propensity score g(W) = P(A = 1 | W)
+  g_fit <- glm(g_formula, data = df, family = binomial())
+  g1 <- bound_prob(as.numeric(predict(g_fit, newdata = df, type = "response")), eps = 0.01)
+
+  # Hajek stabilized IPW
+  w1 <- A / g1
+  w0 <- (1 - A) / (1 - g1)
+  est_ipw <- sum(w1 * Y) / sum(w1) - sum(w0 * Y) / sum(w0)
+
+  # 2. Initial outcome model Q^0(A, W)
+  is_binary_y <- all(Y %in% c(0, 1))
+  d1 <- df; d1[[a_col]] <- 1
+  d0 <- df; d0[[a_col]] <- 0
+
+  if (is_binary_y) {
+    q_fit <- glm(q_formula, data = df, family = binomial())
+    Q0_A <- bound_prob(as.numeric(predict(q_fit, newdata = df, type = "response")), 1e-4)
+    Q0_1 <- bound_prob(as.numeric(predict(q_fit, newdata = d1, type = "response")), 1e-4)
+    Q0_0 <- bound_prob(as.numeric(predict(q_fit, newdata = d0, type = "response")), 1e-4)
+    a_min <- 0.0; b_max <- 1.0
+    Y_star <- Y
+  } else {
+    q_fit <- lm(q_formula, data = df)
+    raw_A <- as.numeric(predict(q_fit, newdata = df))
+    raw_1 <- as.numeric(predict(q_fit, newdata = d1))
+    raw_0 <- as.numeric(predict(q_fit, newdata = d0))
+    # Scale Y and Q^0 to (0, 1) for bounded logistic TMLE fluctuation (Gruber & van der Laan 2010)
+    span <- range(c(Y, raw_A, raw_1, raw_0))
+    pad <- 0.05 * diff(span)
+    a_min <- span[1] - pad
+    b_max <- span[2] + pad
+    Y_star <- (Y - a_min) / (b_max - a_min)
+    Q0_A <- bound_prob((raw_A - a_min) / (b_max - a_min), 1e-4)
+    Q0_1 <- bound_prob((raw_1 - a_min) / (b_max - a_min), 1e-4)
+    Q0_0 <- bound_prob((raw_0 - a_min) / (b_max - a_min), 1e-4)
+  }
+
+  # Pure G-computation on original scale
+  Q0_1_orig <- a_min + (b_max - a_min) * Q0_1
+  Q0_0_orig <- a_min + (b_max - a_min) * Q0_0
+  Q0_A_orig <- a_min + (b_max - a_min) * Q0_A
+  est_gcomp <- mean(Q0_1_orig - Q0_0_orig)
+
+  # 3. AIPW (G-computation + inverse-probability residual augmentation)
+  H_1 <- 1 / g1
+  H_0 <- -1 / (1 - g1)
+  H_A <- ifelse(A == 1, H_1, H_0)
+
+  aipw_scores <- (Q0_1_orig - Q0_0_orig) + H_A * (Y - Q0_A_orig)
+  est_aipw <- mean(aipw_scores)
+  se_aipw <- sd(aipw_scores) / sqrt(n)
+
+  # 4. Manual TMLE (logistic fluctuation with offset qlogis(Q^0))
+  fluc_fit <- suppressWarnings(
+    glm(Y_star ~ -1 + offset(qlogis(Q0_A)) + H_A, family = binomial())
+  )
+  eps_hat <- unname(coef(fluc_fit)[1])
+
+  Qstar_A <- plogis(qlogis(Q0_A) + eps_hat * H_A) * (b_max - a_min) + a_min
+  Qstar_1 <- plogis(qlogis(Q0_1) + eps_hat * H_1) * (b_max - a_min) + a_min
+  Qstar_0 <- plogis(qlogis(Q0_0) + eps_hat * H_0) * (b_max - a_min) + a_min
+
+  est_tmle <- mean(Qstar_1 - Qstar_0)
+  eif_tmle <- H_A * (Y - Qstar_A) + (Qstar_1 - Qstar_0) - est_tmle
+  se_tmle <- sd(eif_tmle) / sqrt(n)
+
+  list(
+    estimates = c(IPW = est_ipw, G_comp = est_gcomp, AIPW = est_aipw, TMLE = est_tmle),
+    se = c(AIPW = se_aipw, TMLE = se_tmle),
+    epsilon = eps_hat,
+    eif_mean_check = mean(H_A * (Y - Qstar_A))
+  )
+}
+```
+
+---
+
+# 2. The 4-Way Double-Robustness Stress Test (Base-R SCM)
+
+Let us define an explicit nonlinear structural causal model where **true oracle ATE $= +2.00$** by construction, while quadratic and interaction terms drive strong confounding in both $g_0(W)$ and $Q_0(A, W)$:
+
+$$W_1 \sim \mathcal{N}(0, 1), \quad W_2 \sim \mathcal{N}(0, 1), \quad W_3 \sim \text{Bernoulli}(0.5)$$
+$$g_0(W) = \operatorname{expit}\bigl(-0.2 + 0.85 W_1 - 0.65 W_2 + 0.90 W_1 W_2 + 0.55 (W_1^2 - 1)\bigr)$$
+$$Y^a = 3.0 + 2.0\,a + 1.4 W_1 - 1.2 W_2 + 1.5 W_1 W_2 + 1.1 (W_1^2 - 1) + 0.8 W_3 + \varepsilon_Y.$$
+
+Notice that `W1 * W2` and `W1^2` enter both treatment assignment and baseline prognosis with the same sign, creating substantial upward confounding if omitted!
+
+```{r simulate-stress-dgp}
+simulate_dr_stress_scm <- function(n = 3000L, seed = 7115L, true_ate = 2.0) {
+  set.seed(as.integer(seed))
+  W1 <- rnorm(n)
+  W2 <- rnorm(n)
+  W3 <- rbinom(n, size = 1, prob = 0.5)
+  eps_Y <- rnorm(n, mean = 0, sd = 1.2)
+
+  nl_conf <- 0.90 * (W1 * W2) + 0.55 * (W1^2 - 1)
+  ps_true <- plogis(-0.20 + 0.85 * W1 - 0.65 * W2 + nl_conf)
+  A <- rbinom(n, size = 1, prob = ps_true)
+
+  Y0 <- 3.0 + 1.4 * W1 - 1.2 * W2 + 1.5 * (W1 * W2) + 1.1 * (W1^2 - 1) + 0.8 * W3 + eps_Y
+  Y1 <- Y0 + true_ate
+  Y <- ifelse(A == 1L, Y1, Y0)
+
+  data.frame(W1 = W1, W2 = W2, W3 = W3, A = A, Y = Y, Y0 = Y0, Y1 = Y1, ps_true = ps_true)
+}
+
+sim_df <- simulate_dr_stress_scm(n = 3000L, seed = 7115L, true_ate = 2.0)
+oracle_ate_stress <- mean(sim_df$Y1 - sim_df$Y0)
+naive_stress <- with(sim_df, mean(Y[A == 1]) - mean(Y[A == 0]))
+
+cat(sprintf("Simulated Base-R SCM (n = %d): True Oracle ATE = %.3f | Naive Unadjusted = %.3f\n",
+            nrow(sim_df), oracle_ate_stress, naive_stress))
+```
+
+Now we evaluate all four specification regimes by crossing an **accurate** versus **misspecified** (omitting nonlinearities and interactions, fitting only weak `W3`) formula for $Q$ and $g$:
+
+```{r run-4way-stress}
+q_correct <- Y ~ A + W1 * W2 + I(W1^2) + W3
+q_wrong   <- Y ~ A + W3
+
+g_correct <- A ~ W1 * W2 + I(W1^2) + W3
+g_wrong   <- A ~ W3
+
+regimes <- list(
+  "1. Both Q and g accurate"      = fit_four_estimators(sim_df, "Y", "A", q_correct, g_correct),
+  "2. Q accurate, g misspecified" = fit_four_estimators(sim_df, "Y", "A", q_correct, g_wrong),
+  "3. Q misspecified, g accurate" = fit_four_estimators(sim_df, "Y", "A", q_wrong,   g_correct),
+  "4. Both Q and g misspecified"  = fit_four_estimators(sim_df, "Y", "A", q_wrong,   g_wrong)
+)
+
+stress_table <- do.call(rbind, lapply(names(regimes), function(nm) {
+  r <- regimes[[nm]]
+  data.frame(
+    Regime = nm,
+    Oracle_ATE = round(oracle_ate_stress, 3),
+    Hajek_IPW = round(r$estimates[["IPW"]], 3),
+    G_Comp = round(r$estimates[["G_comp"]], 3),
+    AIPW = round(r$estimates[["AIPW"]], 3),
+    Manual_TMLE = round(r$estimates[["TMLE"]], 3),
+    TMLE_eps = round(r$epsilon, 4),
+    stringsAsFactors = FALSE
+  )
+}))
+print(stress_table, row.names = FALSE)
+```
+
+Look closely at `TMLE_eps` ($\hat{\varepsilon}$) across the four rows:
+- When **$Q$ is already accurate** (Rows 1 and 2), $\hat{\varepsilon} \approx 0$: little fluctuation is needed!
+- When **$Q$ is misspecified and $g$ is accurate** (Row 3), $|\hat{\varepsilon}|$ jumps substantially: the clever covariate uses the accurate propensity score to tilt $\hat{Q}^0 \mapsto \hat{Q}^*$ and rescue the true $+2.00$ ATE!
+- When **both parametric models are misspecified** (Row 4), every parametric estimator is biased, motivating `SuperLearner` ensembles.
+
+---
+
+# 3. Semi-Synthetic Benchmark Triangulation (`Credence`)
+
+Next we load the course **Credence** semi-synthetic pneumonia cohort (`credence_pneumonia_measured_only_observed.csv` when available, with a built-in self-contained base-R fallback if this `.Rmd` is run outside the repository).
+
+- **Treatment (`vax`):** Baseline pneumococcal vaccination (`1` = vaccinated, `0` = unvaccinated).
+- **Continuous Outcome (`recovery_score`):** 12-month clinical recovery index (higher is better).
+- **Measured Baseline Confounders ($W$):** `age`, `female`, `copd`, `prior_pneumonia`, `prior_vax`, `comorbidity_count`, and `baseline_frailty`.
+
+```{r load-credence}
+cred_obs_candidates <- c(
+  "../../../course/shared-sim/data/credence_pneumonia_measured_only_observed.csv",
+  "../../course/shared-sim/data/credence_pneumonia_measured_only_observed.csv",
+  "course/shared-sim/data/credence_pneumonia_measured_only_observed.csv"
+)
+cred_obs_path <- cred_obs_candidates[file.exists(cred_obs_candidates)][1]
+cred_orc_path <- if (!is.na(cred_obs_path)) sub("_observed\\.csv$", "_oracle_truth.csv", cred_obs_path) else ""
+
+if (shared_scm_loaded) {
+  bench <- load_credence_benchmark(regime = "measured_only", include_oracle = FALSE)
+  obs_cred <- bench$observed
+  oracle_cred <- load_credence_benchmark(regime = "measured_only", include_oracle = TRUE)$oracle
+  data_label <- "Credence semi-synthetic cohort (measured_only)"
+} else if (!is.na(cred_obs_path) && file.exists(cred_orc_path)) {
+  obs_cred <- read.csv(cred_obs_path, stringsAsFactors = FALSE)
+  oracle_cred <- read.csv(cred_orc_path, stringsAsFactors = FALSE)
+  data_label <- "Credence semi-synthetic cohort (measured_only CSV)"
+} else {
+  # Standalone base-R fallback if run outside the pbhlt-7115 directory tree
+  set.seed(20270215)
+  n_fb <- 2000L
+  age <- pmin(pmax(rnorm(n_fb, 68, 11), 40), 92)
+  female <- rbinom(n_fb, 1, 0.52)
+  copd <- rbinom(n_fb, 1, plogis(-1.4 + 0.03 * (age - 65)))
+  prior_pneumonia <- rbinom(n_fb, 1, plogis(-1.8 + 0.5 * copd + 0.03 * (age - 65)))
+  prior_vax <- rbinom(n_fb, 1, plogis(-0.6 + 0.04 * (age - 65)))
+  comorbidity_count <- rpois(n_fb, lambda = exp(0.2 + 0.35 * copd + 0.015 * (age - 65)))
+  baseline_frailty <- round(pmin(pmax(2.5 + 0.08 * (age - 60) + 1.1 * copd + 0.4 * comorbidity_count + rnorm(n_fb, 0, 1.0), 0.5), 10), 2)
+  ps_fb <- plogis(-0.2 + 0.045 * (age - 68) + 0.65 * copd + 0.6 * prior_pneumonia + 0.4 * prior_vax + 0.32 * (baseline_frailty - 4))
+  vax <- rbinom(n_fb, 1, ps_fb)
+  y0 <- 86 - 0.25 * (age - 65) - 3.5 * copd - 3.2 * prior_pneumonia - 1.8 * baseline_frailty + rnorm(n_fb, 0, 4.5)
+  y1 <- y0 + 5.0
+  obs_cred <- data.frame(
+    id = seq_len(n_fb), age = age, female = female, copd = copd,
+    prior_pneumonia = prior_pneumonia, prior_vax = prior_vax,
+    comorbidity_count = comorbidity_count, baseline_frailty = baseline_frailty,
+    vax = vax, recovery_score = ifelse(vax == 1, y1, y0)
+  )
+  oracle_cred <- data.frame(id = seq_len(n_fb), y0 = y0, y1 = y1, ite = y1 - y0)
+  data_label <- "Standalone base-R pneumonia benchmark fallback"
+}
+
+cat(sprintf("Benchmark loaded: %s (n = %d, treated = %.1f%%)\n",
+            data_label, nrow(obs_cred), 100 * mean(obs_cred$vax)))
+```
+
+## Fit Six Estimators Outcome-Blind, Then Unseal Oracle Ground Truth
+
+```{r triangulate-credence}
+naive_est <- with(obs_cred, mean(recovery_score[vax == 1]) - mean(recovery_score[vax == 0]))
+naive_se  <- summary(lm(recovery_score ~ vax, data = obs_cred))$coefficients["vax", "Std. Error"]
+
+q_cred <- recovery_score ~ vax * (age + copd + baseline_frailty) +
+  I((age - 68)^2) + female + prior_pneumonia + prior_vax + comorbidity_count
+g_cred <- vax ~ age + I((age - 68)^2) + female + copd * baseline_frailty +
+  prior_pneumonia + prior_vax + comorbidity_count
+
+manual_cred <- fit_four_estimators(obs_cred, "recovery_score", "vax", q_cred, g_cred)
+
+results_rows <- list(
+  data.frame(
+    Estimator = "1. Naive Unadjusted",
+    Estimate = naive_est,
+    CI_Low = naive_est - 1.96 * naive_se,
+    CI_High = naive_est + 1.96 * naive_se
+  ),
+  data.frame(
+    Estimator = "2. Hajek Stabilized IPW",
+    Estimate = manual_cred$estimates[["IPW"]],
+    CI_Low = NA_real_,
+    CI_High = NA_real_
+  ),
+  data.frame(
+    Estimator = "3. Parametric G-Computation",
+    Estimate = manual_cred$estimates[["G_comp"]],
+    CI_Low = NA_real_,
+    CI_High = NA_real_
+  ),
+  data.frame(
+    Estimator = "4. Doubly Robust AIPW",
+    Estimate = manual_cred$estimates[["AIPW"]],
+    CI_Low = manual_cred$estimates[["AIPW"]] - 1.96 * manual_cred$se[["AIPW"]],
+    CI_High = manual_cred$estimates[["AIPW"]] + 1.96 * manual_cred$se[["AIPW"]]
+  ),
+  data.frame(
+    Estimator = "5. Manual Logistic-Tilting TMLE",
+    Estimate = manual_cred$estimates[["TMLE"]],
+    CI_Low = manual_cred$estimates[["TMLE"]] - 1.96 * manual_cred$se[["TMLE"]],
+    CI_High = manual_cred$estimates[["TMLE"]] + 1.96 * manual_cred$se[["TMLE"]]
+  )
+)
+
+if (has_matchit) {
+  m_out <- MatchIt::matchit(g_cred, data = obs_cred, method = "nearest", replace = TRUE)
+  m_dat <- MatchIt::match.data(m_out)
+  m_fit <- lm(recovery_score ~ vax, data = m_dat, weights = weights)
+  results_rows[[length(results_rows) + 1L]] <- data.frame(
+    Estimator = "2b. Nearest-Neighbor PS Matching (ATT)",
+    Estimate = unname(coef(m_fit)["vax"]),
+    CI_Low = NA_real_,
+    CI_High = NA_real_
+  )
+}
+
+if (has_tmle && has_sl) {
+  sl_lib <- c("SL.glm", "SL.mean")
+  if (requireNamespace("glmnet", quietly = TRUE)) sl_lib <- c(sl_lib, "SL.glmnet")
+  if (requireNamespace("ranger", quietly = TRUE)) sl_lib <- c(sl_lib, "SL.ranger")
+
+  W_mat <- obs_cred[, c(
+    "age", "female", "copd", "prior_pneumonia",
+    "prior_vax", "comorbidity_count", "baseline_frailty"
+  )]
+  set.seed(7115)
+  tmle_pkg <- tmle::tmle(
+    Y = obs_cred$recovery_score,
+    A = obs_cred$vax,
+    W = W_mat,
+    Q.SL.library = sl_lib,
+    g.SL.library = sl_lib
+  )
+  ate_pkg <- tmle_pkg$estimates$ATE
+  results_rows[[length(results_rows) + 1L]] <- data.frame(
+    Estimator = "6. tmle::tmle() + SuperLearner",
+    Estimate = ate_pkg$psi,
+    CI_Low = ate_pkg$CI[1],
+    CI_High = ate_pkg$CI[2]
+  )
+}
+
+tri_df <- do.call(rbind, results_rows)
+oracle_truth_ate <- mean(oracle_cred$ite)
+tri_df$Oracle_ATE <- oracle_truth_ate
+tri_df$Bias <- tri_df$Estimate - oracle_truth_ate
+
+tri_print <- transform(
+  tri_df,
+  Estimate = round(Estimate, 3),
+  CI_Low = round(CI_Low, 3),
+  CI_High = round(CI_High, 3),
+  Oracle_ATE = round(Oracle_ATE, 3),
+  Bias = round(Bias, 3)
+)
+print(tri_print, row.names = FALSE)
+```
+
+## Propensity Overlap Check (Outcome-Blind Diagnostic)
+
+```{r overlap-plot}
+g_diag <- fitted(glm(g_cred, data = obs_cred, family = binomial()))
+cat(sprintf("Estimated propensity score range: [%.3f, %.3f]\n", min(g_diag), max(g_diag)))
+hist(g_diag[obs_cred$vax == 1], breaks = 25, col = rgb(0.03, 0.57, 0.70, 0.45),
+     xlim = c(0, 1), main = "Propensity Overlap on Credence Pneumonia Benchmark",
+     xlab = "Estimated P(vax = 1 | W)")
+hist(g_diag[obs_cred$vax == 0], breaks = 25, col = rgb(0.58, 0.02, 0.02, 0.35), add = TRUE)
+legend("topright", legend = c("Vaccinated (vax = 1)", "Unvaccinated (vax = 0)"),
+       fill = c(rgb(0.03, 0.57, 0.70, 0.45), rgb(0.58, 0.02, 0.02, 0.35)), bty = "n")
+```
+
+## Key Lab Takeaway: What Happens When Hidden Confounding $U$ Enters?
+
+If you switch `regime = "primary"` (`credence_pneumonia_observed.csv`, where an unmeasured frailty factor $U$ shifts both vaccination and recovery with $\rho = 0.45$), **every backdoor estimator** (`IPW`, `G-computation`, `AIPW`, and `TMLE`) shifts away from the $+4.98$ oracle truth by roughly the same causal gap. Double robustness protects Roadmap Step 6 (`M`) against nuisance misspecification of $Q$ or $g$, while Roadmap Step 4 (`D`) exchangeability threats call for **Instrumental Variables (Session `7b`)** and **Sensitivity Analysis (Session `9b`)**.

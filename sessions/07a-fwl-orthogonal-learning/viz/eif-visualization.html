@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EIF Interactive Visualization | Session 7a</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    .katex { font-size: 1.05em; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/recharts@2.15.0/umd/Recharts.js"></script>
+  <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+const { useState, useMemo, useCallback, useEffect, useRef } = React;
+const { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Line, LineChart, ComposedChart, Bar, Label } = Recharts;
+
+// ─── Utility Functions ───────────────────────────────────────────────────────
+
+const seededRandom = (seed) => {
+  let s = seed;
+  return () => { s = (s * 16807 + 0) % 2147483647; return s / 2147483647; };
+};
+
+const normalRandom = (rng) => {
+  const u1 = rng(), u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+};
+
+const generateData = (n, seed = 42) => {
+  const rng = seededRandom(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const x = normalRandom(rng) * 2 + 5;
+    return { id: i, x: parseFloat(x.toFixed(2)) };
+  });
+};
+
+const generateRegressionData = (n, seed = 123) => {
+  const rng = seededRandom(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const w = normalRandom(rng) * 2 + 3;
+    const x = 0.6 * w + normalRandom(rng) * 1.2;
+    const y = 2 * x + 1.5 * w + normalRandom(rng) * 1.5;
+    return { id: i, x: parseFloat(x.toFixed(2)), w: parseFloat(w.toFixed(2)), y: parseFloat(y.toFixed(2)) };
+  });
+};
+
+const generateTreatmentData = (n, seed = 77) => {
+  const rng = seededRandom(seed);
+  return Array.from({ length: n }, (_, i) => {
+    const w = normalRandom(rng) * 1.5 + 2;
+    const propensity = 1 / (1 + Math.exp(-(0.8 * w - 1.5)));
+    const a = rng() < propensity ? 1 : 0;
+    const y0 = 3 + 1.2 * w + normalRandom(rng) * 0.8;
+    const y1 = y0 + 2.5;
+    const y = a === 1 ? y1 : y0;
+    return { id: i, w: parseFloat(w.toFixed(2)), a, y: parseFloat(y.toFixed(2)), y0: parseFloat(y0.toFixed(2)), y1: parseFloat(y1.toFixed(2)), ps: parseFloat(propensity.toFixed(3)) };
+  });
+};
+
+const makeHist = (values, bins = 25) => {
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = max - min || 1, bw = range / bins;
+  const counts = new Array(bins).fill(0);
+  values.forEach(v => { counts[Math.min(Math.floor((v - min) / bw), bins - 1)]++; });
+  return counts.map((c, i) => ({ x: parseFloat((min + (i + 0.5) * bw).toFixed(2)), count: c }));
+};
+
+// ─── Shared Components ───────────────────────────────────────────────────────
+
+const Tex = ({ math, display }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && typeof katex !== 'undefined') {
+      katex.render(String(math), ref.current, { throwOnError: false, displayMode: !!display });
+    }
+  }, [math, display]);
+  return display
+    ? <div ref={ref} style={{ margin: '4px 0', overflowX: 'auto', textAlign: 'center' }} />
+    : <span ref={ref} />;
+};
+
+const MathBlock = ({ children }) => (
+  <div style={{ padding: "12px 20px", background: "rgba(45,55,72,0.04)", borderLeft: "3px solid rgba(45,55,72,0.15)", borderRadius: "0 6px 6px 0", margin: "12px 0", overflowX: "auto" }}>
+    {children}
+  </div>
+);
+
+const Accent = ({ color, children }) => (
+  <span style={{ color, fontWeight: 600 }}>{children}</span>
+);
+
+const SectionNav = ({ sections, active, onSelect }) => (
+  <nav style={{ display: "flex", gap: "2px", padding: "6px", background: "rgba(45,55,72,0.04)", borderRadius: "10px", marginBottom: "32px", flexWrap: "wrap" }}>
+    {sections.map((s, i) => (
+      <button key={i} onClick={() => onSelect(i)} style={{ flex: "1 1 auto", padding: "10px 14px", border: "none", borderRadius: "8px", background: active === i ? "#2d3748" : "transparent", color: active === i ? "#f7fafc" : "#4a5568", fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem", fontWeight: active === i ? 600 : 500, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>
+        <span style={{ opacity: 0.5, marginRight: 6 }}>{i + 1}</span>{s}
+      </button>
+    ))}
+  </nav>
+);
+
+const Caption = ({ children }) => (
+  <p style={{ fontSize: "0.82rem", color: "#718096", fontStyle: "italic", textAlign: "center", marginTop: 8, fontFamily: "'Source Sans 3', sans-serif" }}>{children}</p>
+);
+
+const StepNav = ({ steps, active, onSelect, color }) => (
+  <div style={{ display: 'flex', gap: 0, marginBottom: 20, alignItems: 'center', flexWrap: 'wrap' }}>
+    {steps.map((s, i) => (
+      <React.Fragment key={i}>
+        <button onClick={() => onSelect(i)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, border: `2px solid ${active === i ? color : '#e2e8f0'}`, background: active === i ? `${color}0d` : 'white', cursor: 'pointer', transition: 'all 0.2s' }}>
+          <span style={{ width: 24, height: 24, borderRadius: '50%', background: active >= i ? color : '#e2e8f0', color: active >= i ? 'white' : '#a0aec0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>{i + 1}</span>
+          <span style={{ fontSize: '0.82rem', fontWeight: active === i ? 600 : 400, color: active === i ? color : '#4a5568', fontFamily: "'Source Sans 3', sans-serif" }}>{s}</span>
+        </button>
+        {i < steps.length - 1 && <div style={{ width: 20, height: 2, background: active > i ? color : '#e2e8f0' }} />}
+      </React.Fragment>
+    ))}
+  </div>
+);
+
+const RCodeBlock = ({ code, title }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginTop: 16, borderRadius: 10, overflow: "hidden", border: "1px solid #e2e8f0" }}>
+      <button onClick={() => setOpen(!open)} style={{ width: "100%", padding: "10px 16px", background: open ? "#2d3748" : "rgba(45,55,72,0.04)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.84rem", fontWeight: 600, color: open ? "#f7fafc" : "#4a5568", transition: "all 0.2s" }}>
+        <span style={{ fontFamily: "monospace", fontSize: "0.7rem", opacity: 0.6 }}>{open ? "\u25BE" : "\u25B8"}</span>
+        <span style={{ background: open ? "rgba(255,255,255,0.15)" : "rgba(45,55,72,0.08)", padding: "2px 8px", borderRadius: 4, fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.05em" }}>R</span>
+        {title || "Show R Code"}
+      </button>
+      {open && (
+        <pre style={{ margin: 0, padding: "16px 20px", background: "#1a202c", color: "#e2e8f0", fontSize: "0.8rem", lineHeight: 1.7, overflowX: "auto", fontFamily: "'SF Mono', 'Fira Code', 'Consolas', monospace" }}>{code}</pre>
+      )}
+    </div>
+  );
+};
+
+const Insight = ({ title, children, gradient }) => (
+  <div style={{ marginTop: 24, padding: "16px 20px", background: gradient, borderRadius: 10, border: "1px solid #e2e8f0" }}>
+    <h4 style={{ margin: "0 0 8px", color: COLORS.text, fontSize: "0.95rem" }}>{title}</h4>
+    <p style={{ margin: 0, color: COLORS.subtle, lineHeight: 1.65, fontSize: "0.92rem" }}>{children}</p>
+  </div>
+);
+
+const ChartCard = ({ children, border }) => (
+  <div style={{ background: "white", borderRadius: 12, padding: "12px 4px 4px", border: border || "1px solid #e2e8f0" }}>{children}</div>
+);
+
+const StatCard = ({ value, label, color }) => (
+  <div style={{ padding: "14px 16px", background: "white", borderRadius: 10, border: "1px solid #e2e8f0", textAlign: "center" }}>
+    <div style={{ fontSize: "1.4rem", fontWeight: 700, color, fontFamily: "'Playfair Display', serif" }}>{value}</div>
+    <div style={{ fontSize: "0.78rem", color: COLORS.subtle, marginTop: 4 }}>{label}</div>
+  </div>
+);
+
+const COLORS = {
+  data: "#3182ce", influence: "#dd6b20", tmle: "#2f855a", dml: "#6b46c1",
+  residual: "#e53e3e", accent: "#d69e2e", muted: "#a0aec0", bg: "#fffdf9",
+  text: "#1a202c", subtle: "#4a5568",
+};
+
+// ─── Section 1: Influence Function of the Mean ──────────────────────────────
+
+const Section1 = () => {
+  const baseData = useMemo(() => generateData(12, 42), []);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [data, setData] = useState(baseData);
+  const [highlightIdx, setHighlightIdx] = useState(null);
+  const chartRef = useRef(null);
+
+  const mean = useMemo(() => data.reduce((s, d) => s + d.x, 0) / data.length, [data]);
+
+  const ifData = useMemo(() =>
+    data.map((d, i) => ({ ...d, influence: d.x - mean, idx: i, y: parseFloat(((i - (data.length - 1) / 2) * 0.07).toFixed(3)) })),
+    [data, mean]
+  );
+
+  const handleMouseDown = useCallback((idx) => setDragIdx(idx), []);
+
+  const handleMouseMove = useCallback((e) => {
+    if (dragIdx === null) return;
+    const chart = chartRef.current;
+    if (!chart) return;
+    const rect = chart.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left - 60) / (rect.width - 90);
+    const newX = parseFloat((xPct * 10).toFixed(2));
+    if (newX >= 0 && newX <= 10) {
+      setData(prev => prev.map((d, i) => (i === dragIdx ? { ...d, x: newX } : d)));
+    }
+  }, [dragIdx]);
+
+  const handleMouseUp = useCallback(() => setDragIdx(null), []);
+
+  useEffect(() => {
+    if (dragIdx !== null) {
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", handleMouseUp);
+      return () => { window.removeEventListener("mousemove", handleMouseMove); window.removeEventListener("mouseup", handleMouseUp); };
+    }
+  }, [dragIdx, handleMouseMove, handleMouseUp]);
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>
+        The Influence Function of the Mean
+      </h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        The simplest influence function answers: <em>how much does each observation pull the estimate?</em> For the sample mean <Tex math="\hat{\mu}" />, this is beautifully simple:
+      </p>
+
+      <MathBlock>
+        <Tex math="\text{IF}(x_i \,;\, \mu) \;=\; x_i - \mu" display />
+      </MathBlock>
+
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+        Each point's influence is just its deviation from the mean. The key identity:
+      </p>
+
+      <MathBlock>
+        <Tex math="\hat{\mu} = \mu_0 + \frac{1}{n}\sum_{i}\text{IF}(x_i;\,\mu_0) \;\;\longrightarrow\;\; \text{the estimate equals any starting value plus the average influence}" display />
+      </MathBlock>
+
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        <strong>Try it:</strong> Drag any point horizontally. Watch how its influence arrow changes and how the mean shifts.
+      </p>
+
+      <div ref={chartRef} style={{ background: "white", borderRadius: 12, padding: "16px 8px 8px", border: "1px solid #e2e8f0", position: "relative", cursor: dragIdx !== null ? "grabbing" : "default" }} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp}>
+        <ResponsiveContainer width="100%" height={280}>
+          <ComposedChart data={ifData} margin={{ top: 20, right: 30, bottom: 30, left: 60 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+            <XAxis dataKey="x" type="number" domain={[0, 10]} tick={{ fontSize: 12, fill: COLORS.subtle }}>
+              <Label value="Observation value" position="bottom" offset={10} style={{ fontSize: 13, fill: COLORS.subtle }} />
+            </XAxis>
+            <YAxis dataKey="y" type="number" domain={[-0.5, 0.5]} tick={{ fontSize: 12, fill: COLORS.subtle }} tickFormatter={() => ""} />
+            <ReferenceLine x={mean} stroke={COLORS.data} strokeWidth={2.5} strokeDasharray="8 4" label={{ value: `mean = ${mean.toFixed(2)}`, position: "top", style: { fontSize: 14, fontWeight: 700, fill: COLORS.data } }} />
+            <ReferenceLine y={0} stroke="#cbd5e0" strokeWidth={1} />
+            {ifData.map((d, i) => (
+              <ReferenceLine key={`arrow-${i}`} segment={[{ x: mean, y: d.y }, { x: d.x, y: d.y }]} stroke={d.influence > 0 ? COLORS.influence : COLORS.residual} strokeWidth={highlightIdx === i ? 3 : 1.5} strokeOpacity={highlightIdx === i ? 1 : 0.5} />
+            ))}
+            <Scatter data={ifData} fill={COLORS.data} isAnimationActive={false} shape={(props) => {
+              const { cx, cy, payload } = props;
+              const i = payload.idx;
+              return (
+                <circle key={i} cx={cx} cy={cy} r={highlightIdx === i ? 7 : 5} fill={highlightIdx === i ? COLORS.influence : COLORS.data} style={{ cursor: "grab", transition: "fill 0.15s" }} onMouseDown={(e) => { e.preventDefault(); handleMouseDown(i); }} onMouseEnter={() => setHighlightIdx(i)} onMouseLeave={() => setHighlightIdx(null)} />
+              );
+            }} />
+          </ComposedChart>
+        </ResponsiveContainer>
+        <Caption>Drag points to see how influence changes. Orange arrows = positive pull, red = negative pull.</Caption>
+      </div>
+
+      {highlightIdx !== null && (
+        <div style={{ marginTop: 12, padding: "10px 16px", background: "rgba(221,107,32,0.06)", borderRadius: 8, fontSize: "0.9rem", color: COLORS.subtle, fontFamily: "'Source Sans 3', sans-serif" }}>
+          Point {highlightIdx + 1}: <Tex math={`x_i = ${ifData[highlightIdx].x.toFixed(2)}`} />, &nbsp;
+          <Tex math={`\\text{IF}(x_i) = ${ifData[highlightIdx].x.toFixed(2)} - ${mean.toFixed(2)} = `} />
+          <strong style={{ color: ifData[highlightIdx].influence > 0 ? COLORS.influence : COLORS.residual }}>
+            {ifData[highlightIdx].influence > 0 ? "+" : ""}{ifData[highlightIdx].influence.toFixed(2)}
+          </strong>
+        </div>
+      )}
+
+      <Insight title="Fun Fact" gradient="linear-gradient(135deg, rgba(49,130,206,0.04), rgba(221,107,32,0.04))">
+        The influence function tells us the <em>sensitivity</em> of our estimator to each observation. For the mean, this is trivial, but the same idea generalizes to <strong>any</strong> statistical functional <Tex math="\Psi(P)" />. The <em>efficient</em> influence function (EIF) achieves the smallest variance: it lives on the boundary of the Cramer-Rao bound.
+      </Insight>
+
+      <RCodeBlock title="Influence function of the mean" code={`# Influence function of the sample mean
+x <- c(4.2, 5.8, 3.1, 6.5, 5.0, 4.7, 5.3, 3.9, 6.1, 4.4, 5.6, 4.8)
+mu_hat <- mean(x)
+
+# Each observation's influence: IF(xi) = xi - mu
+IF_values <- x - mu_hat
+
+# The key identity: estimate = starting value + mean(IF)
+mu_0 <- 0
+mu_0 + mean(x - mu_0)   # equals mean(x) exactly!
+
+# Visualize
+barplot(IF_values, names.arg = seq_along(x),
+        col = ifelse(IF_values > 0, "darkorange", "firebrick"),
+        main = "Influence of each observation on the mean",
+        ylab = "IF(xi) = xi - mean")
+abline(h = 0, lty = 2)`} />
+    </div>
+  );
+};
+
+// ─── Section 2: DFBETA ──────────────────────────────────────────────────────
+
+const Section2 = () => {
+  const data = useMemo(() => generateRegressionData(40, 123), []);
+  const [showResiduals, setShowResiduals] = useState(false);
+  const [showLeverage, setShowLeverage] = useState(false);
+
+  const { beta, intercept, residuals, leverages } = useMemo(() => {
+    const n = data.length;
+    const xm = data.reduce((s, d) => s + d.x, 0) / n;
+    const ym = data.reduce((s, d) => s + d.y, 0) / n;
+    const sxx = data.reduce((s, d) => s + (d.x - xm) ** 2, 0);
+    const sxy = data.reduce((s, d) => s + (d.x - xm) * (d.y - ym), 0);
+    const b = sxy / sxx, a = ym - b * xm;
+    return { beta: b, intercept: a, residuals: data.map(d => d.y - (a + b * d.x)), leverages: data.map(d => 1 / n + (d.x - xm) ** 2 / sxx) };
+  }, [data]);
+
+  const dfbetas = useMemo(() => {
+    const n = data.length;
+    return data.map((_, i) => {
+      const sub = data.filter((__, j) => j !== i);
+      const xm = sub.reduce((s, d) => s + d.x, 0) / (n - 1);
+      const ym = sub.reduce((s, d) => s + d.y, 0) / (n - 1);
+      const sxx = sub.reduce((s, d) => s + (d.x - xm) ** 2, 0);
+      const sxy = sub.reduce((s, d) => s + (d.x - xm) * (d.y - ym), 0);
+      return beta - sxy / sxx;
+    });
+  }, [data, beta]);
+
+  const plotData = data.map((d, i) => ({ ...d, fitted: intercept + beta * d.x, residual: residuals[i], leverage: leverages[i], dfbeta: dfbetas[i] }));
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>Influence in Regression: DFBETA as Proto-EIF</h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+        In regression, <strong>DFBETA</strong> measures how much each observation shifts <Tex math="\hat{\beta}" /> when removed, the leave-one-out influence function:
+      </p>
+      <MathBlock><Tex math="\text{DFBETA}(i) = \hat{\beta} - \hat{\beta}_{(-i)} = \frac{\text{residual}(i) \times \text{leverage}(i)}{1 - \text{leverage}(i)}" display /></MathBlock>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        <strong>Influence = <Accent color={COLORS.residual}>surprise</Accent> x <Accent color={COLORS.data}>loneliness</Accent></strong>.{" "}
+        <Accent color={COLORS.residual}>Surprise</Accent> is the residual: how far the observed outcome falls from what a model <em>that never saw this point</em> would predict. (The deleted residual <Tex math="e_{(i)} = e_i/(1-h_i)" /> captures this exactly.){" "}
+        <Accent color={COLORS.data}>Loneliness</Accent> (leverage) measures how isolated an observation is in the predictor space: a point at an extreme X value is "lonely," so the regression line <em>must</em> accommodate it because few neighbors can outvote it. A point in the middle is one voice among many. Only points that are both surprising <em>and</em> lonely can tilt the fit.
+      </p>
+
+      <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+        {[{ label: "Show Residuals", on: showResiduals, toggle: () => setShowResiduals(!showResiduals), color: COLORS.residual },
+          { label: "Show Leverage", on: showLeverage, toggle: () => setShowLeverage(!showLeverage), color: COLORS.data }].map(b => (
+          <button key={b.label} onClick={b.toggle} style={{ padding: "8px 16px", borderRadius: 8, border: `2px solid ${b.on ? b.color : "#e2e8f0"}`, background: b.on ? `${b.color}0f` : "white", color: b.on ? b.color : COLORS.subtle, fontWeight: 600, fontSize: "0.85rem", cursor: "pointer", fontFamily: "'Source Sans 3', sans-serif" }}>
+            {b.on ? "\u2713 " : ""}{b.label}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <ChartCard>
+          <ResponsiveContainer width="100%" height={260}>
+            <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+              <XAxis dataKey="x" type="number" tick={{ fontSize: 11 }}><Label value="X" position="bottom" offset={10} style={{ fontSize: 13 }} /></XAxis>
+              <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }}><Label value="Y" angle={-90} position="left" offset={0} style={{ fontSize: 13 }} /></YAxis>
+              {showResiduals && plotData.map((d, i) => <ReferenceLine key={`r-${i}`} segment={[{ x: d.x, y: d.y }, { x: d.x, y: d.fitted }]} stroke={COLORS.residual} strokeWidth={1.2} strokeOpacity={0.5} />)}
+              <ReferenceLine segment={[{ x: -2, y: intercept + beta * -2 }, { x: 8, y: intercept + beta * 8 }]} stroke={COLORS.muted} strokeWidth={2} />
+              <Scatter data={plotData} fill={COLORS.data} shape={p => <circle cx={p.cx} cy={p.cy} r={showLeverage ? 3 + p.payload.leverage * 40 : 4} fill={COLORS.data} fillOpacity={0.7} stroke={COLORS.data} strokeWidth={1} />} />
+            </ScatterChart>
+          </ResponsiveContainer>
+          <Caption>Y = {intercept.toFixed(1)} + {beta.toFixed(2)}X{showLeverage ? " (size = leverage)" : ""}</Caption>
+        </ChartCard>
+        <ChartCard>
+          <ResponsiveContainer width="100%" height={260}>
+            <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+              <XAxis dataKey="x" type="number" tick={{ fontSize: 11 }}><Label value="X" position="bottom" offset={10} style={{ fontSize: 13 }} /></XAxis>
+              <YAxis dataKey="dfbeta" type="number" tick={{ fontSize: 11 }}><Label value="DFBETA(i)" angle={-90} position="left" offset={0} style={{ fontSize: 13 }} /></YAxis>
+              <ReferenceLine y={0} stroke="#cbd5e0" />
+              <Scatter data={plotData} shape={p => <circle cx={p.cx} cy={p.cy} r={5} fill={Math.abs(p.payload.dfbeta) > 0.15 ? COLORS.influence : COLORS.data} fillOpacity={0.7} />} />
+            </ScatterChart>
+          </ResponsiveContainer>
+          <Caption>DFBETA: how much each point shifts the slope. Orange = high influence.</Caption>
+        </ChartCard>
+      </div>
+
+      <Insight title="Bridge to Causal Inference" gradient="linear-gradient(135deg, rgba(221,107,32,0.04), rgba(107,70,193,0.04))">
+        The EIF generalizes DFBETA to <em>any</em> statistical functional <Tex math="\Psi(P)" />. For the ATE, the EIF encodes both the outcome model <em>and</em> the treatment model. This dual structure is where <strong>double robustness</strong> comes from.
+      </Insight>
+
+      <RCodeBlock title="DFBETA diagnostics in regression" code={`# DFBETA: how much does each obs shift the slope?
+fit <- lm(Y ~ X + W, data = mydata)
+
+# Built-in R function
+dfb <- dfbetas(fit)
+head(dfb)
+
+# Manual leave-one-out computation
+beta_full <- coef(fit)["X"]
+dfbeta_manual <- sapply(1:nrow(mydata), function(i) {
+  fit_loo <- lm(Y ~ X + W, data = mydata[-i, ])
+  beta_full - coef(fit_loo)["X"]
+})
+
+# Influence = residual x leverage
+plot(hatvalues(fit), rstudent(fit),
+     cex = 1 + 5 * abs(dfb[, "X"]),
+     main = "Residual vs Leverage (size = |DFBETA|)",
+     xlab = "Leverage (hat value)",
+     ylab = "Studentized residual")
+abline(h = 0, lty = 2, col = "grey60")`} />
+    </div>
+  );
+};
+
+// ─── Section 3: FWL Theorem ─────────────────────────────────────────────────
+
+const Section3 = () => {
+  const data = useMemo(() => generateRegressionData(50, 456), []);
+  const [step, setStep] = useState(0);
+
+  const stats = useMemo(() => {
+    const n = data.length;
+    const xm = data.reduce((s, d) => s + d.x, 0) / n;
+    const wm = data.reduce((s, d) => s + d.w, 0) / n;
+    const ym = data.reduce((s, d) => s + d.y, 0) / n;
+    const sww = data.reduce((s, d) => s + (d.w - wm) ** 2, 0);
+    const sxw = data.reduce((s, d) => s + (d.x - xm) * (d.w - wm), 0);
+    const syw = data.reduce((s, d) => s + (d.y - ym) * (d.w - wm), 0);
+    const bxw = sxw / sww, axw = xm - bxw * wm;
+    const byw = syw / sww, ayw = ym - byw * wm;
+    const residX = data.map(d => d.x - (axw + bxw * d.w));
+    const residY = data.map(d => d.y - (ayw + byw * d.w));
+    const rxm = residX.reduce((s, v) => s + v, 0) / n;
+    const rym = residY.reduce((s, v) => s + v, 0) / n;
+    const srr = residX.reduce((s, v) => s + (v - rxm) ** 2, 0);
+    const srxy = residX.reduce((s, v, i) => s + (v - rxm) * (residY[i] - rym), 0);
+    return { residX, residY, bFWL: srxy / srr };
+  }, [data]);
+
+  const fwlPlotData = data.map((d, i) => ({ residX: parseFloat(stats.residX[i].toFixed(3)), residY: parseFloat(stats.residY[i].toFixed(3)), x: d.x, w: d.w, y: d.y }));
+
+  // Stable jittered data for residual strip plots (computed once)
+  const jitterData = useMemo(() => {
+    const rng = seededRandom(789);
+    return fwlPlotData.map(d => ({
+      rx: d.residX,
+      ry: d.residY,
+      jitter: rng() * 2,
+    }));
+  }, [fwlPlotData]);
+
+  const steps = [
+    { title: "Step 1: Regress X on W", desc: "Partial out the confounder W from X.", color: COLORS.data },
+    { title: "Step 2: Regress Y on W", desc: "Partial out W from the outcome Y.", color: COLORS.residual },
+    { title: "Step 3: Regress residuals", desc: "The slope equals the full-model coefficient.", color: COLORS.influence },
+  ];
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>The Frisch-Waugh-Lovell Theorem</h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+        FWL says: to estimate the effect of X on Y controlling for W, <strong>partial out</strong> W from both, then regress the residuals.
+      </p>
+      <MathBlock>
+        <Tex math="Y = \beta_1 X + \beta_2 W + \varepsilon \quad\Longleftrightarrow\quad \hat{\beta}_1 = \text{slope of regressing } \tilde{Y} \text{ on } \tilde{X}" display />
+      </MathBlock>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        {steps.map((s, i) => (
+          <button key={i} onClick={() => setStep(i)} style={{ flex: 1, padding: "12px 16px", borderRadius: 10, border: `2px solid ${step === i ? s.color : "#e2e8f0"}`, background: step === i ? `${s.color}0d` : "white", cursor: "pointer", textAlign: "left", transition: "all 0.2s" }}>
+            <div style={{ fontWeight: 700, fontSize: "0.85rem", color: step === i ? s.color : COLORS.subtle, marginBottom: 4, fontFamily: "'Source Sans 3', sans-serif" }}>{s.title}</div>
+            <div style={{ fontSize: "0.8rem", color: COLORS.subtle, lineHeight: 1.5 }}>{s.desc}</div>
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: step === 2 ? "1fr" : "1fr 1fr", gap: 16 }}>
+        {step < 2 && (
+          <>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={250}>
+                <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="w" type="number" tick={{ fontSize: 11 }}><Label value="W (confounder)" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis dataKey={step === 0 ? "x" : "y"} type="number" tick={{ fontSize: 11 }}><Label value={step === 0 ? "X (treatment)" : "Y (outcome)"} angle={-90} position="left" offset={0} style={{ fontSize: 12 }} /></YAxis>
+                  <Scatter data={fwlPlotData} fill={step === 0 ? COLORS.data : COLORS.residual} fillOpacity={0.5} r={3.5} />
+                </ScatterChart>
+              </ResponsiveContainer>
+              <Caption>{step === 0 ? "X vs W: the confounded relationship" : "Y vs W: partial out this variation"}</Caption>
+            </ChartCard>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={250}>
+                <ComposedChart data={makeHist(step === 0 ? stats.residX : stats.residY, 20)} margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="x" tick={{ fontSize: 10 }}>
+                    <Label value={step === 0 ? "X\u0303 = X \u2212 E[X|W]" : "Y\u0303 = Y \u2212 E[Y|W]"} position="bottom" offset={10} style={{ fontSize: 12, fontWeight: 600 }} />
+                  </XAxis>
+                  <YAxis tick={{ fontSize: 10 }}><Label value="Count" angle={-90} position="left" offset={0} style={{ fontSize: 11 }} /></YAxis>
+                  <ReferenceLine x={0} stroke={COLORS.muted} strokeDasharray="4 4" strokeWidth={1.5} />
+                  <Bar dataKey="count" fill={step === 0 ? COLORS.data : COLORS.residual} fillOpacity={0.5} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>{step === 0 ? "X" : "Y"} residuals after removing W's influence</Caption>
+            </ChartCard>
+          </>
+        )}
+        {step === 2 && (
+          <ChartCard border={`2px solid ${COLORS.influence}22`}>
+            <ResponsiveContainer width="100%" height={300}>
+              <ScatterChart margin={{ top: 15, right: 30, bottom: 30, left: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                <XAxis dataKey="residX" type="number" tick={{ fontSize: 11 }}><Label value="X-tilde (treatment residuals)" position="bottom" offset={10} style={{ fontSize: 13, fontWeight: 600 }} /></XAxis>
+                <YAxis dataKey="residY" type="number" tick={{ fontSize: 11 }}><Label value="Y-tilde (outcome residuals)" angle={-90} position="left" offset={2} style={{ fontSize: 13, fontWeight: 600 }} /></YAxis>
+                <ReferenceLine y={0} stroke="#cbd5e0" /><ReferenceLine x={0} stroke="#cbd5e0" />
+                <ReferenceLine segment={[{ x: -4, y: -4 * stats.bFWL }, { x: 4, y: 4 * stats.bFWL }]} stroke={COLORS.influence} strokeWidth={2.5} />
+                <Scatter data={fwlPlotData} fill={COLORS.dml} fillOpacity={0.5} r={4} />
+              </ScatterChart>
+            </ResponsiveContainer>
+            <Caption>FWL slope = <strong>{stats.bFWL.toFixed(3)}</strong>, identical to the full model. Confounding removed!</Caption>
+          </ChartCard>
+        )}
+      </div>
+
+      <Insight title="Why FWL Matters for Causal ML" gradient="linear-gradient(135deg, rgba(107,70,193,0.04), rgba(47,133,90,0.04))">
+        FWL shows that the causal parameter can be isolated by removing confounding from <strong>both</strong> treatment and outcome. DML replaces steps 1-2 with <strong>machine learning</strong>, then does step 3. The EIF score for the ATE has exactly this "partialing out" structure.
+      </Insight>
+
+      <RCodeBlock title="FWL theorem in R (from course materials)" code={`# Frisch-Waugh-Lovell: partial out confounders
+# Step 1: Regress treatment A on confounders W
+a.hat <- glm(A ~ W1 + W2 + W3, data = Odat)
+
+# Step 2: Regress outcome Y on confounders W
+y.hat <- glm(Y ~ W1 + W2 + W3, data = Odat)
+
+# Step 3: Compute residuals
+delta.a <- a.hat$residuals   # "partialed-out" treatment
+delta.y <- y.hat$residuals   # "partialed-out" outcome
+
+# Step 4: Regress residuals on residuals
+Delta <- glm(delta.y ~ delta.a)
+Delta$coefficients["delta.a"]
+
+# Compare with the full adjusted regression
+adj <- glm(Y ~ A + W1 + W2 + W3, data = Odat)
+adj$coefficients["A"]   # identical to FWL!`} />
+    </div>
+  );
+};
+
+// ─── Section 4: TMLE Storyboard ─────────────────────────────────────────────
+
+const Section4 = () => {
+  const data = useMemo(() => generateTreatmentData(200, 77), []);
+  const [step, setStep] = useState(0);
+  const [showAfter, setShowAfter] = useState(false);
+  const trueATE = 2.5;
+
+  const stats = useMemo(() => {
+    const n = data.length;
+    const treated = data.filter(d => d.a === 1), control = data.filter(d => d.a === 0);
+    const meanY1 = treated.reduce((s, d) => s + d.y, 0) / treated.length;
+    const meanY0 = control.reduce((s, d) => s + d.y, 0) / control.length;
+    const naiveATE = meanY1 - meanY0;
+    const Qbar = data.map(d => 3.1 + 2.3 * d.a + 1.15 * d.w);
+    const H = data.map(d => d.a === 1 ? 1 / d.ps : -1 / (1 - d.ps));
+    const eifBefore = data.map((d, i) => H[i] * (d.y - Qbar[i]));
+    const eifMeanBefore = eifBefore.reduce((s, v) => s + v, 0) / n;
+    const eps = eifMeanBefore / (H.reduce((s, h) => s + h * h, 0) / n);
+    const QbarStar = Qbar.map((q, i) => q + eps * H[i]);
+    const Q1 = data.map(d => 3.1 + 2.3 + 1.15 * d.w + eps / d.ps);
+    const Q0 = data.map(d => 3.1 + 1.15 * d.w - eps / (1 - d.ps));
+    const tmleATE = (Q1.reduce((s, v) => s + v, 0) - Q0.reduce((s, v) => s + v, 0)) / n;
+    const eifAfter = data.map((d, i) => H[i] * (d.y - QbarStar[i]));
+    const eifMeanAfter = eifAfter.reduce((s, v) => s + v, 0) / n;
+    return { naiveATE, tmleATE, meanY1, meanY0, Qbar, QbarStar, H, eifBefore, eifAfter, eifMeanBefore, eifMeanAfter, eps };
+  }, [data]);
+
+  const trail = useMemo(() => {
+    const steps = 20;
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const e = (i / steps) * stats.eps;
+      const q1 = data.map(d => 3.1 + 2.3 + 1.15 * d.w + e / d.ps);
+      const q0 = data.map(d => 3.1 + 1.15 * d.w - e / (1 - d.ps));
+      const ate = (q1.reduce((s, v) => s + v, 0) - q0.reduce((s, v) => s + v, 0)) / data.length;
+      return { epsilon: parseFloat(e.toFixed(4)), ate: parseFloat(ate.toFixed(4)) };
+    });
+  }, [data, stats]);
+
+  const psPlot = useMemo(() => data.map(d => ({ w: d.w, ps: d.ps, a: d.a })), [data]);
+  const qPlot = useMemo(() => data.map((d, i) => ({ qbar: parseFloat(stats.Qbar[i].toFixed(2)), y: d.y, a: d.a })), [data, stats]);
+
+  const eifHist = useMemo(() => makeHist(showAfter ? stats.eifAfter : stats.eifBefore), [stats, showAfter]);
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>TMLE: Targeted Learning</h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        TMLE starts with an initial estimate, learns nuisance functions, then <strong>fluctuates</strong> the initial model along the EIF direction until the bias is eliminated.
+      </p>
+
+      <StepNav steps={["Naive estimate", "Learn nuisance functions", "Fluctuate to debias"]} active={step} onSelect={setStep} color={COLORS.tmle} />
+
+      {step === 0 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+            Without adjustment, the simple difference in means is <strong>biased by confounding</strong>: treated units have systematically different covariates.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={260}>
+                <ComposedChart data={[
+                  { group: "Control (A=0)", mean: parseFloat(stats.meanY0.toFixed(2)) },
+                  { group: "Treated (A=1)", mean: parseFloat(stats.meanY1.toFixed(2)) },
+                ]} margin={{ top: 20, right: 30, bottom: 30, left: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="group" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 'auto']} tick={{ fontSize: 11 }}><Label value="Mean outcome" angle={-90} position="left" offset={2} style={{ fontSize: 12 }} /></YAxis>
+                  <ReferenceLine y={trueATE + stats.meanY0} stroke={COLORS.tmle} strokeDasharray="6 3" strokeWidth={0} />
+                  <Bar dataKey="mean" fill={COLORS.data} fillOpacity={0.6} radius={[4, 4, 0, 0]} barSize={80} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Naive difference = {stats.naiveATE.toFixed(3)} (true ATE = {trueATE.toFixed(1)})</Caption>
+            </ChartCard>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <StatCard value={stats.naiveATE.toFixed(3)} label="Naive ATE (biased)" color={COLORS.muted} />
+              <StatCard value={trueATE.toFixed(3)} label="True ATE" color={COLORS.text} />
+              <div style={{ padding: 12, background: "rgba(229,62,62,0.06)", borderRadius: 8, fontSize: "0.82rem", color: COLORS.residual, textAlign: "center", fontWeight: 600 }}>
+                Bias = {(stats.naiveATE - trueATE).toFixed(3)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 8 }}>
+            TMLE estimates two <strong>nuisance functions</strong> to capture the confounding structure:
+          </p>
+          <MathBlock>
+            <Tex math="\bar{Q}(A,W) = E[Y \mid A, W] \qquad\text{(outcome model)}" display />
+            <Tex math="g(W) = P(A = 1 \mid W) \qquad\text{(propensity score)}" display />
+          </MathBlock>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={250}>
+                <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="w" type="number" tick={{ fontSize: 11 }}><Label value="W (confounder)" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis dataKey="ps" type="number" domain={[0, 1]} tick={{ fontSize: 11 }}><Label value="g(W) = P(A=1|W)" angle={-90} position="left" offset={2} style={{ fontSize: 12 }} /></YAxis>
+                  <Scatter data={psPlot.filter(d => d.a === 0)} fill={COLORS.residual} fillOpacity={0.4} r={3} name="Control" />
+                  <Scatter data={psPlot.filter(d => d.a === 1)} fill={COLORS.data} fillOpacity={0.4} r={3} name="Treated" />
+                </ScatterChart>
+              </ResponsiveContainer>
+              <Caption>Propensity score: <span style={{ color: COLORS.data }}>treated</span> vs <span style={{ color: COLORS.residual }}>control</span></Caption>
+            </ChartCard>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={250}>
+                <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="qbar" type="number" tick={{ fontSize: 11 }}><Label value="Q-bar(A,W) predicted" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis dataKey="y" type="number" tick={{ fontSize: 11 }}><Label value="Y (actual)" angle={-90} position="left" offset={2} style={{ fontSize: 12 }} /></YAxis>
+                  <ReferenceLine segment={[{ x: 2, y: 2 }, { x: 12, y: 12 }]} stroke={COLORS.muted} strokeDasharray="4 4" />
+                  <Scatter data={qPlot.filter(d => d.a === 0)} fill={COLORS.residual} fillOpacity={0.4} r={3} />
+                  <Scatter data={qPlot.filter(d => d.a === 1)} fill={COLORS.data} fillOpacity={0.4} r={3} />
+                </ScatterChart>
+              </ResponsiveContainer>
+              <Caption>Outcome model fit: predicted vs actual</Caption>
+            </ChartCard>
+          </div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginTop: 12, fontSize: "0.9rem" }}>
+            These models are <em>nuisance</em>: we don't care about their parameters directly. We need them to construct the <strong>clever covariate</strong>{" "}
+            <Tex math="H(A,W) = \frac{A}{g(W)} - \frac{1-A}{1-g(W)}" /> that guides the debiasing step.
+          </p>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 8 }}>
+            TMLE <strong>fluctuates</strong> the initial outcome model along the clever covariate H until the empirical EIF mean equals zero:
+          </p>
+          <MathBlock>
+            <Tex math="\bar{Q}^*(A,W) = \bar{Q}(A,W) + \varepsilon \cdot H(A,W) \qquad\text{where } \varepsilon \text{ solves } \frac{1}{n}\sum D(O_i;\,\bar{Q}^*,\hat{g}) = 0" display />
+          </MathBlock>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={250}>
+                <LineChart data={trail} margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="epsilon" tick={{ fontSize: 10 }}><Label value="epsilon (fluctuation)" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis domain={["auto", "auto"]} tick={{ fontSize: 10 }}><Label value="ATE estimate" angle={-90} position="left" offset={0} style={{ fontSize: 12 }} /></YAxis>
+                  <ReferenceLine y={trueATE} stroke={COLORS.tmle} strokeDasharray="6 3" label={{ value: "True ATE", position: "right", style: { fontSize: 11, fill: COLORS.tmle } }} />
+                  <Line dataKey="ate" stroke={COLORS.influence} strokeWidth={2.5} dot={false} />
+                  <Tooltip formatter={v => [v.toFixed(4), "ATE"]} />
+                </LineChart>
+              </ResponsiveContainer>
+              <Caption>Fluctuation path: ATE converges to {stats.tmleATE.toFixed(3)}</Caption>
+            </ChartCard>
+            <ChartCard>
+              <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 8, marginTop: 4 }}>
+                {[{ label: "Before", on: !showAfter, click: () => setShowAfter(false), color: COLORS.residual },
+                  { label: "After TMLE", on: showAfter, click: () => setShowAfter(true), color: COLORS.tmle }].map(b => (
+                  <button key={b.label} onClick={b.click} style={{ padding: "5px 12px", borderRadius: 6, border: `2px solid ${b.on ? b.color : "#e2e8f0"}`, background: b.on ? `${b.color}0f` : "white", color: b.on ? b.color : COLORS.subtle, fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>{b.label}</button>
+                ))}
+              </div>
+              <ResponsiveContainer width="100%" height={218}>
+                <ComposedChart data={eifHist} margin={{ top: 5, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="x" tick={{ fontSize: 10 }}><Label value="EIF value" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis tick={{ fontSize: 10 }}><Label value="Count" angle={-90} position="left" offset={0} style={{ fontSize: 12 }} /></YAxis>
+                  <ReferenceLine x={0} stroke={COLORS.tmle} strokeWidth={2} strokeDasharray="6 3" />
+                  <Bar dataKey="count" fill={showAfter ? COLORS.tmle : COLORS.residual} fillOpacity={0.4} stroke={showAfter ? COLORS.tmle : COLORS.residual} strokeWidth={1} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Mean EIF: {showAfter ? stats.eifMeanAfter.toFixed(4) + " \u2248 0 \u2713" : stats.eifMeanBefore.toFixed(4) + " \u2260 0"}</Caption>
+            </ChartCard>
+          </div>
+
+          <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+            <StatCard value={stats.naiveATE.toFixed(3)} label="Naive (biased)" color={COLORS.muted} />
+            <StatCard value={stats.tmleATE.toFixed(3)} label="TMLE (debiased)" color={COLORS.tmle} />
+            <StatCard value={trueATE.toFixed(3)} label="True ATE" color={COLORS.text} />
+          </div>
+        </div>
+      )}
+
+      <Insight title="TMLE's Three Properties" gradient="linear-gradient(135deg, rgba(47,133,90,0.05), rgba(49,130,206,0.05))">
+        By forcing <Tex math="\sum \text{EIF}(O_i) = 0" />, TMLE achieves: <strong>(1)</strong> double robustness, consistent if <em>either</em> <Tex math="\bar{Q}" /> or <Tex math="g" /> is correct; <strong>(2)</strong> local efficiency, achieves the semiparametric bound; <strong>(3)</strong> a substitution estimator, predictions stay in bounds.
+      </Insight>
+
+      <RCodeBlock title="TMLE step-by-step (from course materials)" code={`library(tmle); library(SuperLearner)
+sl_libs <- c("SL.glmnet", "SL.ranger", "SL.glm")
+
+# Step 1: Outcome model Q(A,W) = E[Y|A,W]
+Q <- SuperLearner(Y = Y, X = data.frame(A, W),
+                  SL.library = sl_libs)
+Q_A <- predict(Q)$pred
+Q_1 <- predict(Q, newdata = data.frame(A = 1, W))$pred
+Q_0 <- predict(Q, newdata = data.frame(A = 0, W))$pred
+
+# Step 2: Propensity score g(W) = P(A=1|W)
+g <- SuperLearner(Y = A, X = W,
+                  family = binomial(), SL.library = sl_libs)
+g_w <- predict(g)$pred
+
+# Step 3: Clever covariate (from the EIF!)
+H_1 <- 1 / g_w
+H_0 <- -1 / (1 - g_w)
+H_A <- ifelse(A == 1, H_1, H_0)
+
+# Step 4: Fluctuation (targeting step)
+eps <- coef(glm(Y ~ -1 + offset(Q_A) + H_A))
+
+# Step 5: Update predictions and compute ATE
+Q_1_star <- Q_1 + eps * H_1
+Q_0_star <- Q_0 + eps * H_0
+tmle_ate  <- mean(Q_1_star - Q_0_star)
+
+# Or use the tmle package directly:
+fit <- tmle(Y = Y, A = A, W = W,
+            Q.SL.library = sl_libs,
+            g.SL.library = sl_libs)
+fit$estimates$ATE`} />
+    </div>
+  );
+};
+
+// ─── Section 5: DML Storyboard ──────────────────────────────────────────────
+
+const Section5 = () => {
+  const data = useMemo(() => generateTreatmentData(200, 88), []);
+  const [step, setStep] = useState(0);
+  const [nFolds, setNFolds] = useState(5);
+  const trueATE = 2.5;
+
+  const stats = useMemo(() => {
+    const n = data.length;
+    const treated = data.filter(d => d.a === 1), control = data.filter(d => d.a === 0);
+    const naiveATE = treated.reduce((s, d) => s + d.y, 0) / treated.length - control.reduce((s, d) => s + d.y, 0) / control.length;
+
+    const ell = data.map(d => 3.05 + 1.18 * d.w + 2.45 * d.ps);
+    const residY = data.map((d, i) => d.y - ell[i]);
+    const residA = data.map(d => d.a - d.ps);
+    const num = residA.reduce((s, ra, i) => s + ra * residY[i], 0);
+    const den = residA.reduce((s, ra) => s + ra * ra, 0);
+    const dmlATE = num / den;
+
+    const foldSize = Math.floor(n / nFolds);
+    const foldEstimates = Array.from({ length: nFolds }, (_, k) => {
+      const start = k * foldSize, end = k === nFolds - 1 ? n : (k + 1) * foldSize;
+      const fRY = residY.slice(start, end), fRA = residA.slice(start, end);
+      const fN = fRA.reduce((s, ra, i) => s + ra * fRY[i], 0);
+      const fD = fRA.reduce((s, ra) => s + ra * ra, 0);
+      return { fold: k + 1, estimate: parseFloat((fN / fD).toFixed(3)) };
+    });
+
+    return { naiveATE, dmlATE, residY, residA, foldEstimates };
+  }, [data, nFolds]);
+
+  const residPlotData = data.map((d, i) => ({ residA: parseFloat(stats.residA[i].toFixed(3)), residY: parseFloat(stats.residY[i].toFixed(3)), treated: d.a }));
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>DML: Double/Debiased Machine Learning</h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        DML applies the FWL logic with ML: learn nuisance functions via <strong>cross-fitting</strong>, then use the <strong>orthogonal score</strong> (the EIF) to estimate the causal parameter.
+      </p>
+
+      <StepNav steps={["Naive estimate", "Cross-fit nuisance models", "Orthogonal score (FWL)"]} active={step} onSelect={setStep} color={COLORS.dml} />
+
+      {step === 0 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+            A simple comparison of treated vs control, ignoring confounders, gives a biased estimate because treatment depends on W.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={260}>
+                <ComposedChart data={[
+                  { group: "Control (A=0)", mean: parseFloat((data.filter(d => d.a === 0).reduce((s, d) => s + d.y, 0) / data.filter(d => d.a === 0).length).toFixed(2)) },
+                  { group: "Treated (A=1)", mean: parseFloat((data.filter(d => d.a === 1).reduce((s, d) => s + d.y, 0) / data.filter(d => d.a === 1).length).toFixed(2)) },
+                ]} margin={{ top: 20, right: 30, bottom: 30, left: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="group" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 'auto']} tick={{ fontSize: 11 }}><Label value="Mean outcome" angle={-90} position="left" offset={2} style={{ fontSize: 12 }} /></YAxis>
+                  <Bar dataKey="mean" fill={COLORS.dml} fillOpacity={0.6} radius={[4, 4, 0, 0]} barSize={80} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Naive difference = {stats.naiveATE.toFixed(3)} (true ATE = {trueATE.toFixed(1)})</Caption>
+            </ChartCard>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <StatCard value={stats.naiveATE.toFixed(3)} label="Naive ATE (biased)" color={COLORS.muted} />
+              <StatCard value={trueATE.toFixed(3)} label="True ATE" color={COLORS.text} />
+              <div style={{ padding: 12, background: "rgba(229,62,62,0.06)", borderRadius: 8, fontSize: "0.82rem", color: COLORS.residual, textAlign: "center", fontWeight: 600 }}>
+                Bias = {(stats.naiveATE - trueATE).toFixed(3)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 8 }}>
+            DML learns two nuisance models via <strong>cross-fitting</strong>. Why not just plug a random forest into a standard regression of Y on A and X? Because flexible ML models <em>overfit</em>: residuals from an overfit model shrink toward zero, which biases the causal estimate. Cross-fitting solves this by ensuring predictions are always <strong>out-of-sample</strong>.
+          </p>
+          <MathBlock>
+            <Tex math="\tilde{Y}_i = Y_i - \hat{Q}(W_i) \qquad \tilde{A}_i = A_i - \hat{g}(W_i)" display />
+            <div style={{ fontSize: "0.88rem", color: COLORS.subtle, textAlign: "center", marginTop: 4 }}>where models are trained on all data <em>except</em> fold k, applied to fold k</div>
+          </MathBlock>
+
+          <div style={{ marginBottom: 12, marginTop: 16 }}>
+            <label style={{ fontSize: "0.85rem", color: COLORS.subtle, fontWeight: 600 }}>Cross-fitting folds: </label>
+            <input type="range" min={2} max={10} value={nFolds} onChange={e => setNFolds(parseInt(e.target.value))} style={{ marginLeft: 12, verticalAlign: "middle" }} />
+            <span style={{ marginLeft: 8, fontWeight: 700, color: COLORS.dml, fontSize: "1rem" }}>K = {nFolds}</span>
+          </div>
+
+          <div style={{ background: "white", borderRadius: 12, padding: "16px 20px", border: "1px solid #e2e8f0", marginBottom: 16 }}>
+            <div style={{ display: "flex", gap: 4, marginBottom: 12 }}>
+              {Array.from({ length: nFolds }, (_, k) => (
+                <div key={k} style={{ flex: 1, height: 32, background: COLORS.dml, opacity: 0.15, borderRadius: k === 0 ? "6px 0 0 6px" : k === nFolds - 1 ? "0 6px 6px 0" : 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 600, color: COLORS.dml, position: "relative" }}>
+                  <div style={{ position: "absolute", inset: 2, background: `repeating-linear-gradient(45deg, transparent, transparent 3px, ${COLORS.dml}22 3px, ${COLORS.dml}22 6px)`, borderRadius: 4 }} />
+                  <span style={{ position: "relative", zIndex: 1 }}>Fold {k + 1}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.6 }}>
+              For each fold <em>k</em>: train ML models on the other {nFolds - 1} folds, then compute residuals on fold k. This breaks the dependence between model and residuals.
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={200}>
+                <ComposedChart data={makeHist(stats.residY)} margin={{ top: 10, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="x" tick={{ fontSize: 10 }}><Label value="Y-tilde = Y - Q-hat(W)" position="bottom" offset={10} style={{ fontSize: 11 }} /></XAxis>
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <ReferenceLine x={0} stroke={COLORS.muted} strokeDasharray="4 4" />
+                  <Bar dataKey="count" fill={COLORS.residual} fillOpacity={0.5} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Outcome residuals (outcome variation not explained by W)</Caption>
+            </ChartCard>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={200}>
+                <ComposedChart data={makeHist(stats.residA)} margin={{ top: 10, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="x" tick={{ fontSize: 10 }}><Label value="A-tilde = A - g-hat(W)" position="bottom" offset={10} style={{ fontSize: 11 }} /></XAxis>
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <ReferenceLine x={0} stroke={COLORS.muted} strokeDasharray="4 4" />
+                  <Bar dataKey="count" fill={COLORS.data} fillOpacity={0.5} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Treatment residuals (treatment variation not explained by W)</Caption>
+            </ChartCard>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div>
+          <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 8 }}>
+            The final step is FWL on the ML residuals: regress <Tex math="\tilde{Y}" /> on <Tex math="\tilde{A}" />. The slope is the <strong>debiased</strong> treatment effect:
+          </p>
+          <MathBlock>
+            <Tex math="\hat{\psi}_{\text{DML}} = \frac{\sum_i \tilde{A}_i \cdot \tilde{Y}_i}{\sum_i \tilde{A}_i^2}" display />
+          </MathBlock>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 16 }}>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={260}>
+                <ScatterChart margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="residA" type="number" tick={{ fontSize: 10 }}><Label value="A-tilde (treatment residuals)" position="bottom" offset={10} style={{ fontSize: 12, fontWeight: 600 }} /></XAxis>
+                  <YAxis dataKey="residY" type="number" tick={{ fontSize: 10 }}><Label value="Y-tilde (outcome residuals)" angle={-90} position="left" offset={0} style={{ fontSize: 12, fontWeight: 600 }} /></YAxis>
+                  <ReferenceLine y={0} stroke="#cbd5e0" /><ReferenceLine x={0} stroke="#cbd5e0" />
+                  <ReferenceLine segment={[{ x: -1, y: -1 * stats.dmlATE }, { x: 1, y: 1 * stats.dmlATE }]} stroke={COLORS.dml} strokeWidth={2.5} />
+                  <Scatter data={residPlotData} shape={p => <circle cx={p.cx} cy={p.cy} r={3.5} fill={p.payload.treated ? COLORS.data : COLORS.residual} fillOpacity={0.4} />} />
+                </ScatterChart>
+              </ResponsiveContainer>
+              <Caption>DML = FWL Step 3 with ML residuals. Slope = {stats.dmlATE.toFixed(3)}</Caption>
+            </ChartCard>
+            <ChartCard>
+              <ResponsiveContainer width="100%" height={260}>
+                <ComposedChart data={stats.foldEstimates} margin={{ top: 15, right: 20, bottom: 30, left: 15 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+                  <XAxis dataKey="fold" tick={{ fontSize: 11 }}><Label value="Fold" position="bottom" offset={10} style={{ fontSize: 12 }} /></XAxis>
+                  <YAxis domain={[1.5, 3.5]} tick={{ fontSize: 10 }}><Label value="Fold ATE" angle={-90} position="left" offset={0} style={{ fontSize: 12 }} /></YAxis>
+                  <ReferenceLine y={trueATE} stroke={COLORS.tmle} strokeDasharray="6 3" />
+                  <ReferenceLine y={stats.dmlATE} stroke={COLORS.dml} strokeWidth={2} strokeDasharray="8 4" />
+                  <Bar dataKey="estimate" fill={COLORS.dml} fillOpacity={0.6} radius={[4, 4, 0, 0]} />
+                </ComposedChart>
+              </ResponsiveContainer>
+              <Caption>Per-fold estimates vs combined (purple dashed) vs truth (green dashed)</Caption>
+            </ChartCard>
+          </div>
+
+          <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+            <StatCard value={stats.naiveATE.toFixed(3)} label="Naive (biased)" color={COLORS.muted} />
+            <StatCard value={stats.dmlATE.toFixed(3)} label={"DML (K=" + nFolds + ")"} color={COLORS.dml} />
+            <StatCard value={trueATE.toFixed(3)} label="True ATE" color={COLORS.text} />
+          </div>
+        </div>
+      )}
+
+      <Insight title="DML's Two Ingredients" gradient="linear-gradient(135deg, rgba(107,70,193,0.04), rgba(47,133,90,0.04))">
+        <strong>Neyman orthogonality</strong> means the causal estimate is insensitive to small errors in the nuisance models (<Tex math="\hat{Q}" /> and <Tex math="\hat{g}" />). If your ML predictions are slightly wrong, the effect on the causal parameter is only <em>second-order</em>, not first-order. Without this property, ML estimation errors translate directly into bias. <strong>Cross-fitting</strong> prevents overfitting bias by ensuring the ML model never predicts on its own training data. Together they deliver <Tex math="\sqrt{n}" />-consistent inference even when ML models converge slowly.
+      </Insight>
+
+      <RCodeBlock title="DML with DoubleML (from course materials)" code={`library(DoubleML); library(mlr3); library(mlr3learners)
+
+# Prepare data for DoubleML
+dml_data <- DoubleMLData$new(df,
+  y_col = "Y", d_cols = "A")
+
+# ML learners for nuisance functions
+ml_l <- lrn("regr.ranger",     # E[Y|W] (outcome model)
+             num.trees = 100, mtry = 2, min.node.size = 2)
+ml_m <- lrn("regr.ranger",     # E[A|W] (propensity model)
+             num.trees = 100, mtry = 2, min.node.size = 2)
+
+# Fit partially linear model with cross-fitting
+dml_plr <- DoubleMLPLR$new(dml_data,
+  ml_l, ml_m,
+  n_folds = 5,            # K folds for cross-fitting
+  score = "partialling out")
+
+dml_plr$fit()
+dml_plr$summary()         # point estimate + std error
+dml_plr$confint()          # confidence interval
+
+# Under the hood, DML does:
+# 1. For each fold k, train ml_l and ml_m on other folds
+# 2. Predict on fold k to get residuals
+# 3. Regress Y-residuals on A-residuals (FWL step)`} />
+    </div>
+  );
+};
+
+// ─── Section 6: Summary & References ────────────────────────────────────────
+
+const Section6 = () => (
+  <div>
+    <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>Summary & References</h2>
+    <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 24 }}>
+      TMLE and DML arrive at the same destination via different paths. Both are <strong>EIF-based</strong> estimators that achieve double robustness and semiparametric efficiency.
+    </p>
+
+    <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 0, marginBottom: 28 }}>
+      <div style={{ padding: 20, background: `linear-gradient(135deg, ${COLORS.tmle}08, ${COLORS.tmle}04)`, borderRadius: "12px 0 0 12px", border: `1px solid ${COLORS.tmle}30`, borderRight: "none" }}>
+        <h3 style={{ color: COLORS.tmle, fontSize: "1.1rem", marginBottom: 12, fontFamily: "'Playfair Display', serif" }}>TMLE</h3>
+        {["Estimate initial Q(A,W)", "Estimate g(W) for clever covariate", "Fluctuate Q along H to get Q*", "Plug in: average Q*(1,W) - Q*(0,W)"].map((t, i) => (
+          <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
+            <span style={{ background: COLORS.tmle, color: "white", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0, marginTop: 2 }}>{i + 1}</span>
+            <span style={{ fontSize: "0.85rem", color: COLORS.subtle, lineHeight: 1.5 }}>{t}</span>
+          </div>
+        ))}
+        <div style={{ marginTop: 12, padding: "10px 12px", background: "white", borderRadius: 8, fontSize: "0.82rem", color: COLORS.tmle, fontWeight: 600, textAlign: "center" }}>
+          Substitution estimator<br /><span style={{ fontWeight: 400, color: COLORS.subtle }}>respects model constraints</span>
+        </div>
+      </div>
+
+      <div style={{ padding: "20px 16px", background: `linear-gradient(180deg, ${COLORS.influence}12, ${COLORS.influence}06)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minWidth: 120, borderTop: "1px solid #e2e8f0", borderBottom: "1px solid #e2e8f0" }}>
+        <div style={{ writingMode: "vertical-lr", textOrientation: "mixed", fontSize: "0.7rem", color: COLORS.muted, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 12 }}>common core</div>
+        <div style={{ width: 64, height: 64, borderRadius: "50%", background: `linear-gradient(135deg, ${COLORS.influence}, ${COLORS.accent})`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 4px 20px ${COLORS.influence}40` }}>
+          <span style={{ color: "white", fontWeight: 700, fontSize: "0.9rem", fontFamily: "'Playfair Display', serif" }}>EIF</span>
+        </div>
+        <div style={{ marginTop: 12, fontSize: "0.78rem", color: COLORS.subtle, textAlign: "center", lineHeight: 1.5, maxWidth: 110 }}>Double robust<br />Locally efficient<br /><Tex math="\sqrt{n}" />-consistent</div>
+      </div>
+
+      <div style={{ padding: 20, background: `linear-gradient(135deg, ${COLORS.dml}08, ${COLORS.dml}04)`, borderRadius: "0 12px 12px 0", border: `1px solid ${COLORS.dml}30`, borderLeft: "none" }}>
+        <h3 style={{ color: COLORS.dml, fontSize: "1.1rem", marginBottom: 12, fontFamily: "'Playfair Display', serif" }}>DML</h3>
+        {["Split data into K folds", "Cross-fit: train ML on rest, predict on fold", "Get residuals: Y-tilde and A-tilde", "Solve: slope of Y-tilde on A-tilde"].map((t, i) => (
+          <div key={i} style={{ display: "flex", gap: 10, marginBottom: 8, alignItems: "flex-start" }}>
+            <span style={{ background: COLORS.dml, color: "white", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, flexShrink: 0, marginTop: 2 }}>{i + 1}</span>
+            <span style={{ fontSize: "0.85rem", color: COLORS.subtle, lineHeight: 1.5 }}>{t}</span>
+          </div>
+        ))}
+        <div style={{ marginTop: 12, padding: "10px 12px", background: "white", borderRadius: 8, fontSize: "0.82rem", color: COLORS.dml, fontWeight: 600, textAlign: "center" }}>
+          Moment-based estimator<br /><span style={{ fontWeight: 400, color: COLORS.subtle }}>partialing-out via FWL</span>
+        </div>
+      </div>
+    </div>
+
+    <div style={{ background: "white", borderRadius: 12, padding: 24, border: "1px solid #e2e8f0" }}>
+      <h4 style={{ margin: "0 0 16px", fontSize: "0.95rem", color: COLORS.text }}>The Conceptual Arc</h4>
+      <div style={{ display: "flex", alignItems: "center", gap: 0, flexWrap: "wrap", justifyContent: "center" }}>
+        {[{ label: "IF of the Mean", sub: "x - mean", color: COLORS.data },
+          { label: "DFBETA", sub: "residual x leverage", color: COLORS.influence },
+          { label: "FWL Theorem", sub: "partial out confounders", color: COLORS.accent },
+          { label: "EIF for ATE", sub: "orthogonal score", color: COLORS.residual },
+          { label: "TMLE / DML", sub: "debiased ML", color: COLORS.dml }].map((item, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center" }}>
+            <div style={{ padding: "10px 14px", background: `${item.color}0d`, borderRadius: 10, border: `2px solid ${item.color}30`, textAlign: "center", minWidth: 100 }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: item.color }}>{item.label}</div>
+              <div style={{ fontSize: "0.72rem", color: COLORS.subtle, marginTop: 2 }}>{item.sub}</div>
+            </div>
+            {i < 4 && <div style={{ fontSize: "1.2rem", color: COLORS.muted, margin: "0 6px" }}>{"\u2192"}</div>}
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <Insight title="The Big Picture" gradient="linear-gradient(135deg, rgba(107,70,193,0.04), rgba(47,133,90,0.04), rgba(221,107,32,0.04))">
+      The EIF connects classical statistics to modern causal ML. It tells you: (1) the most efficient way to use each observation; (2) how to construct doubly robust estimators; (3) how to maintain <Tex math="\sqrt{n}" /> convergence with slow ML nuisance models. Whether you fluctuate (TMLE) or partial out (DML), you exploit the same Neyman-orthogonal structure.
+    </Insight>
+
+    <div style={{ marginTop: 28, padding: "20px 24px", background: "white", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+      <h4 style={{ margin: "0 0 16px", fontSize: "0.95rem", color: COLORS.text, fontFamily: "'Playfair Display', serif" }}>References</h4>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {[
+          { authors: "van der Laan, M.J. & Rose, S.", year: "2011", title: "Targeted Learning: Causal Inference for Observational and Experimental Data.", source: "Springer." },
+          { authors: "Chernozhukov, V., Chetverikov, D., Demirer, M., Duflo, E., Hansen, C., Newey, W., & Robins, J.", year: "2018", title: "Double/debiased machine learning for treatment and structural parameters.", source: "The Econometrics Journal, 21(1), C1\u2013C68." },
+          { authors: "Kennedy, E.H.", year: "2022", title: "Semiparametric doubly robust targeted double machine learning: a review.", source: "arXiv preprint arXiv:2203.06469." },
+          { authors: "Hines, O., Dukes, O., Diaz-Ordaz, K., & Vansteelandt, S.", year: "2022", title: "Demystifying statistical learning based on efficient influence functions.", source: "The American Statistician, 76(3), 292\u2013304." },
+          { authors: "Frisch, R. & Waugh, F.V.", year: "1933", title: "Partial time regressions as compared with individual trends.", source: "Econometrica, 1(4), 387\u2013401." },
+          { authors: "Bickel, P.J., Klaassen, C.A., Ritov, Y., & Wellner, J.A.", year: "1993", title: "Efficient and Adaptive Estimation for Semiparametric Models.", source: "Springer." },
+        ].map((ref, i) => (
+          <div key={i} style={{ fontSize: "0.84rem", color: COLORS.subtle, lineHeight: 1.6, paddingLeft: 20, textIndent: -20 }}>
+            {ref.authors} ({ref.year}). <em>{ref.title}</em> {ref.source}
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+// ─── Main App ───────────────────────────────────────────────────────────────
+
+const SECTIONS = ["Influence of the Mean", "DFBETA & Regression", "FWL Theorem", "TMLE", "DML", "Summary & References"];
+
+function App() {
+  const [activeSection, setActiveSection] = useState(0);
+
+  return (
+    <div style={{ minHeight: "100vh", background: COLORS.bg, fontFamily: "'Source Sans 3', 'Source Sans Pro', -apple-system, sans-serif", color: COLORS.text }}>
+      <header style={{ padding: "40px 24px 28px", textAlign: "center", borderBottom: "1px solid #e2e8f0", background: "linear-gradient(180deg, rgba(45,55,72,0.03), transparent)", position: "relative" }}>
+        <img src="LaTeX%20space/images/U_Logo.png" alt="University of Utah" style={{ position: "absolute", top: 16, right: 24, height: 48 }} />
+        <div style={{ fontSize: "0.72rem", letterSpacing: "0.2em", textTransform: "uppercase", color: COLORS.muted, marginBottom: 10 }}>Interactive Guide | Session 7a</div>
+        <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "2rem", fontWeight: 700, color: COLORS.text, margin: "0 0 8px", lineHeight: 1.2 }}>The Efficient Influence Function</h1>
+        <p style={{ fontSize: "1.05rem", color: COLORS.subtle, maxWidth: 600, margin: "0 auto", lineHeight: 1.5 }}>From sample means to debiased machine learning:<br />the common thread through TMLE and DML</p>
+      </header>
+
+      <main style={{ maxWidth: 900, margin: "0 auto", padding: "28px 24px 60px" }}>
+        <SectionNav sections={SECTIONS} active={activeSection} onSelect={setActiveSection} />
+
+        {activeSection === 0 && <Section1 />}
+        {activeSection === 1 && <Section2 />}
+        {activeSection === 2 && <Section3 />}
+        {activeSection === 3 && <Section4 />}
+        {activeSection === 4 && <Section5 />}
+        {activeSection === 5 && <Section6 />}
+
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 40, paddingTop: 20, borderTop: "1px solid #e2e8f0" }}>
+          <button onClick={() => setActiveSection(Math.max(0, activeSection - 1))} disabled={activeSection === 0} style={{ padding: "10px 20px", borderRadius: 8, border: "1px solid #e2e8f0", background: "white", color: activeSection === 0 ? COLORS.muted : COLORS.text, cursor: activeSection === 0 ? "default" : "pointer", fontWeight: 600, fontSize: "0.85rem", fontFamily: "'Source Sans 3', sans-serif" }}>{"\u2190"} Previous</button>
+          <span style={{ color: COLORS.muted, fontSize: "0.82rem", alignSelf: "center" }}>{activeSection + 1} / {SECTIONS.length}</span>
+          <button onClick={() => setActiveSection(Math.min(SECTIONS.length - 1, activeSection + 1))} disabled={activeSection === SECTIONS.length - 1} style={{ padding: "10px 20px", borderRadius: 8, border: "none", background: activeSection === SECTIONS.length - 1 ? COLORS.muted : COLORS.text, color: "white", cursor: activeSection === SECTIONS.length - 1 ? "default" : "pointer", fontWeight: 600, fontSize: "0.85rem", fontFamily: "'Source Sans 3', sans-serif" }}>Next {"\u2192"}</button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

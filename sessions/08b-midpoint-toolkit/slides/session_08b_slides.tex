@@ -1,0 +1,310 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\definecolor{accentorange}{HTML}{E07020}
+\definecolor{ivpurple}{RGB}{110, 30, 130}
+
+\setbeamertemplate{footline}{}
+
+\title{Midpoint Synthesis: The Causal Toolkit Matchmaker}
+\subtitle{Integrating Weeks 1 to 8a on the 8-Step Causal Roadmap}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+  \begin{textblock*}{2cm}(0.02\paperwidth,0.78\paperheight)
+    \IfFileExists{images/Robots1.png}{\includegraphics[width=1.8cm]{images/Robots1.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: THE FIRST-HALF ARCHITECTURE
+% ============================================================
+
+\section{First-Half Architecture (Weeks 1 to 8a)}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Start with the question.\\Draw the DAG.\\Check identification.\\Match the estimator to the structure.}}
+
+\vspace{0.5cm}
+{\color{confoundergray} The 8-Step Causal Roadmap at the semester midpoint.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Two Interlocking Phases of Weeks 1 to 8a}
+
+\begin{center}
+\begin{tikzpicture}[
+  halfbox/.style={rectangle, draw, thick, rounded corners, minimum width=5.2cm, minimum height=2.5cm, align=center, font=\normalsize},
+  arrow/.style={-{Stealth[length=4mm]}, very thick}
+]
+\node[halfbox, fill=highlightyellow] (id) at (-3.9,0) {
+  \textbf{Identification (\texttt{Q} \& \texttt{D})}\\[0.35em]
+  {\small Weeks 1--3 (Steps 1--4)}\\[0.25em]
+  {\footnotesize Target Trial, DAGs, $d$-separation,}\\
+  {\footnotesize Base-R SCMs, Credence, \texttt{CP1}}
+};
+
+\node[halfbox, fill=exposureblue!18] (est) at (3.9,0) {
+  \textbf{Estimation (\texttt{M})}\\[0.35em]
+  {\small Weeks 4--8a (Steps 5--6)}\\[0.25em]
+  {\footnotesize IPW, Match, SCCS (\texttt{CP2}), G-comp,}\\
+  {\footnotesize AIPW, TMLE, DML, IV (\texttt{CP3}), LTMLE}
+};
+
+\draw[arrow, accentorange] (id) -- (est) node[midway, above, font=\small\bfseries] {earns};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.35em}
+Identification comes first: when a collider is conditioned on, time zero is misaligned, or $U$ blocks the back door, flexible machine learning estimates the biased statistical functional with high precision.
+
+\end{frame}
+
+% ============================================================
+% PART 2: METHOD-BY-METHOD TOUR
+% ============================================================
+
+\section{First-Half Toolkit Recap}
+
+\begin{frame}{Weeks 1--3: Counterfactuals, DAGs, Simulation \& Roadmap}
+
+\begin{columns}[c]
+\column{0.54\textwidth}
+\begin{itemize}
+  \item \textbf{Potential outcomes \& SCMs:} Individual effects $Y_i^1 - Y_i^0$ vs.\ population contrasts.
+  \item \textbf{$d$-Separation:} Forks ($W$ confounds: adjust), chains ($M$ mediates: leave open for total effect), colliders ($C$: never condition).
+  \item \textbf{Base-R SCMs \& Credence:} Test estimators where oracle truth is known before touching real outcomes.
+  \item \textbf{Target Trial + 8-Step Roadmap:} Align eligibility, assignment, and follow-up at $t_0$.
+\end{itemize}
+
+\column{0.42\textwidth}
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={circle, draw, thick, minimum size=0.82cm, font=\small},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick}
+]
+\node[var, fill=confoundergray!20] (W) at (1.1,1.4) {$W$};
+\node[var, fill=exposureblue!25] (A) at (0,0) {$A$};
+\node[var, fill=outcomegreen!25] (Y) at (2.2,0) {$Y$};
+\draw[arrow] (W) -- (A);
+\draw[arrow] (W) -- (Y);
+\draw[arrow] (A) -- (Y);
+\end{tikzpicture}\\[0.4em]
+{\footnotesize Backdoor adjustment requires consistency, positivity, and $Y^a \perp\!\!\!\perp A \mid W$.}
+\end{center}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Weeks 4 \& 5: Propensity Scores, Matching, and Case-Only SCCS}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Week 4: IPW \& Matching}
+\begin{itemize}
+  \item Model $g(W) = P(A=1 \mid W)$.
+  \item Stabilized Hajek IPW targets \textbf{ATE} (check extreme weights).
+  \item Nearest-neighbor / caliper matching (\texttt{MatchIt}) typically targets \textbf{ATT}; verify balance via \texttt{cobalt} Love plots ($\text{SMD} < 0.1$).
+\end{itemize}
+
+\column{0.48\textwidth}
+\textbf{Week 5: SCCS \& Myocarditis (\texttt{CP2})}
+\begin{itemize}
+  \item Within-person conditional Poisson likelihood among cases only.
+  \item Automatically cancels \textbf{time-invariant} unmeasured confounders!
+  \item Estimates \textbf{Relative Incidence (RI)} for transient exposures and acute events; adjust explicitly for age/season trends.
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Weeks 6 \& 7a: G-Computation, AIPW, TMLE, and DoubleML}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, thick, rounded corners, minimum width=2.8cm, minimum height=0.9cm, align=center, font=\footnotesize},
+  arrow/.style={-{Stealth[length=2.8mm]}, thick}
+]
+\node[box, fill=exposureblue!15] (g) at (0, 1.0) {Propensity $\hat{g}(W)$\\{\scriptsize Session 4a (IPW)}};
+\node[box, fill=outcomegreen!15] (q) at (0, -1.0) {Outcome $\hat{Q}(A,W)$\\{\scriptsize Session 6a (G-comp)}};
+\node[box, fill=highlightyellow] (eif) at (5.0, 0) {\textbf{Efficient Influence Function}\\{\scriptsize Neyman Orthogonality}};
+\node[box, fill=accentorange!20] (tmle) at (9.8, 0.9) {\textbf{TMLE} (6b)\\{\scriptsize Logit substitution}};
+\node[box, fill=ivpurple!15] (dml) at (9.8, -0.9) {\textbf{DoubleML} (7a)\\{\scriptsize Cross-fit moments}};
+
+\draw[arrow] (g) -- (eif);
+\draw[arrow] (q) -- (eif);
+\draw[arrow] (eif) -- (tmle);
+\draw[arrow] (eif) -- (dml);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.25em}
+\small
+Doubly robust / orthogonal learners give two paths to consistency and permit valid $\sqrt{n}$ confidence intervals with \texttt{SuperLearner} and random forests.
+
+\end{frame}
+
+\begin{frame}{Sessions 7b \& 8a: Instrumental Variables and Longitudinal Regimes}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Session 7b: IV \& 2SLS (\texttt{CP3})}
+\begin{itemize}
+  \item Handles cross-sectional \textbf{unmeasured confounding $U$} via an external instrument $Z$.
+  \item Requires relevance ($F > 10$, testable), exclusion, exchangeability, and monotonicity.
+  \item Identifies \textbf{LATE / CACE} among compliers: $\text{ITT} / P(\text{compliers})$.
+\end{itemize}
+
+\column{0.48\textwidth}
+\textbf{Session 8a: \texttt{ltmle} \& \texttt{lmtp}}
+\begin{itemize}
+  \item Resolves treatment--confounder feedback ($A_1 \to L_2 \to A_2$) via backward iterated expectations.
+  \item Sequential double robustness across $t = K, \dots, 1$.
+  \item Evaluates static regimes, dynamic clinical rules $d_t(\bar{L}_t)$, and positivity-friendly MTPs.
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Master Comparison Matrix (Weeks 4 to 8a)}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Estimator} & \textbf{Unit} & \textbf{Estimand} & \textbf{Nuisances} & \textbf{Handles $U$?} & \textbf{Time-Varying?} \\
+\midrule
+Hajek IPW (4a) & Individual & ATE & $g(W)$ & No & MSMs (weights) \\
+PS Matching (4b) & Matched pairs & ATT & $g(W)$ & No & Point exposure \\
+SCCS (5a) & Case intervals & Rel.\ Incidence & Age/season & \textbf{Time-invar.\ $U$} & Transient windows \\
+G-Comp (6a) & Individual & ATE / ATT & $Q(A,W)$ & No & Iterated g-formula \\
+AIPW / TMLE (6b) & Individual & ATE / ATT & $Q + g$ (DR) & No & Point exposure \\
+DoubleML (7a) & Individual & PLR / ATE & $\ell + m$ (DR) & No & Point exposure \\
+IV / 2SLS (7b) & Compliers & LATE / CACE & $Z \to A \to Y$ & \textbf{Yes (valid $Z$)} & Point / trial arm \\
+LTMLE / LMTP (8a) & Trajectory & $E[Y^{\bar{d}}]$ / MTP & $Q_t + g_t$ (DR) & No & \textbf{Yes ($A_1\to L_2\to A_2$)} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+% ============================================================
+% PART 3: INTERACTIVE METHOD MATCHMAKER VIGNETTES
+% ============================================================
+
+\section{Interactive Studio: The Toolkit Matchmaker}
+
+\begin{frame}{Matchmaker Vignettes 1 \& 2 (Discuss in Pairs, 5 Minutes)}
+
+\begin{block}{Vignette 1: Acute Intussusception After Rotavirus Vaccination}
+An integrated health system has electronic immunization dates and 420 confirmed infant intussusception hospitalizations over 3 years. Household socioeconomic status, breastfeeding, and daycare attendance are unrecorded in claims. Leadership asks whether days 1--7 post-dose carry elevated relative incidence.
+\end{block}
+
+\vspace{0.25em}
+\begin{block}{Vignette 2: Telehealth Coaching Encouragement Trial With 45\% Uptake}
+A county clinic randomizes 2,400 adults with uncontrolled hypertension to receive automated SMS coaching invitations ($Z=1$) vs.\ usual care ($Z=0$). Only 45\% of invited patients enroll ($A=1$), and healthier, more motivated patients ($U$) enroll most often.
+\end{block}
+
+\footnotesize
+\textbf{For each vignette:} Name (1) unit of analysis, (2) target estimand, (3) recommended estimator, and (4) primary assumption threat!
+
+\end{frame}
+
+\begin{frame}{Matchmaker Vignettes 3 \& 4 (Discuss in Pairs, 5 Minutes)}
+
+\begin{block}{Vignette 3: Point-of-Admission Statin Initiation and 1-Year Mortality}
+In a rich 18,000-patient registry with 35 baseline labs, vitals, and frailty indices recorded prior to admission ($t_0$), 28\% initiate statins at admission. Interactions between age, renal function, and baseline LDL are nonlinear, and propensity scores span $[0.06, 0.91]$.
+\end{block}
+
+\vspace{0.25em}
+\begin{block}{Vignette 4: Multi-Cycle Corticosteroid Titration in Severe Asthma}
+Across 4 monthly visits, clinicians escalate steroid dose $A_t$ when FEV1 lung function $L_t$ drops; prior month's steroid dose improves current FEV1 ($A_{t-1} \to L_t$), and cumulative steroid exposure may raise metabolic adverse events $Y$.
+\end{block}
+
+\footnotesize
+\textbf{For each vignette:} Why would a simpler method fail, and which estimator + diagnostic pair fits best?
+
+\end{frame}
+
+\begin{frame}{Matchmaker Debrief Key}
+
+\small
+\begin{enumerate}
+  \item \textbf{Vignette 1 (Rotavirus \& Intussusception):} \textbf{SCCS} (transient 1--7 day risk window, acute event, cancels unrecorded household SES/daycare; adjust explicitly for infant age in weeks!). If leadership also asks for \emph{absolute excess cases per 100,000 doses}, pair with a cohort denominator (Session 5b).
+  \item \textbf{Vignette 2 (SMS Encouragement RCT):} \textbf{ITT + IV / Wald / 2SLS} using randomized invitation $Z$ to estimate \textbf{CACE} among compliers (naive per-protocol breaks randomization via motivation $U$).
+  \item \textbf{Vignette 3 (Registry Statin Initiation):} \textbf{Point-treatment TMLE or Cross-Fitted DoubleML} with \texttt{SuperLearner} + \texttt{cobalt} overlap/balance checks, triangulated against Hajek IPW and G-computation.
+  \item \textbf{Vignette 4 (Asthma Steroid Titration):} \textbf{LTMLE or LMTP} (`lmtp_tmle` for continuous/shifted doses) to handle $A_{t-1} \to L_t \to A_t$ feedback without blocking mediated lung-function pathways.
+\end{enumerate}
+
+\end{frame}
+
+% ============================================================
+% PART 4: SECOND-HALF PREVIEW
+% ============================================================
+
+\section{Where We Go in Weeks 9 to 16}
+
+\begin{frame}{Previewing the Second Half of PBHLT 7115}
+
+\small
+\begin{itemize}
+  \item \textbf{Week 9:} Dynamic Treatment Regimes \& Threshold Policies (`9a`), plus Quantitative Sensitivity Analysis (`9b`: Rosenbaum $\Gamma$, E-values, \texttt{sensemakr}, and \textbf{Checkpoint 4 `CP4`}).
+  \item \textbf{Week 10:} Spring Break \& Take-Home Midterm (covering Weeks 1--8a).
+  \item \textbf{Weeks 11--12 (Clinical Longitudinal Arc):} Immortal Time Bias \& CCW vs.\ LTMLE (`11a`), followed by the 3-part \textbf{ICU Repositioning Arc} (`11b` Crude vs.\ Roadmap; `12a` TMLE, LTMLE \& LMTP + \textbf{`CP5`}; `12b` CATE, VTE, \texttt{grf} Causal Forests \& TE-VIM).
+  \item \textbf{Week 13:} Opening the Black Box \& \textbf{CAPRE} Causal Price-Elastic Recourse Workshop (R \& Python).
+  \item \textbf{Weeks 14--15 (Macro-Policy Quasi-Experiments):} Segmented ITS \& \texttt{rdrobust} RDD (`14a`), Staggered DiD (`14b`), Live \textbf{Yale PopHIVE} Vaccine-Law Streams + MCP (`15a`, \textbf{`CP6`}), and Course Synthesis Studio (`15b`).
+  \item \textbf{Week 16:} IMRAD Causal Briefings \& Student Presentations.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}[plain]
+\begin{textblock*}{1.6cm}(0.88\paperwidth,0.04\paperheight)
+  \IfFileExists{images/fireworks.png}{\includegraphics[width=1.4cm]{images/fireworks.png}}{}
+\end{textblock*}
+
+\vfill
+\begin{center}
+{\Large\textbf{You now carry a substantive causal toolkit into the midpoint.}}
+
+\vspace{0.7cm}
+{\large Start with the question. Draw the DAG.\\Check identification. Match the estimator to the structure.}
+
+\vspace{0.7cm}
+{\color{confoundergray} Next up in Week 9: Dynamic Treatment Regimes \& Quantifying the Causal Gap.}
+\end{center}
+\vfill
+
+\begin{textblock*}{2.4cm}(0.02\paperwidth,0.72\paperheight)
+  \IfFileExists{images/Robots1.png}{\includegraphics[width=2.1cm]{images/Robots1.png}}{}
+\end{textblock*}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,208 @@
+---
+title: "Session 7b: Instrumental Variables, LATE, and 2SLS Diagnostics"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(7115)
+```
+
+# Overview and Exact Base-R 2SLS Helper
+
+In **Session 7b** (Causal Roadmap Steps 2, 4, 5, and 6; **Checkpoint 3 `CP3`**), we study **Instrumental Variables (IV)** when unmeasured confounders $U$ block backdoor identification.
+
+To make this notebook 100% reproducible on every student laptop (with or without optional CRAN packages `ivmodel`, `ivreg`, or `sem`), we first write a compact, exact matrix **Two-Stage Least Squares (`tsls_exact`)** function that computes:
+- Exact 2SLS point estimates $\hat{\beta}_{\text{2SLS}} = (X^\top P_Z X)^{-1} X^\top P_Z y$
+- Proper asymptotic 2SLS standard errors using structural residuals $e_i = y_i - x_i^\top \hat{\beta}_{\text{2SLS}}$ (showing directly why naive two-step `lm()` SEs are wrong!)
+- The partial **first-stage $F$-statistic** for weak-instrument diagnosis (`Staiger & Stock, 1997`).
+
+```{r exact-2sls-helper}
+has_ivmodel <- requireNamespace("ivmodel", quietly = TRUE)
+has_ivreg   <- requireNamespace("ivreg", quietly = TRUE)
+has_sem     <- requireNamespace("sem", quietly = TRUE)
+has_readxl  <- requireNamespace("readxl", quietly = TRUE)
+
+tsls_exact <- function(y, d, z, W = NULL) {
+  keep <- complete.cases(y, d, z) & (if (is.null(W)) TRUE else complete.cases(W))
+  y <- as.numeric(y[keep])
+  d <- as.numeric(d[keep])
+  z <- as.numeric(z[keep])
+  n <- length(y)
+
+  if (is.null(W)) {
+    X <- cbind(Intercept = 1, D = d)
+    Z <- cbind(Intercept = 1, Z = z)
+    s1_full <- lm(d ~ z)
+    s1_null <- lm(d ~ 1)
+  } else {
+    W_mat <- model.matrix(~ ., data = as.data.frame(W[keep, , drop = FALSE]))[, -1, drop = FALSE]
+    X <- cbind(Intercept = 1, D = d, W_mat)
+    Z <- cbind(Intercept = 1, Z = z, W_mat)
+    s1_full <- lm(d ~ z + W_mat)
+    s1_null <- lm(d ~ W_mat)
+  }
+
+  f_first_stage <- anova(s1_null, s1_full)$F[2]
+  Pz_X <- Z %*% qr.solve(crossprod(Z), crossprod(Z, X))
+  beta_hat <- as.vector(qr.solve(crossprod(Pz_X, X), crossprod(Pz_X, y)))
+  names(beta_hat) <- colnames(X)
+
+  # Structural residuals use actual X (not predicted Pz_X!)
+  resid_struct <- as.vector(y - X %*% beta_hat)
+  sigma2_hat <- sum(resid_struct^2) / (n - ncol(X))
+  vcov_2sls <- sigma2_hat * qr.solve(crossprod(Pz_X))
+  se_hat <- sqrt(diag(vcov_2sls))
+  names(se_hat) <- colnames(X)
+
+  est <- beta_hat["D"]
+  se  <- se_hat["D"]
+  list(
+    estimate = unname(est),
+    se = unname(se),
+    ci_95 = unname(c(est - 1.96 * se, est + 1.96 * se)),
+    first_stage_F = unname(f_first_stage),
+    n = n
+  )
+}
+```
+
+---
+
+# Part 1: College Proximity and Wages (`Card, 1995`)
+
+## Research Question and IV Structure
+
+- **Instrument ($Z = \texttt{nearc4}$):** Grew up in a local labor market containing an accredited 4-year college.
+- **Treatment ($A = \texttt{educ12}$):** Completed more than 12 years of schooling (`educ > 12`).
+- **Outcome ($Y = \texttt{lwage}$):** Log hourly wage in adulthood.
+- **Unmeasured confounders ($U$):** Unobserved family academic encouragement, latent ability, and ambition.
+
+```{r load-card}
+if (has_ivmodel) {
+  data("card.data", package = "ivmodel")
+  card_df <- card.data
+  card_source <- "Empirical Card (1995) NLSYM cohort (via ivmodel::card.data)"
+} else if (file.exists("card_1995.csv")) {
+  card_df <- read.csv("card_1995.csv", stringsAsFactors = FALSE)
+  card_source <- "Empirical Card (1995) NLSYM cohort (CSV)"
+} else {
+  # Calibrated synthetic NLSYM cohort matching Card (1995) moments when ivmodel is absent
+  set.seed(1995)
+  n_c <- 3010L
+  nearc4 <- rbinom(n_c, 1, 0.682)
+  black  <- rbinom(n_c, 1, 0.233)
+  south  <- rbinom(n_c, 1, 0.404)
+  smsa   <- rbinom(n_c, 1, 0.713)
+  exper  <- pmax(round(rnorm(n_c, 8.8, 4.1)), 0)
+  expersq <- exper^2
+  ability_U <- rnorm(n_c, 0, 1)
+  educ <- round(12.6 + 0.85 * nearc4 - 0.9 * black - 0.4 * south + 0.35 * smsa + 1.35 * ability_U + rnorm(n_c, 0, 1.8))
+  educ12_tmp <- as.numeric(educ > 12)
+  lwage <- 5.75 + 0.48 * educ12_tmp + 0.04 * exper - 0.0007 * expersq - 0.18 * black - 0.12 * south +
+           0.14 * smsa + 0.22 * ability_U + rnorm(n_c, 0, 0.36)
+  card_df <- data.frame(nearc4 = nearc4, educ = educ, lwage = lwage,
+                        exper = exper, expersq = expersq, black = black, south = south, smsa = smsa)
+  card_source <- "Calibrated synthetic Card-1995 cohort (install `ivmodel` for archival NLSYM rows)"
+}
+
+card_df$educ12 <- as.numeric(card_df$educ > 12)
+cat(sprintf("Loaded: %s (n = %d)\n", card_source, nrow(card_df)))
+```
+
+## Steps 1 to 3: First Stage, ITT, and the Wald Ratio
+
+```{r card-wald}
+prop_compliers <- with(card_df, mean(educ12[nearc4 == 1]) - mean(educ12[nearc4 == 0]))
+itt_lwage      <- with(card_df, mean(lwage[nearc4 == 1])  - mean(lwage[nearc4 == 0]))
+wald_cace      <- itt_lwage / prop_compliers
+
+cat(sprintf("First-stage complier share P(A^1 > A^0): %+.4f\n", prop_compliers))
+cat(sprintf("Reduced-form ITT on log wages:          %+.4f\n", itt_lwage))
+cat(sprintf("Wald CACE = ITT / P(compliers):         %+.4f\n", wald_cace))
+```
+
+## Steps 4 & 5: Manual Two-Step `lm()` vs. Exact 2SLS Inference
+
+```{r card-2sls}
+stage1 <- lm(educ12 ~ nearc4, data = card_df)
+card_df$pred_educ12 <- predict(stage1)
+stage2_naive <- lm(lwage ~ pred_educ12, data = card_df)
+
+iv_unadj <- tsls_exact(y = card_df$lwage, d = card_df$educ12, z = card_df$nearc4)
+
+cat(sprintf("Manual 2-step point estimate: %+.4f (Naive wrong SE = %.4f)\n",
+            coef(stage2_naive)["pred_educ12"],
+            summary(stage2_naive)$coefficients["pred_educ12", "Std. Error"]))
+cat(sprintf("Exact 2SLS point estimate:    %+.4f (Proper 2SLS SE = %.4f, 95%% CI = [%.3f, %.3f], First-stage F = %.1f)\n",
+            iv_unadj$estimate, iv_unadj$se, iv_unadj$ci_95[1], iv_unadj$ci_95[2], iv_unadj$first_stage_F))
+
+if (has_ivmodel) {
+  print(ivmodel::ivmodel(Y = card_df$lwage, D = card_df$educ12, Z = card_df$nearc4))
+}
+```
+
+## Step 6: Covariate-Adjusted 2SLS
+
+Including baseline demographic and regional covariates in **both** stages improves precision and makes conditional instrument exchangeability ($Z \perp\!\!\!\perp U \mid W$) more defensible:
+
+```{r card-adj-2sls}
+cov_cols <- intersect(
+  c("exper", "expersq", "black", "south", "smsa",
+    "reg661", "reg662", "reg663", "reg664", "reg665", "reg666", "reg667", "reg668", "smsa66"),
+  names(card_df)
+)
+iv_adj <- tsls_exact(y = card_df$lwage, d = card_df$educ12, z = card_df$nearc4, W = card_df[, cov_cols])
+cat(sprintf("Covariate-adjusted 2SLS CACE: %+.4f (SE = %.4f, 95%% CI = [%.3f, %.3f], Partial F = %.1f)\n",
+            iv_adj$estimate, iv_adj$se, iv_adj$ci_95[1], iv_adj$ci_95[2], iv_adj$first_stage_F))
+```
+
+---
+
+# Part 2: Weak-Instrument Cautionary Tale (`NHEFS` Cigarette Price, Hernan & Robins Ch. 16)
+
+Next we evaluate empirical `NHEFS.xls` data where state cigarette price in 1982 (`highprice = 1` if `price82 >= 1.50`) is proposed as an instrument for smoking cessation (`qsmk`) on 11-year weight change (`wt82_71`).
+
+```{r nhefs-iv}
+if (has_readxl && file.exists("NHEFS.xls")) {
+  nhefs <- as.data.frame(readxl::read_excel("NHEFS.xls"))
+  nhefs_iv <- nhefs[!is.na(nhefs$wt82_71) & !is.na(nhefs$price82), ]
+  nhefs_iv$highprice <- as.integer(nhefs_iv$price82 >= 1.50)
+
+  cat(sprintf("Empirical NHEFS IV sample: n = %d\n", nrow(nhefs_iv)))
+  print(table(HighPrice_Z = nhefs_iv$highprice, QuitSmoking_A = nhefs_iv$qsmk))
+
+  iv_nhefs <- tsls_exact(y = nhefs_iv$wt82_71, d = nhefs_iv$qsmk, z = nhefs_iv$highprice)
+  cat(sprintf(
+    "Unadjusted NHEFS 2SLS: Estimate = %+.2f kg | SE = %.2f kg | 95%% CI = [%.2f, %.2f] | First-stage F = %.2f\n",
+    iv_nhefs$estimate, iv_nhefs$se, iv_nhefs$ci_95[1], iv_nhefs$ci_95[2], iv_nhefs$first_stage_F
+  ))
+
+  # Sensitivity across arbitrary price cutoffs shows severe weak-IV instability
+  cutoff_grid <- c(1.50, 1.60, 1.70, 1.80, 1.90)
+  cutoff_tbl <- do.call(rbind, lapply(cutoff_grid, function(cut_val) {
+    z_cut <- as.integer(nhefs_iv$price82 >= cut_val)
+    fit_c <- tsls_exact(y = nhefs_iv$wt82_71, d = nhefs_iv$qsmk, z = z_cut)
+    data.frame(
+      Price_Cutoff = sprintf("$%.2f", cut_val),
+      First_Stage_Diff = round(mean(nhefs_iv$qsmk[z_cut == 1]) - mean(nhefs_iv$qsmk[z_cut == 0]), 4),
+      First_Stage_F = round(fit_c$first_stage_F, 2),
+      IV_Estimate_kg = round(fit_c$estimate, 2),
+      IV_SE_kg = round(fit_c$se, 2)
+    )
+  }))
+  print(cutoff_tbl, row.names = FALSE)
+} else {
+  cat("Ensure `readxl` is installed and `NHEFS.xls` sits in `code/` to run Part 2.\n")
+}
+```
+
+## Key Takeaway for Checkpoint 3 (`CP3`)
+
+Look at `First_Stage_F` in NHEFS (`F < 2`, far below the `F > 10` relevance benchmark): dividing a noisy reduced-form difference by a $2.6$ percentage-point complier denominator produces massive standard errors and erratic swings from $+2.4$ kg to $-23$ kg across nearby price cutoffs! When an instrument is weak or fails exclusion, **retaining a doubly robust backdoor estimator (`TMLE` or `DoubleML`) paired with quantitative sensitivity analysis (`Session 9b`)** is far more credible than forcing a weak IV.

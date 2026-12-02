@@ -1,0 +1,108 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={Session 7a Study Guide: From Partialling Out to Orthogonal Machine Learning}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt,leftmargin=1.5em}
+
+\title{\textbf{Study Guide: Session 7a}\\From Partialling Out (1933) to Orthogonal Machine Learning}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Roadmap Steps 5 \& 6 (\texttt{M})}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{1. Conceptual Thread: Partialling Out Confounders}
+Session 7a connects Ragnar Frisch and Frederick Waugh's 1933 econometric theorem directly to **Double/Debiased Machine Learning (`DoubleML`)** and **Targeted Minimum Loss-Based Estimation (`TMLE`)**. Across 90 years of methodology, the core intuition is consistent: isolate variation in treatment and outcome that is orthogonal to measured confounders $W$, so estimation errors in the nuisance models exert negligible second-order influence on the target causal parameter.
+
+\section*{2. The Frisch--Waugh--Lovell (FWL) Theorem}
+In the linear model $Y_i = \beta_0 + \beta_1 A_i + \beta_2^\top W_i + \varepsilon_i$, the ordinary least squares (OLS) treatment coefficient $\hat{\beta}_1$ equals the slope obtained from three explicit steps:
+\begin{enumerate}
+  \item \textbf{Residualize $A$:} Fit $A \sim W$ by OLS and compute $\tilde{A}_i = A_i - \hat{E}_{\text{OLS}}[A \mid W_i]$.
+  \item \textbf{Residualize $Y$:} Fit $Y \sim W$ by OLS and compute $\tilde{Y}_i = Y_i - \hat{E}_{\text{OLS}}[Y \mid W_i]$.
+  \item \textbf{Regress residuals on residuals:}
+  \[
+    \hat{\beta}_1 = \frac{\sum_{i=1}^{n} \tilde{A}_i \tilde{Y}_i}{\sum_{i=1}^{n} \tilde{A}_i^2}.
+  \]
+\end{enumerate}
+
+\begin{verbatim}
+# Exact algebraic equivalence in R
+b_full <- coef(lm(Y ~ A + W1 + W2 + W3, data = d))["A"]
+a_res  <- resid(lm(A ~ W1 + W2 + W3, data = d))
+y_res  <- resid(lm(Y ~ W1 + W2 + W3, data = d))
+b_fwl  <- coef(lm(y_res ~ -1 + a_res))["a_res"]   # identical to b_full
+\end{verbatim}
+
+\section*{3. Regularization Bias and the Two Pillars of DoubleML}
+When real-world confounding is nonlinear, replacing OLS in one regression with machine learning (random forests, LASSO, boosted trees) introduces two statistical hazards:
+\begin{itemize}
+  \item \textbf{Regularization bias:} Machine learning trades small bias for lower prediction variance, converging at rates near $O_P(n^{-1/4})$ rather than $O_P(n^{-1/2})$. Naive plug-in estimators inherit this $O_P(n^{-1/4})$ bias at first order, invalidating Wald 95\% confidence intervals.
+  \item \textbf{Own-observation overfitting:} Evaluating residuals on the same rows used to fit flexible learners creates spurious correlation between nuisance errors and outcome noise.
+\end{itemize}
+
+\textbf{Chernozhukov et al.\ (2018)} resolve both hazards via:
+\begin{enumerate}
+  \item \textbf{Neyman Orthogonality:} Construct an estimating score $\varphi(O; \theta, \eta)$ whose derivative with respect to nuisance functions $\eta$ vanishes at $\eta_0$:
+  \[
+    \left.\frac{\partial}{\partial \eta} E\bigl[\varphi(O; \theta_0, \eta)\bigr]\right|_{\eta = \eta_0} = 0.
+  \]
+  In the Partially Linear Regression (\texttt{PLR}) model $Y = \theta_0 A + g_0(W) + \varepsilon$, residualizing \emph{both} $A - \hat{m}(W)$ and $Y - \hat{\ell}(W)$ multiplies the two ML estimation errors together: $O_P(n^{-1/4}) \times O_P(n^{-1/4}) = o_P(n^{-1/2})$.
+  \item \textbf{$K$-Fold Cross-Fitting:} Partition the sample into $K$ folds; for each fold $k$, fit $\hat{m}^{(-k)}$ and $\hat{\ell}^{(-k)}$ on the other $K-1$ folds and compute honest out-of-sample residuals on fold $k$.
+\end{enumerate}
+
+\section*{4. The Efficient Influence Function (EIF): DML vs.\ TMLE}
+For the fully nonparametric ATE $\psi_0 = E_W[E(Y\mid A=1,W) - E(Y\mid A=0,W)]$ (allowing arbitrary treatment-effect heterogeneity), the efficient influence function is:
+\[
+  \text{EIF}(O_i) = \left[\frac{A_i}{g(W_i)} - \frac{1-A_i}{1-g(W_i)}\right]\bigl(Y_i - \bar{Q}(A_i, W_i)\bigr) + \bar{Q}(1, W_i) - \bar{Q}(0, W_i) - \psi.
+\]
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.23\textwidth}p{0.35\textwidth}p{0.35\textwidth}@{}}
+\toprule
+\textbf{Attribute} & \textbf{DoubleML (\texttt{DoubleML})} & \textbf{TMLE (\texttt{tmle})} \\
+\midrule
+Tradition & Econometric moment conditions & Biostatistical targeted substitution \\
+Use of EIF & Solves $\frac{1}{n}\sum \text{EIF}_i = 0$ directly (\texttt{IRM}) or residual score (\texttt{PLR}) & Updates $\hat{Q}^0 \mapsto \hat{Q}^*$ on logit scale so EIF score equals $0$ \\
+Parameter bounds & Unconstrained moment solution & Guaranteed inside $[0,1]$ for binary $Y$ \\
+Cross-fitting & Built in ($K$ folds) & Available via \texttt{CV-TMLE} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{5. R Reference Snippet for \texttt{DoubleML}}
+\footnotesize
+\begin{verbatim}
+library(DoubleML); library(mlr3); library(mlr3learners)
+dml_data <- DoubleMLData$new(obs_df, y_col = "Y", d_cols = "A")
+ml_l <- lrn("regr.ranger", num.trees = 200, max.depth = 5)
+ml_m <- lrn("regr.ranger", num.trees = 200, max.depth = 5)
+dml_plr <- DoubleMLPLR$new(dml_data, ml_l = ml_l, ml_m = ml_m, n_folds = 5)
+dml_plr$fit(); dml_plr$summary()
+\end{verbatim}
+\normalsize
+
+\end{document}

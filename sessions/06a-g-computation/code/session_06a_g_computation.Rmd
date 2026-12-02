@@ -1,0 +1,207 @@
+---
+title: "Session 6a: Parametric and Flexible G-Computation (NHEFS)"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(12345)
+```
+
+# Overview and Causal Roadmap Context
+
+In **Causal Roadmap Steps 5 and 6 (`M`)**, once we have specified our causal question (`Step 1`), drawn our DAG (`Step 2`), audited our observed cohort (`Step 3`), and stated our identification assumptions (`Step 4`), we translate $\psi^* = E[Y^1 - Y^0]$ into the observed-data standardization functional:
+
+$$\psi(P_0) = E_W\bigl[E(Y \mid A = 1, W) - E(Y \mid A = 0, W)\bigr].$$
+
+Following Chapter 13 of Hernan and Robins (*Causal Inference: What If*), we analyze the **National Health and Nutrition Examination Survey Data I Epidemiologic Follow-up Study (`NHEFS`)**:
+
+- **Treatment (`qsmk`):** Binary indicator of smoking cessation between 1971 and 1982 (`1` = quit, `0` = continued smoking).
+- **Outcome (`wt82_71`):** Weight change in kilograms between 1971 and 1982 (empirical data).
+- **Baseline confounders ($W$):** `sex`, `race`, `age`, `education`, `smokeintensity`, `smokeyrs`, `exercise`, `active`, and baseline weight `wt71`.
+
+```{r packages}
+library(boot)
+has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+has_me <- requireNamespace("marginaleffects", quietly = TRUE)
+has_sl <- requireNamespace("SuperLearner", quietly = TRUE)
+```
+
+# 1. Load Empirical NHEFS Cohort and Inspect Unadjusted Contrast
+
+```{r load-data}
+nhefs <- read.csv("nhefs.imputed.csv", stringsAsFactors = FALSE)
+cat(sprintf("Loaded NHEFS cohort: n = %d participants (quitters = %d, continuing = %d)\n",
+            nrow(nhefs), sum(nhefs$qsmk == 1), sum(nhefs$qsmk == 0)))
+```
+
+```{r plot-unadjusted}
+if (has_ggplot2) {
+  ggplot2::ggplot(nhefs, ggplot2::aes(x = wt82_71, fill = factor(qsmk, labels = c("Continued (0)", "Quit (1)")))) +
+    ggplot2::geom_density(alpha = 0.3) +
+    ggplot2::labs(
+      title = "Empirical Distribution of 11-Year Weight Change by Smoking Cessation (NHEFS)",
+      x = "Weight change 1971-1982 (kg)",
+      fill = "Smoking status"
+    ) +
+    ggplot2::theme_classic()
+}
+```
+
+Compare the unadjusted conditional expectations $E[Y \mid A = 1]$ and $E[Y \mid A = 0]$ (which reflect baseline differences between quitters and continuing smokers alongside the treatment effect):
+
+```{r naive-means}
+cond_means <- aggregate(wt82_71 ~ qsmk, data = nhefs, FUN = mean)
+print(cond_means)
+naive_diff <- with(nhefs, mean(wt82_71[qsmk == 1]) - mean(wt82_71[qsmk == 0]))
+cat(sprintf("Naive unadjusted difference E[Y|A=1] - E[Y|A=0]: %+.3f kg\n", naive_diff))
+```
+
+# 2. Four-Step Parametric G-Computation
+
+## Step 1: Fit the Conditional Outcome Model $Q(A, W) = E[Y \mid A, W]$
+
+We include quadratic terms for continuous covariates and a treatment-by-smoking-intensity interaction (`qsmk * smokeintensity`):
+
+```{r fit-q}
+q_formula <- wt82_71 ~ qsmk + sex + race + age + I(age^2) +
+  as.factor(education) + smokeintensity + I(smokeintensity^2) +
+  smokeyrs + I(smokeyrs^2) + as.factor(exercise) +
+  as.factor(active) + wt71 + I(wt71^2) + I(qsmk * smokeintensity)
+
+fit_q <- glm(q_formula, data = nhefs)
+summary(fit_q)$coefficients[1:6, ]
+```
+
+Verify calibration on observed treatments $Q(A_i, W_i)$:
+
+```{r qa-check}
+nhefs$Q_A <- predict(fit_q, newdata = nhefs)
+plot(nhefs$wt82_71, nhefs$Q_A,
+     xlab = "Observed weight change (kg)",
+     ylab = "Predicted E[Y | A, W] (kg)",
+     main = "Parametric Q-Model Fitted vs. Observed (NHEFS)")
+abline(0, 1, lty = 2, col = "#950606", lwd = 2)
+```
+
+## Steps 2 and 3: Predict Potential Outcomes $\hat{Y}^1$ and $\hat{Y}^0$
+
+We hold every participant's baseline covariates $W_i$ fixed while setting `qsmk = 1` for all rows, then `qsmk = 0` for all rows:
+
+```{r predict-cf}
+nhefs$Q_1 <- predict(fit_q, newdata = transform(nhefs, qsmk = 1))
+nhefs$Q_0 <- predict(fit_q, newdata = transform(nhefs, qsmk = 0))
+```
+
+## Step 4: Standardize Over $W$ to Estimate ATE, ATT, and ATU
+
+```{r standardize}
+ate_gcomp <- mean(nhefs$Q_1 - nhefs$Q_0)
+att_gcomp <- mean((nhefs$Q_1 - nhefs$Q_0)[nhefs$qsmk == 1])
+atu_gcomp <- mean((nhefs$Q_1 - nhefs$Q_0)[nhefs$qsmk == 0])
+
+cat(sprintf("Parametric G-computation ATE: %+.3f kg\n", ate_gcomp))
+cat(sprintf("Parametric G-computation ATT: %+.3f kg\n", att_gcomp))
+cat(sprintf("Parametric G-computation ATU: %+.3f kg\n", atu_gcomp))
+```
+
+## Equivalence Check: Hernan & Robins Three-Copy Clone Dataset
+
+Chapter 13 of *Causal Inference: What If* stacks three copies of the cohort (`interv = -1` observed, `interv = 0` with `wt82_71 = NA` and `qsmk = 0`, and `interv = 1` with `wt82_71 = NA` and `qsmk = 1`). Because `glm()` drops rows with missing outcomes during fitting while `predict()` scores all rows, this produces the identical G-computation point estimate:
+
+```{r three-copy}
+d_obs <- transform(nhefs, interv = -1)
+d_c0  <- transform(nhefs, interv = 0, qsmk = 0, wt82_71 = NA_real_)
+d_c1  <- transform(nhefs, interv = 1, qsmk = 1, wt82_71 = NA_real_)
+onesample <- rbind(d_obs, d_c0, d_c1)
+
+fit_stack <- glm(q_formula, data = onesample)
+onesample$pred_Y <- predict(fit_stack, newdata = onesample)
+
+cat(sprintf(
+  "Three-copy standardization: E[Y^0] = %.3f, E[Y^1] = %.3f, ATE = %+.3f kg\n",
+  mean(onesample$pred_Y[onesample$interv == 0]),
+  mean(onesample$pred_Y[onesample$interv == 1]),
+  mean(onesample$pred_Y[onesample$interv == 1]) - mean(onesample$pred_Y[onesample$interv == 0])
+))
+```
+
+## Delta-Method Counterfactual Inference via `marginaleffects`
+
+```{r marginaleffects-check}
+if (has_me) {
+  cmp <- marginaleffects::avg_comparisons(fit_q, variables = list(qsmk = 0:1))
+  print(cmp)
+}
+```
+
+# 3. Non-Parametric Bootstrap Confidence Intervals
+
+To propagate uncertainty from both fitting $\hat{Q}$ and sampling $W$, we refit `glm(q_formula, data = d)` on each bootstrap resample `d`:
+
+```{r bootstrap-ci}
+gcomp_boot_stat <- function(data, indices) {
+  d <- data[indices, ]
+  fit <- glm(q_formula, data = d)
+  y1 <- predict(fit, newdata = transform(d, qsmk = 1))
+  y0 <- predict(fit, newdata = transform(d, qsmk = 0))
+  c(
+    EY0 = mean(y0),
+    EY1 = mean(y1),
+    ATE = mean(y1 - y0)
+  )
+}
+
+set.seed(12345)
+boot_results <- boot(data = nhefs, statistic = gcomp_boot_stat, R = 300)
+
+boot_se <- apply(boot_results$t, 2, sd)
+boot_table <- data.frame(
+  Quantity = c("E[Y^0] (No cessation)", "E[Y^1] (Quit smoking)", "ATE = E[Y^1 - Y^0]"),
+  Estimate = round(boot_results$t0, 3),
+  Boot_SE = round(boot_se, 3),
+  CI_Low_95 = round(boot_results$t0 - qnorm(0.975) * boot_se, 3),
+  CI_High_95 = round(boot_results$t0 + qnorm(0.975) * boot_se, 3)
+)
+print(boot_table, row.names = FALSE)
+```
+
+# 4. Flexible G-Computation with `SuperLearner`
+
+Parametric G-computation relies on choosing quadratic and interaction terms by hand. `SuperLearner` uses cross-validation to combine parametric and machine learning learners automatically:
+
+```{r superlearner-gcomp}
+if (has_sl) {
+  sl_libs <- c("SL.glm", "SL.mean")
+  if (requireNamespace("glmnet", quietly = TRUE)) sl_libs <- c(sl_libs, "SL.glmnet")
+  if (requireNamespace("ranger", quietly = TRUE)) sl_libs <- c(sl_libs, "SL.ranger")
+
+  X_aw <- subset(nhefs, select = c(
+    qsmk, sex, race, age, education,
+    smokeintensity, smokeyrs, exercise, active, wt71
+  ))
+
+  set.seed(12345)
+  Q_sl <- SuperLearner::SuperLearner(
+    Y = nhefs$wt82_71,
+    X = X_aw,
+    SL.library = sl_libs,
+    cvControl = list(V = 5L)
+  )
+  print(Q_sl)
+
+  Q1_sl <- as.vector(predict(Q_sl, newdata = transform(X_aw, qsmk = 1))$pred)
+  Q0_sl <- as.vector(predict(Q_sl, newdata = transform(X_aw, qsmk = 0))$pred)
+  ate_sl_gcomp <- mean(Q1_sl - Q0_sl)
+  cat(sprintf("SuperLearner plug-in G-computation ATE: %+.3f kg\n", ate_sl_gcomp))
+} else {
+  cat("Install `SuperLearner` (`install.packages('SuperLearner')`) to run the ensemble section.\n")
+}
+```
+
+> **Methodological Bridge to Session 6b:** While `SuperLearner` reduces parametric misspecification risk, its regularization tunes bias-variance trade-offs for global prediction $E[Y \mid A, W]$ rather than the scalar target $\psi(P_0)$. In Session `6b`, we pair $\hat{Q}(A, W)$ with propensity estimates $\hat{g}(W)$ inside **AIPW** and **TMLE** to achieve double robustness and valid influence-function confidence intervals.

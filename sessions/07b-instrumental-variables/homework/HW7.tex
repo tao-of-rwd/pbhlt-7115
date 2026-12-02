@@ -1,0 +1,108 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={PBHLT 7115 Homework 7: Double Machine Learning and Instrumental Variables}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+
+\title{\textbf{Homework 7: Orthogonal ML (DML) and Instrumental Variables}}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Includes Checkpoint 3 (\texttt{CP3})}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{Part 1: Partialling Out and Double Machine Learning (Session 7a)}
+
+\begin{enumerate}
+  \item \textbf{FWL to DoubleML.} In two or three sentences, explain why replacing ordinary least squares (OLS) with random forests in only an outcome plug-in regression introduces regularization bias, and state the \textbf{two ingredients} that \texttt{DoubleML} uses to achieve valid $\sqrt{n}$-consistent confidence intervals.
+
+  \vspace{2.2cm}
+
+  \item \textbf{Comparing Orthogonal Learners.} Both \texttt{DoubleML} and \texttt{TMLE} rely on the efficient influence function (EIF), yet they belong to distinct estimator classes. Contrast how each uses the EIF and state one setting (such as rare binary outcomes) where \texttt{TMLE}'s substitution property provides a practical advantage.
+
+  \vspace{2.2cm}
+\end{enumerate}
+
+\section*{Part 2: Instrumental Variable Assumptions (Session 7b)}
+
+\begin{enumerate}\setcounter{enumi}{2}
+  \item \textbf{The Four IV Assumptions.} Complete the table below with the four assumptions required for point identification of the Local Average Treatment Effect (\texttt{LATE} / \texttt{CACE}), and state whether each can be tested empirically from observed data.
+
+  \vspace{0.35cm}
+  \begin{center}
+  \small
+  \begin{tabular}{@{}p{0.05\textwidth}p{0.28\textwidth}p{0.27\textwidth}p{0.24\textwidth}@{}}
+  \toprule
+  \textbf{\#} & \textbf{Assumption Name} & \textbf{Formal Statement / DAG Rule} & \textbf{Empirically Testable?} \\
+  \midrule
+  1. & \hrulefill & \hrulefill & \hrulefill \\[0.85cm]
+  2. & \hrulefill & \hrulefill & \hrulefill \\[0.85cm]
+  3. & \hrulefill & \hrulefill & \hrulefill \\[0.85cm]
+  4. & \hrulefill & \hrulefill & \hrulefill \\[0.45cm]
+  \bottomrule
+  \end{tabular}
+  \end{center}
+\end{enumerate}
+
+\newpage
+
+\section*{Part 3: The Wald Estimator and Weak Instruments (Session 7b)}
+
+\begin{enumerate}\setcounter{enumi}{3}
+  \item \textbf{Computing CACE Under One-Sided Noncompliance.} Suppose a cluster-randomized trial assigns clinics to receive a point-of-care diagnostic device ($Z=1$) versus standard care ($Z=0$), with observed uptake $A$ and cardiovascular detection $Y$:
+
+  \begin{center}
+  \begin{tabular}{@{}lcc@{}}
+  \toprule
+  \textbf{Observed Quantity} & $Z = 0$ (Control) & $Z = 1$ (Assigned Device) \\
+  \midrule
+  $P(A = 1 \mid Z)$ (clinic used device) & $0.00$ & $0.60$ \\
+  $P(Y = 1 \mid Z)$ (disease detected) & $0.05$ & $0.08$ \\
+  \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \begin{enumerate}
+    \item Compute the Intention-to-Treat ($\text{ITT}$) effect $E[Y \mid Z=1] - E[Y \mid Z=0]$.
+    \vspace{1.5cm}
+    \item Compute the proportion of compliers $E[A \mid Z=1] - E[A \mid Z=0]$. Why are there zero always-takers in this trial design?
+    \vspace{1.8cm}
+    \item Compute the Wald estimator ($\widehat{\text{CACE}}$) and interpret the resulting number in one precise sentence naming the subgroup to which it applies.
+    \vspace{2.0cm}
+  \end{enumerate}
+
+  \item \textbf{Weak Instrument Stress Check.} Now suppose device uptake in the assigned arm had been only $P(A=1 \mid Z=1) = 0.05$ (5\%) while the observed outcome rates happened to remain $0.05$ and $0.08$.
+  \begin{enumerate}
+    \item Recompute the Wald ratio using $0.05$ in the denominator.
+    \vspace{1.4cm}
+    \item Explain in two sentences why weak instruments ($F < 10$) produce unstable point estimates, wide confidence intervals, and finite-sample bias toward confounded OLS.
+    \vspace{2.0cm}
+  \end{enumerate}
+
+  \item \textbf{Checkpoint 3 (\texttt{CP3}) Confirmation.} Update Steps 4, 5, and 6 of your 8-Step Living Study Record (in \href{https://navigator.tao-rwd.com}{Causal Navigator} or \texttt{causal\_roadmap\_study\_record.md}) and write a two-sentence summary below stating your chosen primary estimator and whether you retained backdoor identification or adopted an IV design.
+
+  \vspace{2.2cm}
+\end{enumerate}
+
+\end{document}

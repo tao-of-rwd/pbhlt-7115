@@ -1,0 +1,98 @@
+---
+title: "Session 8a Supplement: Point-Treatment TMLE for Ordinal Exposures"
+subtitle: "Counterfactual CHD risk across serum iron quintiles (Gruber & van der Laan, 2012)"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 2
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(42)
+```
+
+# Overview
+
+While Session `8a` focuses on longitudinal treatment sequences, clinical exposures are also frequently **ordinal or multi-level** at a single baseline timepoint (for instance, serum iron quintiles $A \in \{1, 2, 3, 4, 5\}$, previewing our Week 16 IMRAD capstone demo). Following Example 2 of Gruber and van der Laan (2012), we decompose a $K$-level exposure into binary indicators $\Delta_a = \mathbb{I}(A = a)$ and estimate each counterfactual risk $E[Y^a]$ via targeted learning.
+
+```{r simulate-ordinal}
+has_tmle    <- requireNamespace("tmle", quietly = TRUE)
+has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+
+set.seed(42)
+n <- 2000L
+AGE    <- runif(n, 30, 80)
+KIDNEY <- rbinom(n, 1, 0.15)
+SEX    <- rbinom(n, 1, 0.5)
+
+A_latent <- 0.5 + 0.01 * AGE - 0.3 * KIDNEY + 0.1 * SEX + rnorm(n)
+breaks_q <- quantile(A_latent, probs = seq(0, 1, length.out = 6))
+A <- as.integer(cut(A_latent, breaks = breaks_q, include.lowest = TRUE))
+
+Y <- rbinom(n, 1, plogis(-3.0 + 0.02 * AGE + 0.5 * KIDNEY - 0.1 * SEX + 0.15 * (A - 3)))
+dat <- data.frame(AGE = AGE, KIDNEY = KIDNEY, SEX = SEX, A = A, Y = Y)
+W <- dat[, c("AGE", "KIDNEY", "SEX")]
+cat(sprintf("Simulated cohort n = %d | Marginal CHD prevalence = %.3f\n", n, mean(Y)))
+```
+
+# Estimate $E[Y^a]$ Across Quintiles $a \in \{1, 2, 3, 4, 5\}$
+
+```{r estimate-quintiles}
+est_rows <- lapply(1:5, function(k) {
+  Delta_k <- as.integer(dat$A == k)
+  if (has_tmle) {
+    fit_k <- tmle::tmle(
+      Y = dat$Y,
+      A = NULL,
+      W = W,
+      Delta = Delta_k,
+      Qform = "Y ~ AGE + KIDNEY + SEX",
+      g.Deltaform = "Delta ~ AGE + KIDNEY + SEX"
+    )
+    psi <- fit_k$estimates$EY1$psi
+    ci  <- fit_k$estimates$EY1$CI
+  } else {
+    # Manual missing-outcome/Delta TMLE fallback in base R
+    g_k <- pmin(pmax(fitted(glm(Delta_k ~ AGE + KIDNEY + SEX, data = dat, family = binomial())), 0.01), 0.99)
+    q_fit <- glm(Y ~ AGE + KIDNEY + SEX, data = dat[Delta_k == 1, ], family = binomial())
+    Q0 <- pmin(pmax(predict(q_fit, newdata = dat, type = "response"), 1e-4), 1 - 1e-4)
+    H_k <- Delta_k / g_k
+    eps <- coef(suppressWarnings(glm(dat$Y ~ -1 + offset(qlogis(Q0)) + H_k,
+                                     subset = (Delta_k == 1), family = binomial())))[1]
+    Q_star <- plogis(qlogis(Q0) + eps * (1 / g_k))
+    psi <- mean(Q_star)
+    eif <- H_k * (dat$Y - Q_star) + Q_star - psi
+    se  <- sd(eif) / sqrt(n)
+    ci  <- c(psi - 1.96 * se, psi + 1.96 * se)
+  }
+  data.frame(Quintile = k, Estimate = psi, Lower_95 = ci[1], Upper_95 = ci[2])
+})
+
+estimates <- do.call(rbind, est_rows)
+print(transform(estimates,
+                Estimate = round(Estimate, 4),
+                Lower_95 = round(Lower_95, 4),
+                Upper_95 = round(Upper_95, 4)), row.names = FALSE)
+```
+
+```{r plot-quintiles, fig.width=7, fig.height=4}
+obs_prev <- mean(dat$Y)
+if (has_ggplot2) {
+  ggplot2::ggplot(estimates, ggplot2::aes(x = Estimate, y = factor(Quintile))) +
+    ggplot2::geom_vline(xintercept = obs_prev, linetype = "dashed", color = "grey50") +
+    ggplot2::geom_errorbarh(ggplot2::aes(xmin = Lower_95, xmax = Upper_95), height = 0.2, linewidth = 0.6) +
+    ggplot2::geom_point(size = 3, color = "#0891B2") +
+    ggplot2::labs(
+      x = "Targeted Estimate of E[Y^a] (Simulated CHD Risk)",
+      y = "Serum Iron Quintile (a)",
+      title = "Simulated Counterfactual CHD Risk Across Serum Iron Quintiles",
+      subtitle = "Point-treatment TMLE with 95% influence-function confidence intervals"
+    ) +
+    ggplot2::theme_minimal(base_size = 12)
+}
+```

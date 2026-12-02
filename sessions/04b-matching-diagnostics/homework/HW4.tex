@@ -1,0 +1,249 @@
+\documentclass[11pt]{amsart}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\geometry{a4paper}
+
+\title{PBHLT 7115: Causal Methods for Public Health}
+\author{Homework 4: PS Matching and Balance Diagnostics}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Overview}
+
+This homework will implement propensity score matching and assess covariate balance using the  Cattaneo birthweight dataset.\footnote{feel free to use $HW4\_template.Rmd$ as a helpful guide.}
+
+\textbf{Dataset:} \texttt{cattaneo2.csv}
+
+\textbf{Research question:} Does maternal smoking during pregnancy affect low birthweight risk?
+
+\begin{itemize}
+    \item Treatment (A): Maternal smoking (\texttt{mbsmoke})
+    \item Outcome (Y): Low birthweight (\texttt{lbweight})
+    \item Confounders (L): Your adjustment set from the DAG
+\end{itemize}
+
+\section{Setup}
+
+Load the required packages and data:
+
+\begin{verbatim}
+library(tidyverse)
+library(MatchIt)
+library(cobalt)
+library(lmtest)
+library(sandwich)
+set.seed(12345)
+
+data <- read.csv("cattaneo2.csv")
+data$mbsmoke.1 <- if_else(data$mbsmoke == "Smoker", 1, 0)
+\end{verbatim}
+
+\newpage
+
+\section{Part 1: Your DAG}
+
+Before estimating causal effects, we need to be explicit about our causal assumptions. Draw a DAG that represents your understanding of the causal relationships between maternal smoking, low birthweight, \emph{and potential confounders}.
+
+\subsection{Draw your DAG}
+
+Start with the exposure and outcome shown below. Add the confounders you believe are relevant:
+
+\vspace{1cm}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=3cm,
+    observed/.style={circle, draw, minimum size=1.2cm, font=\small},
+    confounder/.style={circle, draw, dashed, minimum size=1.2cm, font=\small, text=gray},
+    arrow/.style={->, >=stealth, thick},
+    dashedarrow/.style={->, >=stealth, thick, dashed, gray}
+]
+    % Main nodes
+    \node[observed] (A) {Smoking};
+    \node[observed, right=of A] (Y) {Low BW};
+
+    % Example confounder (placeholder)
+    \node[confounder, above=1.5cm of $(A)!0.5!(Y)$] (L) {?};
+
+    % Main causal arrow
+    \draw[arrow] (A) -- (Y);
+
+    % Dashed arrows from placeholder confounder
+    \draw[dashedarrow] (L) -- (A);
+    \draw[dashedarrow] (L) -- (Y);
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5cm}
+
+\textit{Replace the ``?'' with your confounders. Add as many nodes as needed. }
+
+\vspace{4cm}
+
+\subsection{List your confounders}
+
+Based on your DAG, which variables will you adjust for?
+
+\vspace{3cm}
+
+\subsection{Justify your adjustment set}
+
+In 2-3 sentences, explain why these variables are confounders (i.e., why they affect both smoking and birthweight).
+
+\vspace{4cm}
+
+\newpage
+
+\section{Part 2: Propensity Score Matching}
+
+\subsection{Implement nearest-neighbor matching}
+
+Use the \texttt{MatchIt} package to perform 1:1 nearest-neighbor matching on the propensity score. Use the confounders you identified in your DAG.
+
+\vspace{0.5cm}
+
+Hint:
+\begin{verbatim}
+match.out <- matchit(
+  mbsmoke.1 ~ << your confounders >>,
+  data = data,
+  method = "nearest",
+  ratio = 1
+)
+\end{verbatim}
+
+\vspace{1cm}
+
+\subsection{How many observations were matched vs. excluded?}
+
+Run \texttt{summary(match.out)} and report:
+
+\begin{itemize}
+    \item Number of treated units: \underline{\hspace{3cm}}
+    \item Number of matched controls: \underline{\hspace{3cm}}
+    \item Number of unmatched controls (excluded from analysis): \underline{\hspace{3cm}}
+\end{itemize}
+
+\vspace{0.5cm}
+
+\textbf{A note on MatchIt terminology:} The \texttt{summary()} output distinguishes between ``Unmatched'' and ``Discarded.'' \textit{Unmatched} means controls that didn't get paired with a treated unit; these are excluded from your analysis. \textit{Discarded} refers to observations explicitly excluded \textit{before} matching due to constraints like caliper violations or missing data. In practice, the ``unmatched'' controls are the ones you care about: they won't appear in \texttt{match.data()}.
+
+\vspace{1cm}
+
+\subsection{Who was excluded?}
+
+Examine the jitter plot: \texttt{plot(match.out, type = "jitter", interactive = FALSE)}
+
+
+\vspace{4cm}
+
+\newpage
+
+\section{Part 3: Balance Diagnostics}
+
+\subsection{Create a balance table}
+
+Use \texttt{cobalt} to assess balance before and after matching:
+
+\begin{verbatim}
+bal.tab(match.out, m.threshold = 0.1, un = TRUE)
+\end{verbatim}
+
+Fill in the SMDs (Standardized Mean Differences):
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Variable & SMD Before & SMD After \\
+\midrule
+ & & \\
+ & & \\
+ & & \\
+ & & \\
+ & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1cm}
+
+\subsection{Are all covariates balanced after matching?}\
+
+\vspace{1cm}
+
+Using $|\text{SMD}| < 0.1$, are all covariates balanced? (Yes/No)
+
+\vspace{1cm}
+
+If not, which covariates remain imbalanced?
+
+\vspace{2cm}
+
+\subsection{Create a Love plot}
+
+\begin{verbatim}
+love.plot(match.out, threshold = 0.1, abs = TRUE)
+\end{verbatim}
+
+Attach or describe your Love plot. Does it show good balance?
+
+\vspace{4cm}
+
+\newpage
+
+\section{Part 4: Estimating the Treatment Effect}
+
+\subsection{Extract the matched data and fit the outcome model}
+
+\begin{verbatim}
+md <- match.data(match.out)
+
+matched_model <- glm(lbweight ~ mbsmoke.1,
+                     family = "binomial",
+                     data = md,
+                     weights = weights)
+\end{verbatim}
+
+\subsection{Calculate the matched OR with cluster-robust standard errors}
+
+\begin{verbatim}
+coefs <- coeftest(matched_model, vcov. = vcovCL, cluster = ~subclass)
+matched.OR <- exp(coefs[2, 1])
+
+CI <- exp(coefci(matched_model, vcov. = vcovCL,
+                 cluster = ~subclass, level = 0.95))
+\end{verbatim}
+
+Report your results:
+
+\begin{itemize}
+    \item Matched OR: \underline{\hspace{3cm}}
+    \item 95\% CI: (\underline{\hspace{2cm}}, \underline{\hspace{2cm}})
+\end{itemize}
+
+\vspace{1cm}
+
+\subsection{Why do we need cluster-robust standard errors for matched data?}\
+
+
+
+\vspace{3cm}
+
+\subsection{What estimand does matching estimate?}\
+
+\vspace{1cm}
+
+Circle one: \textbf{ATE} \hspace{1cm} \textbf{ATT} \hspace{1cm} \textbf{ATC}
+
+
+
+\vspace{4cm}
+
+\end{document}

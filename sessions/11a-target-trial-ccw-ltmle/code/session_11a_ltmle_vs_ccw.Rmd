@@ -1,0 +1,319 @@
+---
+title: "Session 11a: Clone-Censor-Weight vs. LTMLE on Synthetic NSCLC"
+subtitle: "Same G-Formula Estimand, Singly Robust IPCW vs. Doubly Robust Targeted Learning"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+```
+
+# Overview
+
+This worked notebook pairs **Clone-Censor-Weighting (CCW)** and **Longitudinal Targeted Minimum Loss-Based Estimation (LTMLE)** on the synthetic Maringe et al. (2020) non-small cell lung cancer (NSCLC) surgery cohort (`maringe_lung.rds`, $n = 200$; see also `synth_Meringe.csv`). Both estimators address the identical Target Trial causal question (Roadmap Step 1):
+
+> What is the effect on 1-year all-cause mortality of initiating surgical resection within a 6-month (180-day) grace window versus receiving no surgery within 6 months?
+
+| Property | CCW (`survivalCCW` / IPCW) | LTMLE (`ltmle`) |
+|---|---|---|
+| **Nuisance models** | Censoring hazard ($g$) only | Iterated outcome ($\bar{Q}_t$) + treatment/censoring ($g_t$) |
+| **Robustness** | Singly robust ($g$ must be correct) | Doubly robust ($\bar{Q}$ or $g$ correct) |
+| **Inference** | Patient-level bootstrap | Analytic influence curve (EIF) |
+| **Data layout** | Counting-process `(t_start, t_stop)` | Discretized wide panel `(A_0, Y_0, ..., A_3, Y_3)` |
+
+**References:**
+
+- [Maringe et al. (2020)](https://academic.oup.com/ije/article/49/5/1719/5835351): Simulated NSCLC cohort and CCW tutorial
+- [Hernan et al. (2024)](https://doi.org/10.1097/EDE.0000000000001808): Structural DAGs for immortal time bias
+- [Lendle et al. (2017)](https://doi.org/10.18637/jss.v081.i01): `ltmle` package in R
+
+```{r packages}
+library(tidyverse)
+library(survival)
+library(survivalCCW)
+library(ltmle)
+
+set.seed(54321)
+```
+
+---
+
+# Step 1: Load Synthetic NSCLC Cohort
+
+```{r load-data}
+d <- readRDS("maringe_lung.rds")
+str(d)
+
+cat("Patients:", nrow(d), "\n")
+cat("Surgeries:", sum(d$surgery), "\n")
+cat("Deaths:", sum(d$death), "\n")
+cat("\nTime to surgery (days, surgical patients):\n")
+summary(d$timetosurgery[d$surgery == 1])
+```
+
+### R 4.5 / `survival >= 3.8` Counting-Process Compatibility Note
+
+When splitting survival timelines manually with `survival::survSplit()`, always pass a `Surv(...) ~ .` formula rather than positional arguments:
+
+```{r survsplit-check}
+d_split_check <- survSplit(
+  Surv(fup_obs, death) ~ .,
+  data  = d,
+  cut   = c(90, 180, 270),
+  start = "Tstart",
+  end   = "fup_obs"
+)
+cat("Counting-process rows across quarterly cuts:", nrow(d_split_check), "\n")
+```
+
+---
+
+# Step 2: Benchmark Naive Cox vs. CCW (182-Day Grace Window)
+
+```{r ccw-benchmark}
+d_ccw <- d %>%
+  mutate(
+    id            = as.character(id),
+    death         = as.integer(death),
+    surgery       = as.integer(surgery),
+    sex           = as.integer(sex),
+    charlson      = as.integer(charlson),
+    perf          = as.integer(perf),
+    stage         = as.integer(stage),
+    emergency     = as.integer(emergency),
+    timetosurgery = as.integer(timetosurgery)
+  ) %>%
+  as.data.frame()
+
+naive_cox <- coxph(Surv(fup_obs, death) ~ surgery, data = d_ccw)
+
+clones <- create_clones(
+  df               = d_ccw,
+  id               = "id",
+  event            = "death",
+  time_to_event    = "fup_obs",
+  exposure         = "surgery",
+  time_to_exposure = "timetosurgery",
+  ced_window       = 365.25 / 2
+)
+clones_long <- cast_clones_to_long(clones)
+clones_w <- generate_ccw(
+  clones_long,
+  predvars = c("age", "sex", "perf", "stage", "deprivation", "charlson", "emergency")
+)
+
+ccw_cox <- coxph(
+  Surv(t_start, t_stop, outcome) ~ clone,
+  data    = clones_w,
+  weights = weight_cox,
+  cluster = id
+)
+
+# Weighted 1-year survival risk difference from CCW Kaplan-Meier curves
+km_1 <- survfit(Surv(t_start, t_stop, outcome) ~ 1,
+                data = clones_w[clones_w$clone == 1, ], weights = weight_cox)
+km_0 <- survfit(Surv(t_start, t_stop, outcome) ~ 1,
+                data = clones_w[clones_w$clone == 0, ], weights = weight_cox)
+ccw_mort_1 <- 1 - km_1$surv[which.min(abs(km_1$time - 365))]
+ccw_mort_0 <- 1 - km_0$surv[which.min(abs(km_0$time - 365))]
+ccw_rd     <- ccw_mort_1 - ccw_mort_0
+
+cat(sprintf("Naive Cox HR (immortal-time biased): %.3f\n", exp(coef(naive_cox))))
+cat(sprintf("CCW IPCW Cox HR:                     %.3f\n", exp(coef(ccw_cox))))
+cat(sprintf("CCW 1-year mortality RD (Surg - Ctrl): %.4f (%.3f vs. %.3f)\n",
+            ccw_rd, ccw_mort_1, ccw_mort_0))
+```
+
+---
+
+# Step 3: Discretize Time Into Wide Panel Format for `ltmle`
+
+`ltmle` operates on discrete time intervals with two absorbing conventions when `survivalOutcome = TRUE`:
+
+1. **Absorbing treatment initiation:** once `A_t = 1` (surgery received), later `A_s = 1`.
+2. **Absorbing mortality:** once `Y_t = 1` (death occurred), later `Y_s = 1`, and subsequent `A_s` nodes become `NA`.
+
+```{r build-wide}
+cuts <- c(0, 90, 180, 270, 365)
+n_intervals <- length(cuts) - 1
+
+baseline_vars <- c("age", "sex", "charlson", "perf", "stage", "deprivation", "emergency")
+wide_data <- d[, baseline_vars]
+
+for (t in 0:(n_intervals - 1)) {
+  t_end <- cuts[t + 2]
+  trt_time <- ifelse(is.na(d$timetosurgery), Inf, d$timetosurgery)
+  wide_data[[paste0("A_", t)]] <- as.integer(trt_time <= t_end)
+  wide_data[[paste0("Y_", t)]] <- as.integer(d$death == 1 & d$fup_obs <= t_end)
+}
+
+for (t in 1:(n_intervals - 1)) {
+  died <- which(wide_data[[paste0("Y_", t - 1)]] == 1)
+  if (length(died) > 0) {
+    wide_data[died, paste0("A_", t)] <- NA
+  }
+}
+
+head(wide_data)
+```
+
+---
+
+# Step 4: Fit Discretized `ltmle`
+
+To match the 6-month (day-180) grace-period regime:
+- Under the **surgery within 6 months** regime, surgery must be initiated by interval 1 (`A_1 = 1`, and stays `1` at intervals 2 and 3). Let us compare constant surgical initiation `(1, 1, 1, 1)` against no surgery `(0, 0, 0, 0)`, as well as a 2-interval grace-window specification.
+
+```{r fit-ltmle}
+A_nodes <- paste0("A_", 0:(n_intervals - 1))
+Y_nodes <- paste0("Y_", 0:(n_intervals - 1))
+
+fit <- ltmle(
+  data            = wide_data,
+  Anodes          = A_nodes,
+  Ynodes          = Y_nodes,
+  survivalOutcome = TRUE,
+  abar            = list(treatment = rep(1, n_intervals),
+                         control   = rep(0, n_intervals)),
+  gbounds         = c(0.01, 0.99)
+)
+
+s <- summary(fit)
+s
+```
+
+```{r extract-estimates}
+mort_surgery   <- s$effect.measures$treatment$estimate
+mort_nosurgery <- s$effect.measures$control$estimate
+ate            <- s$effect.measures$ATE$estimate
+ate_ci         <- s$effect.measures$ATE$CI
+rr             <- s$effect.measures$RR$estimate
+rr_ci          <- s$effect.measures$RR$CI
+
+cat(sprintf("LTMLE 1-year mortality (surgery regime):    %.4f\n", mort_surgery))
+cat(sprintf("LTMLE 1-year mortality (no-surgery regime): %.4f\n", mort_nosurgery))
+cat(sprintf("LTMLE Risk Difference: %.4f (95%% CI: %.4f to %.4f)\n",
+            ate, ate_ci[1], ate_ci[2]))
+cat(sprintf("LTMLE Relative Risk:   %.3f (95%% CI: %.3f to %.3f)\n",
+            rr, rr_ci[1], rr_ci[2]))
+```
+
+---
+
+# Step 5: Two-Interval Grace-Window Sensitivity Check
+
+```{r two-interval}
+d$A1 <- as.integer(d$surgery == 1 & !is.na(d$timetosurgery) & d$timetosurgery <= 90)
+d$A2 <- as.integer(d$surgery == 1 & !is.na(d$timetosurgery) & d$timetosurgery <= 180)
+d$Y  <- as.integer(d$death)
+
+ldata_2int <- d[, c(baseline_vars, "A1", "A2", "Y")]
+
+fit_2int <- ltmle(
+  ldata_2int,
+  Anodes = c("A1", "A2"),
+  Ynodes = "Y",
+  abar   = list(treatment = c(1, 1), control = c(0, 0)),
+  gbounds = c(0.01, 0.99)
+)
+s_2int <- summary(fit_2int)
+rd_2int <- s_2int$effect.measures$ATE$estimate
+ci_2int <- s_2int$effect.measures$ATE$CI
+```
+
+---
+
+# Step 6: Demonstrating Double Robustness Under `g`-Model Misspecification
+
+CCW relies exclusively on its censoring model ($g$). In `ltmle`, even if we deliberately misspecify `gform` to include age alone, the full outcome regression (`Qform`) protects consistency:
+
+```{r double-robustness}
+gform_age_only <- paste0("A_", 0:(n_intervals - 1), " ~ age")
+
+fit_wrong_g <- ltmle(
+  data            = wide_data,
+  Anodes          = A_nodes,
+  Ynodes          = Y_nodes,
+  survivalOutcome = TRUE,
+  abar            = list(treatment = rep(1, n_intervals),
+                         control   = rep(0, n_intervals)),
+  gform           = gform_age_only,
+  gbounds         = c(0.01, 0.99)
+)
+s_wrong_g <- summary(fit_wrong_g)
+rd_wrong_g <- s_wrong_g$effect.measures$ATE$estimate
+ci_wrong_g <- s_wrong_g$effect.measures$ATE$CI
+
+cat(sprintf("Full Q + Full g LTMLE RD:      %.4f\n", ate))
+cat(sprintf("Full Q + Age-Only g LTMLE RD:  %.4f\n", rd_wrong_g))
+```
+
+---
+
+# Step 7: Optional Baseline `survtmle` Contrast (Why Time-Varying Structure Matters)
+
+If `survtmle` is installed, treating `surgery` as a baseline exposure adjusts for baseline covariates (`L_0`) while leaving post-baseline immortal time intact:
+
+```{r survtmle-optional}
+rd_surv_str <- "Not run (survtmle optional)"
+if (requireNamespace("survtmle", quietly = TRUE)) {
+  library(survtmle)
+  adj_vars <- d[, c("age", "sex", "charlson", "perf", "stage")]
+  max_event <- floor(max(d$fup_obs[d$death == 1]))
+  fit_surv <- survtmle(
+    ftime      = d$fup_obs,
+    ftype      = d$death,
+    trt        = d$surgery,
+    adjustVars = adj_vars,
+    t0         = max_event,
+    glm.ftime  = "trt + age + sex + charlson + perf + stage",
+    glm.ctime  = "trt + age + sex + charlson + perf + stage",
+    glm.trt    = "age + sex + charlson + perf + stage",
+    method     = "hazard",
+    verbose    = FALSE
+  )
+  m0 <- fit_surv$est["0 1", 1]
+  m1 <- fit_surv$est["1 1", 1]
+  v_rd <- fit_surv$var["1 1", "1 1"] + fit_surv$var["0 1", "0 1"] - 2 * fit_surv$var["0 1", "1 1"]
+  rd_s <- m1 - m0
+  ci_s <- rd_s + c(-1.96, 1.96) * sqrt(v_rd)
+  rd_surv_str <- sprintf("RD = %.3f (%.3f, %.3f)", rd_s, ci_s[1], ci_s[2])
+}
+```
+
+---
+
+# Summary Table
+
+```{r summary-table}
+summary_tbl <- tibble(
+  Estimator = c(
+    "Naive Cox (future-looking surgery label)",
+    "CCW (IPCW 182-day grace period)",
+    "LTMLE (4 quarterly intervals, Q + g)",
+    "LTMLE (2 grace intervals, Q + g)",
+    "LTMLE (misspecified age-only g, full Q)",
+    "Baseline survtmle (ignores grace-period timing)"
+  ),
+  `1-Year Contrast` = c(
+    sprintf("HR = %.3f", exp(coef(naive_cox))),
+    sprintf("HR = %.3f | KM RD = %.3f", exp(coef(ccw_cox)), ccw_rd),
+    sprintf("RD = %.3f (%.3f, %.3f)", ate, ate_ci[1], ate_ci[2]),
+    sprintf("RD = %.3f (%.3f, %.3f)", rd_2int, ci_2int[1], ci_2int[2]),
+    sprintf("RD = %.3f (%.3f, %.3f)", rd_wrong_g, ci_wrong_g[1], ci_wrong_g[2]),
+    rd_surv_str
+  ),
+  `Immortal Time Removed` = c("No", "Yes", "Yes", "Yes", "Yes", "No"),
+  `Double Robustness`     = c("No", "No (g only)", "Yes", "Yes", "Yes (saved by Q)", "Baseline only")
+)
+
+knitr::kable(summary_tbl, caption = "Comparison of Naive, CCW, and Targeted Learning Estimators on Synthetic NSCLC")
+```

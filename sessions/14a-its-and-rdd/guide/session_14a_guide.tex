@@ -1,0 +1,129 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, booktabs, hyperref, enumitem, xcolor, graphicx, fancyhdr}
+
+\pagestyle{fancy}
+\fancyhead[L]{\IfFileExists{../slides/images/U_Logo.png}{\includegraphics[height=0.35cm]{../slides/images/U_Logo.png}\hspace{0.2cm}}{}\small PBHLT 7115}
+\fancyhead[R]{\small Session 14a Study Guide}
+\fancyfoot[C]{\thepage}
+
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{rddred}{RGB}{190, 0, 0}
+
+\title{Study Guide: Session 14a \\ \Large Interrupted Time Series and Regression Discontinuity Design}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+
+\begin{document}
+\maketitle
+
+\section{Overview and Causal Roadmap Placement}
+
+Session 14a introduces two quasi-experimental designs that exploit structural breaks along Steps 3 to 6 of the 8-step Causal Roadmap (\url{https://navigator.tao-rwd.com}). \textbf{Interrupted Time Series (ITS)} tests whether an outcome series shifts in level or slope at a calendar break $t^*$. \textbf{Regression Discontinuity Design (RDD)} identifies a local causal effect by comparing units just above and just below an institutional threshold $c$ on a continuous running variable $X_i$. Both fit segmented lines around a cutoff; their identification assumptions differ sharply because calendar time exposes every unit simultaneously, whereas a score threshold compares contemporaneous individuals near $c$.
+
+\section{Interrupted Time Series (ITS)}
+
+\subsection{Segmented Regression Model}
+
+\[
+Y_t = \beta_0 + \beta_1 \, t + \beta_2 \, D_t + \beta_3 \, (t - t^*) \, D_t + \epsilon_t
+\]
+
+where $D_t = \mathbf{1}[t \geq t^*]$. The counterfactual trajectory extrapolates the pre-break trend: $\hat{Y}_t^{\mathrm{cf}} = \hat{\beta}_0 + \hat{\beta}_1 \, t$.
+
+\begin{center}
+\begin{tabular}{lp{9cm}}
+\toprule
+\textbf{Parameter} & \textbf{Interpretation} \\
+\midrule
+$\beta_1$ & Pre-interruption slope per unit of time \\
+$\beta_2$ & \textbf{Immediate level shift} at interruption $t^*$ \\
+$\beta_3$ & \textbf{Post-interruption slope change} relative to $\beta_1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Identification Threats and Serial Correlation}
+
+\begin{enumerate}[nosep]
+  \item \textbf{History (concurrent shocks):} Another policy, seasonal surge, or shock occurs at $t^*$.
+  \item \textbf{Maturation:} Nonlinear secular drift mimics a break under a linear pre-trend model.
+  \item \textbf{Instrumentation:} Coding, surveillance definitions, or reporting participation shift at $t^*$.
+  \item \textbf{Autocorrelation:} Consecutive time points correlate positively, making naive OLS standard errors artificially small. Model AR(1) dependence with \texttt{nlme::gls()}:
+\end{enumerate}
+
+\begin{verbatim}
+its_ols <- lm(Y ~ time + post + time_since, data = df)
+its_ar1 <- nlme::gls(Y ~ time + post + time_since, data = df,
+                     correlation = nlme::corAR1(form = ~ time))
+\end{verbatim}
+
+\section{Regression Discontinuity Design (RDD)}
+
+\subsection{Target Estimands and Local Linear Specification}
+
+Under continuity of conditional potential-outcome expectations $E[Y_i(1) \mid X_i = x]$ and $E[Y_i(0) \mid X_i = x]$ at $x = c$, the sharp RDD estimand is the local average treatment effect at the cutoff:
+\[
+\tau_{\mathrm{SRDD}} = E[Y_i(1) - Y_i(0) \mid X_i = c] = \lim_{x \to c^+} E[Y_i \mid X_i = x] \;-\; \lim_{x \to c^-} E[Y_i \mid X_i = x]
+\]
+
+Within bandwidth $h$ ($|X_i - c| \le h$), local linear regression estimates $\tau$ via:
+\[
+Y_i = \beta_0 + \beta_1 (X_i - c) + \tau \, D_i + \beta_2 (X_i - c) D_i + \epsilon_i, \qquad D_i = \mathbf{1}[X_i \geq c]
+\]
+
+\subsection{Sharp vs.\ Fuzzy RDD}
+
+\begin{center}
+\begin{tabular}{lp{5.2cm}p{5.2cm}}
+\toprule
+& \textbf{Sharp RDD} & \textbf{Fuzzy RDD} \\
+\midrule
+Assignment & Deterministic: $D_i = \mathbf{1}[X_i \geq c]$ & Probabilistic jump in $P(D_i = 1 \mid X_i)$ at $c$ \\
+Target estimand & $E[Y_i(1)-Y_i(0) \mid X_i = c]$ & Cutoff complier LATE via local IV ratio \\
+Estimation & Local polynomial regression & Wald ratio of outcome jump to uptake jump \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Fuzzy estimator:
+\[
+\tau_{\mathrm{FRDD}} = \frac{\lim_{x \to c^+} E[Y \mid X = x] - \lim_{x \to c^-} E[Y \mid X = x]}{\lim_{x \to c^+} E[D \mid X = x] - \lim_{x \to c^-} E[D \mid X = x]}
+\]
+In Greene et al.\ (2022, \textit{Vaccine: X}, doi:10.1016/j.jvacx.2021.100134), New York City age-65 COVID-19 vaccine eligibility created a fuzzy discontinuity ($\sim 15\%$ hospitalization reduction, empirical RR $= 0.85$, 95\% CI: $0.74$ to $0.97$).
+
+\subsection{Assumptions, Bandwidths, and R Workflow}
+
+\begin{enumerate}[nosep]
+  \item \textbf{Continuity:} Conditional potential outcomes pass smoothly through $c$ absent treatment.
+  \item \textbf{No precise manipulation:} Units cannot sort across $c$; check running-variable bunching with \texttt{rddensity}.
+  \item \textbf{No compound treatment:} No co-incident policy shares the exact threshold $c$ (for example, check Medicare at age 65).
+\end{enumerate}
+
+\textbf{Bandwidth} $h$ balances local comparability (narrow $h$, lower bias, higher variance) against sample size (wide $h$, lower variance, higher curvature bias).
+
+\begin{verbatim}
+rd_fit <- rdrobust::rdrobust(y = df$Y, x = df$X, c = 65)
+rdrobust::rdplot(y = df$Y, x = df$X, c = 65)
+dens_check <- rddensity::rddensity(X = df$X, c = 65)
+\end{verbatim}
+
+\section{ITS vs.\ RDD Comparison}
+
+\begin{center}
+\begin{tabular}{p{3.5cm}p{4.8cm}p{4.8cm}}
+\toprule
+& \textbf{\textcolor{itsblue}{ITS}} & \textbf{\textcolor{rddred}{RDD}} \\
+\midrule
+Cutoff dimension & Point in calendar time $t^*$ & Threshold $c$ on score $X_i$ \\
+Cutoff provenance & Policy date or analyst choice & Institutional assignment rule \\
+Comparison group & Same series pre vs.\ post $t^*$ & Contemporaneous units near $c$ \\
+Primary threat & Concurrent shock at $t^*$ & Sorting or compound policy at $c$ \\
+Internal validity & Moderate & High (local to $X_i = c$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Next:} Session 14b adds untreated comparison groups over time via Difference-in-Differences (DiD) and dynamic event studies.
+
+\end{document}

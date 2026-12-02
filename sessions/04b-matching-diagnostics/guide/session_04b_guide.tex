@@ -1,0 +1,133 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+
+\definecolor{qdmq}{HTML}{950606}
+\definecolor{qdmd}{HTML}{0891B2}
+\definecolor{qdmm}{HTML}{008F5D}
+\definecolor{accent}{HTML}{E07020}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{PBHLT 7115 $\cdot$ Session 04b Study Guide}
+\rhead{Matching \& Balance Diagnostics}
+\cfoot{\thepage}
+
+\newtcolorbox{keybox}[1]{
+  colback=teal!4!white,
+  colframe=qdmd,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\newtcolorbox{cautionbox}[1]{
+  colback=red!4!white,
+  colframe=qdmq,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\title{\textbf{Session 04b Study Guide}\\[0.35em]
+\large Propensity Score Matching, Estimand Drift, and Outcome-Blind Balance Diagnostics}
+\author{PBHLT 7115: Causal Methods in Public Health $\cdot$ University of Utah}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Where Session 04b Sits on the 8-Step Causal Roadmap}
+
+In \href{https://navigator.tao-rwd.com}{Causal Navigator}, propensity score matching and balance diagnostics span three connected steps before you ever touch outcome regression results:
+\begin{itemize}[nosep]
+  \item \textbf{Step 4 (\texttt{D}, Assess Identifiability):} Evaluate common support (positivity) and verify whether conditioning via weights or matching achieves empirical covariate balance across $W$.
+  \item \textbf{Step 5 (\texttt{M}, Define Statistical Estimand):} Verify which population your matching scheme actually targets: the population Average Treatment Effect ($\text{ATE} = E[Y^1 - Y^0]$) or the Average Treatment Effect on the Treated ($\text{ATT} = E[Y^1 - Y^0 \mid A = 1]$).
+  \item \textbf{Step 6 (\texttt{M}, Choose Estimator):} Pair the matched or weighted design with appropriate cluster-robust or survey-robust variance estimation.
+\end{itemize}
+
+\begin{keybox}{Rubin's Outcome-Blind Design Principle (Rubin, 2001)}
+Propensity score modeling, caliper selection, weight stabilization, and covariate balance checks use only $(A, W)$ and leave the outcome $Y$ untouched. Iterating on propensity specifications until covariates balance mimics the baseline table check of a randomized trial without $p$-hacking the treatment effect.
+\end{keybox}
+
+\section{Weighting vs.\ Matching: Two Routes to Covariate Balance}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{p{0.22\textwidth}p{0.35\textwidth}p{0.35\textwidth}}
+\toprule
+\textbf{Dimension} & \textbf{Inverse Probability Weighting (04a)} & \textbf{Propensity Score Matching (04b)} \\
+\midrule
+Sample retention & Retains all $N$ observations (unless trimmed) & Pairs treated units to similar controls; prunes unmatched controls \\
+Default causal target & Population \textbf{ATE} ($E[Y^1 - Y^0]$; or ATT with SMR weights) & \textbf{ATT} ($E[Y^1 - Y^0 \mid A=1]$) under 1:$k$ matching without caliper drops \\
+Positivity failure mode & Extreme weights ($1/\hat{e}(W) \gg 10$) inflate variance & Tight calipers drop high-propensity treated units (\textbf{estimand drift}) \\
+Variance estimation & Survey sandwich SEs (\texttt{survey::svyglm}) or bootstrap & Pair/subclass cluster-robust SEs (\texttt{sandwich::vcovCL}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Estimands Under Matching: ATE, ATT, and Estimand Drift}
+
+When 1:1 nearest-neighbor matching pairs every treated individual ($N_1 = 864$ smokers in \texttt{cattaneo2.csv}) with one control having a similar propensity score and discards the remaining $2{,}914$ controls, the matched sample mirrors the covariate distribution of the \textbf{treated} group. Consequently, comparing outcomes in the matched dataset targets the \textbf{ATT}:
+\[
+  \psi_{\text{ATT}} = E[Y^1 - Y^0 \mid A = 1].
+\]
+When treatment effects vary across baseline covariates (effect heterogeneity), $\psi_{\text{ATT}} \neq \psi_{\text{ATE}}$.
+
+\begin{cautionbox}{Caliper Pruning and Estimand Drift}
+Adding a caliper (for example, \texttt{caliper = 0.1} standard deviations of the logit propensity score) prevents poor matches when overlap is thin. However, if treated units lack close control matches and are dropped, the resulting sample represents neither the full population (ATE) nor all treated patients (ATT); instead it estimates an \textbf{ overlap / feasible-match subpopulation effect} (often called \emph{estimand drift}). Always report how many treated units were pruned and characterize their baseline profile!
+\end{cautionbox}
+
+\section{Standardized Mean Differences (SMDs) and Love Plots}
+
+Hypothesis test $p$-values in a ``Table 1'' conflate covariate balance with sample size: pruning $60\%$ of the dataset raises $p$-values simply by shrinking $N$. Instead, evaluate balance using scale-free \textbf{Standardized Mean Differences (SMDs)} and variance ratios in \texttt{cobalt}:
+\[
+  \text{SMD} = \frac{\bar{W}_1 - \bar{W}_0}{\sqrt{(s_1^2 + s_0^2)/2}} \quad \text{(for ATE; for ATT, \texttt{cobalt} standardizes by treated SD } s_1 \text{)}.
+\]
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Target threshold:} $|\text{SMD}| < 0.10$ on every confounder (and squared terms / key interactions), alongside continuous variance ratios near $1.0$ (typically within $[0.8, 1.25]$).
+  \item \textbf{Love plots (\texttt{cobalt::love.plot()}):} Display unadjusted vs.\ adjusted SMDs across all covariates simultaneously, allowing direct visual comparison of nearest-neighbor matching, caliper matching, and IPW on a single axis.
+\end{itemize}
+
+\section{King \& Nielsen (2019): Why Propensity Score Matching Needs Care}
+
+King and Nielsen (\emph{Political Analysis}, 2019) showed that 1:1 propensity score matching approximates a \emph{completely randomized} design rather than a \emph{fully blocked} design. Once scalar propensity scores are balanced, aggressive pruning on $\hat{e}(W)$ can sometimes pair two individuals who have identical scalar $\hat{e}(W_i) = \hat{e}(W_j)$ yet opposite individual covariates (e.g., an older married mother paired with a younger unmarried mother), worsening multivariate covariate distance (the ``propensity score paradox'').
+
+\textbf{Practical remedies in R (\texttt{MatchIt} and \texttt{WeightIt}):}
+\begin{enumerate}[nosep]
+  \item Always verify balance on \emph{every individual covariate} in \texttt{cobalt::bal.tab()}, never on $\hat{e}(W)$ alone.
+  \item Compare propensity matching against Mahalanobis distance matching (\texttt{distance = "mahalanobis"}), Coarsened Exact Matching (\texttt{method = "cem"}), full matching (\texttt{method = "full"}), or stabilized IPW / doubly robust TMLE (Week 6).
+  \item Account for matched-pair dependence in outcome regressions via subclass cluster-robust standard errors: \texttt{lmtest::coeftest(fit, vcov. = sandwich::vcovCL, cluster = \textasciitilde{}subclass)}.
+\end{enumerate}
+
+\section{Core R Workflow Reference}
+
+\begin{verbatim}
+library(MatchIt); library(WeightIt); library(cobalt); library(sandwich); library(lmtest)
+
+# 1. Nearest-neighbor vs. caliper ATT matching
+m_nn  <- matchit(mbsmoke_num ~ mage + medu + factor(fbaby) + factor(mmarried) + factor(prenatal1),
+                 data = d, method = "nearest", estimand = "ATT")
+m_cal <- matchit(mbsmoke_num ~ mage + medu + factor(fbaby) + factor(mmarried) + factor(prenatal1),
+                 data = d, method = "nearest", caliper = 0.05, estimand = "ATT")
+
+# 2. Unified balance audit across Matching and IPW
+w_att <- weightit(mbsmoke_num ~ mage + medu + factor(fbaby) + factor(mmarried) + factor(prenatal1),
+                  data = d, method = "glm", estimand = "ATT")
+bal.tab(m_nn, stats = c("m", "v"), thresholds = c(m = 0.1, v = 2), un = TRUE)
+love.plot(m_nn, threshold = 0.1, abs = TRUE, var.order = "unadjusted")
+
+# 3. Outcome estimation with pair-clustered sandwich SEs
+md  <- match.data(m_nn)
+fit <- glm(lbweight ~ mbsmoke_num, data = md, family = binomial(), weights = weights)
+coeftest(fit, vcov. = vcovCL, cluster = ~subclass)
+\end{verbatim}
+
+\end{document}

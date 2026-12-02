@@ -1,0 +1,255 @@
+---
+title: "Session 14a: Interrupted Time Series and Regression Discontinuity in R"
+subtitle: "PBHLT 7115: Causal Methods in Public Health"
+author: "Andy Wilson · University of Utah"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: cosmo
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 9, fig.height = 6)
+
+library(tidyverse)
+library(nlme)
+library(rdrobust)
+library(rddensity)
+```
+
+# Part 1: Interrupted Time Series (ITS)
+
+## Broadcast Episode Ratings Over Time
+
+We examine episode-level IMDb ratings for *The Simpsons* (`simpsons_episodes.csv`) with a hypothesized structural break at the **Season 8/9 boundary**.
+
+```{r load-simpsons}
+simpsons <- read_csv("simpsons_episodes.csv", show_col_types = FALSE) %>%
+  arrange(number_in_series) %>%
+  filter(!is.na(imdb_rating)) %>%
+  mutate(
+    episode = row_number(),
+    post = ifelse(season >= 9, 1, 0),
+    cutpoint = min(episode[season == 9]),
+    time_since = ifelse(post == 1, episode - cutpoint, 0)
+  ) %>%
+  as.data.frame()
+```
+
+```{r simpsons-scatter, fig.height=5}
+cutpoint <- unique(simpsons$cutpoint)
+
+ggplot(simpsons, aes(x = episode, y = imdb_rating, color = factor(post))) +
+  geom_point(alpha = 0.5, size = 1.5) +
+  geom_vline(xintercept = cutpoint, linetype = "dashed",
+             color = "goldenrod", linewidth = 1) +
+  scale_color_manual(values = c("0" = "#4169E1", "1" = "#BE0000"),
+                     labels = c("Seasons 1 to 8", "Seasons 9+")) +
+  annotate("text", x = cutpoint + 5, y = 9,
+           label = "Season 8/9\nBoundary",
+           fontface = "bold", color = "goldenrod", hjust = 0) +
+  labs(title = "The Simpsons: Episode IMDb Ratings Over Broadcast Order",
+       x = "Episode Number", y = "IMDb Rating", color = "Era") +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "bottom")
+```
+
+## Segmented Regression Specification
+
+$$Y_t = \beta_0 + \beta_1 \cdot t + \beta_2 \cdot D_t + \beta_3 \cdot (t - t^*) \cdot D_t + \varepsilon_t$$
+
+where $D_t = \mathbf{1}[t \geq t^*]$ and $t^*$ is the interruption index.
+
+- $\beta_1$: pre-interruption slope
+- $\beta_2$: immediate level shift at $t^*$
+- $\beta_3$: post-interruption slope change
+
+Start with ordinary least squares:
+
+```{r its-ols}
+its_ols <- lm(imdb_rating ~ episode + post + time_since, data = simpsons)
+summary(its_ols)
+```
+
+## Accounting for Serial Correlation
+
+Standard OLS assumes independent residuals, whereas consecutive episodes correlate across time, shrinking naive standard errors. Fitting generalized least squares (`nlme::gls`) with an AR(1) correlation structure accounts for first-order serial dependence:
+
+```{r its-ar1}
+its_ar1 <- gls(imdb_rating ~ episode + post + time_since,
+               data = simpsons,
+               correlation = corAR1(form = ~ episode))
+summary(its_ar1)
+```
+
+Compare the `Phi` estimate and widened standard errors in `its_ar1` against `its_ols`.
+
+---
+
+# Part 2: Regression Discontinuity Design (RDD)
+
+## Descriptive Context from Public NYC Surveillance Data
+
+Greene et al. (2022, *Vaccine: X*, doi:10.1016/j.jvacx.2021.100134) evaluated New York City's early-2021 age-65 COVID-19 vaccine eligibility rule using single-year age records. Public NYC surveillance files (`weekly-hosp-rate-age.csv`) report 10-year age bands, which illustrate age-graded hospitalization trajectories while showing why coarse bins cannot support a local polynomial fit right at birthday 65:
+
+```{r nyc-descriptive, fig.height=4.8}
+nyc_hosp <- read_csv("weekly-hosp-rate-age.csv", show_col_types = FALSE) %>%
+  mutate(week_date = as.Date(week_ending, format = "%m/%d/%Y")) %>%
+  filter(week_date >= as.Date("2020-11-01"), week_date <= as.Date("2021-05-01")) %>%
+  select(week_date, `Ages 55-64` = age_55_64, `Ages 65-74` = age_65_74, `Ages 75+` = age_75up) %>%
+  pivot_longer(-week_date, names_to = "age_band", values_to = "hosp_rate")
+
+ggplot(nyc_hosp, aes(x = week_date, y = hosp_rate, color = age_band)) +
+  geom_line(linewidth = 1) +
+  geom_vline(xintercept = as.Date("2021-01-12"), linetype = "dashed", color = "#DAA520") +
+  annotate("text", x = as.Date("2021-01-15"), y = max(nyc_hosp$hosp_rate, na.rm = TRUE) * 0.92,
+           label = "Age 65+ eligibility window", hjust = 0, color = "#9a7008", fontface = "bold", size = 3.5) +
+  scale_color_manual(values = c("Ages 55-64" = "#4169E1", "Ages 65-74" = "#BE0000", "Ages 75+" = "#6b6258")) +
+  labs(title = "Public NYC Weekly COVID-19 Hospitalization Rates by Coarse Age Band",
+       subtitle = "Public surveillance context (10-year bins); local RDD requires exact age near 65",
+       x = "Week Ending", y = "Hospitalizations per 100,000", color = NULL) +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "bottom")
+```
+
+## Base-R Structural Simulation: Exact-Age Cohort
+
+In a sharp RDD, treatment assignment follows a deterministic threshold rule $D_i = \mathbf{1}[X_i \geq c]$, identifying:
+
+$$\tau_{\mathrm{SRDD}} = \lim_{x \to c^+} E[Y_i \mid X_i = x] \;-\; \lim_{x \to c^-} E[Y_i \mid X_i = x]$$
+
+To practice `rdrobust` and `rddensity` where exact oracle truth is known, we generate a synthetic cohort ($N = 25,000$) with exact continuous age $X_i \in [45, 85]$ and a **true causal risk reduction of $-0.04$** ($4$ percentage points) at age $65$:
+
+```{r dgp}
+set.seed(42)
+n_patients <- 25000
+
+rd_data <- tibble(age = runif(n_patients, 45, 85)) %>%
+  mutate(
+    eligible = ifelse(age >= 65, 1, 0),
+    y0_prob = pmin(pmax(0.05 + 0.002 * (age - 45) + rnorm(n_patients, 0, 0.01), 0.001), 0.999),
+    y1_prob = pmin(pmax(y0_prob - 0.04, 0.001), 0.999),
+    risk = ifelse(eligible == 1, y1_prob, y0_prob),
+    hospitalized = rbinom(n_patients, 1, risk)
+  )
+
+oracle_cutoff_late <- -0.04
+```
+
+## Estimate the Cutoff LATE with `rdrobust`
+
+```{r rdrobust-model}
+rd_model <- rdrobust(y = rd_data$hospitalized, x = rd_data$age, c = 65)
+summary(rd_model)
+```
+
+## Visualize the Discontinuity
+
+```{r rdplot, fig.height=5}
+rdplot(y = rd_data$hospitalized, x = rd_data$age, c = 65,
+       title = "Simulated RDD: Vaccine Eligibility at Age 65",
+       x.label = "Age (years)", y.label = "Hospitalization Probability")
+```
+
+Custom `ggplot2` view showing single-year binned means and local linear fits inside the MSE-optimal bandwidth:
+
+```{r rdd-ggplot, fig.height=5.5, fig.width=9}
+rd_binned <- rd_data %>%
+  mutate(age_bin = floor(age)) %>%
+  group_by(age_bin) %>%
+  summarise(hosp_rate = mean(hospitalized), n = n(),
+            eligible = first(eligible), .groups = "drop")
+
+bw <- rd_model$bws[1, 1]
+rd_local <- rd_data %>% filter(abs(age - 65) <= bw)
+
+ggplot() +
+  annotate("rect", xmin = 65 - bw, xmax = 65 + bw,
+           ymin = -Inf, ymax = Inf, fill = "#783C96", alpha = 0.06) +
+  geom_point(data = rd_binned,
+             aes(x = age_bin + 0.5, y = hosp_rate, color = factor(eligible)),
+             size = 2.5, alpha = 0.75) +
+  geom_smooth(data = filter(rd_local, age < 65),
+              aes(x = age, y = hospitalized), method = "lm",
+              color = "#4169E1", fill = "#4169E1", alpha = 0.15, linewidth = 1.2) +
+  geom_smooth(data = filter(rd_local, age >= 65),
+              aes(x = age, y = hospitalized), method = "lm",
+              color = "#BE0000", fill = "#BE0000", alpha = 0.15, linewidth = 1.2) +
+  geom_vline(xintercept = 65, linetype = "dashed", color = "#DAA520", linewidth = 1) +
+  annotate("text", x = 65.5, y = max(rd_binned$hosp_rate) * 0.95,
+           label = "Cutoff: Age 65", hjust = 0,
+           fontface = "bold", color = "#DAA520", size = 3.5) +
+  annotate("text", x = 65 - bw + 0.5, y = max(rd_binned$hosp_rate) * 0.85,
+           label = paste0("MSE bandwidth: ", round(bw, 1), " yrs"),
+           hjust = 0, color = "#783C96", size = 3, fontface = "italic") +
+  scale_color_manual(values = c("0" = "#4169E1", "1" = "#BE0000"),
+                     labels = c("Below 65", "65+")) +
+  labs(title = "Synthetic RDD Cohort: Age-65 Eligibility Threshold",
+       subtitle = paste0("Simulated cohort (N = ", format(nrow(rd_data), big.mark = ","),
+                         "). Oracle effect = ", oracle_cutoff_late,
+                         "; rdrobust estimate = ", round(rd_model$coef[1], 4)),
+       x = "Age (years)", y = "Hospitalization Rate (1-year bins)", color = NULL) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "bottom",
+        plot.subtitle = element_text(color = "#555555", size = 11))
+```
+
+## McCrary Manipulation Diagnostic (`rddensity`)
+
+```{r mccrary}
+density_test <- rddensity(rd_data$age, c = 65)
+summary(density_test)
+```
+
+A large p-value confirms smooth running-variable density across age 65, consistent with absence of precise age manipulation.
+
+## Bandwidth Sensitivity Profile
+
+```{r bandwidth-sensitivity}
+bandwidths <- c(3, 5, 8, 10, 15, 20)
+bw_results <- map_dfr(bandwidths, function(h) {
+  m <- rdrobust(y = rd_data$hospitalized, x = rd_data$age, c = 65, h = h)
+  tibble(bandwidth = h, estimate = m$coef[1],
+         ci_lower = m$ci[3, 1], ci_upper = m$ci[3, 2],
+         n_left = m$N_h[1], n_right = m$N_h[2])
+})
+
+bw_results %>% knitr::kable(digits = 4, caption = "Synthetic RDD estimates across candidate bandwidths (robust 95% CIs)")
+```
+
+```{r bw-plot, fig.height=4}
+ggplot(bw_results, aes(x = bandwidth, y = estimate)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = ci_lower, ymax = ci_upper), width = 0.5) +
+  geom_hline(yintercept = -0.04, linetype = "dashed", color = "#228B22", linewidth = 0.8) +
+  annotate("text", x = 17.5, y = -0.034, label = "Simulated oracle (-0.04)",
+           color = "#228B22", fontface = "italic", size = 3.5) +
+  geom_hline(yintercept = 0, linetype = "dotted", color = "gray50") +
+  labs(title = "Estimated Cutoff LATE Across Candidate Bandwidths",
+       x = "Bandwidth h (years around age 65)", y = "Estimated LATE") +
+  theme_minimal(base_size = 14)
+```
+
+---
+
+# Part 3: ITS vs. RDD Summary
+
+| Dimension | Interrupted Time Series (ITS) | Regression Discontinuity (RDD) |
+|---|---|---|
+| **Cutoff axis** | Calendar time ($t^*$) | Individual score ($X_i = c$) |
+| **Cutoff provenance** | Policy date or analyst choice | Institutional eligibility rule |
+| **Comparison units** | Same series before vs. after $t^*$ | Contemporaneous units just below vs. above $c$ |
+| **Core Step 4 assumption** | No concurrent shock at $t^*$ | Potential-outcome continuity and no sorting at $c$ |
+| **Internal validity** | Moderate | High (local to $X_i = c$) |
+
+---
+
+# References
+
+1. Greene SK, Levin-Rector A, McGibbon E, et al. Reduced COVID-19 hospitalizations among New York City residents following age-based SARS-CoV-2 vaccine eligibility: Evidence from a regression discontinuity design. *Vaccine: X*. 2022;10:100134. doi:10.1016/j.jvacx.2021.100134.
+2. Cattaneo MD, Idrobo N, Titiunik R. *A Practical Introduction to Regression Discontinuity Designs: Foundations*. Cambridge University Press; 2019.
+3. Bernal JL, Cummins S, Gasparrini A. Interrupted time series regression for the evaluation of public health interventions: a tutorial. *International Journal of Epidemiology*. 2017;46(1):348-355.

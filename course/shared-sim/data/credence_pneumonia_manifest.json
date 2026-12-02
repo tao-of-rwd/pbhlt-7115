@@ -1,0 +1,127 @@
+{
+  "benchmark_name": "pbhlt7115_credence_pneumonia_v1",
+  "framework": "Credence semi-synthetic tabular VAE + structural DGP (https://github.com/andystats/causally-credible)",
+  "seed": 20270215,
+  "n": 2000,
+  "tau_0": 5.0,
+  "lambda": 1.35,
+  "rho": 0.45,
+  "observed_columns": [
+    "id",
+    "age",
+    "female",
+    "copd",
+    "prior_pneumonia",
+    "prior_vax",
+    "comorbidity_count",
+    "baseline_frailty",
+    "vax",
+    "hospitalized",
+    "recovery_score"
+  ],
+  "oracle_columns": [
+    "id",
+    "y0",
+    "y1",
+    "ite",
+    "hosp_p0",
+    "hosp_p1",
+    "hosp_y0",
+    "hosp_y1",
+    "hosp_ite",
+    "ps_true",
+    "ps_measured",
+    "u"
+  ],
+  "prognostic_weights": {
+    "age": 0.24,
+    "female": -0.04,
+    "copd": 0.2,
+    "prior_pneumonia": 0.22,
+    "prior_vax": 0.12,
+    "comorbidity_count": 0.18,
+    "baseline_frailty": 0.26
+  },
+  "primary_regime_with_hidden_u": {
+    "observed_file": "credence_pneumonia_observed.csv",
+    "oracle_file": "credence_pneumonia_oracle_truth.csv",
+    "n": 2000,
+    "tau_0": 5.0,
+    "heterogeneity": 0.15,
+    "lambda": 1.35,
+    "rho": 0.45,
+    "p_treat_target": 0.48,
+    "treated_fraction": 0.468,
+    "ps_true_min": 0.0326,
+    "ps_true_max": 0.996,
+    "pct_extreme_ps_005_095": 0.04,
+    "true_ate_recovery_score": 4.9835,
+    "naive_diff_recovery_score": -2.2374,
+    "true_rd_hospitalized_model": -0.0675,
+    "true_rd_hospitalized_sample": -0.0595,
+    "naive_rd_hospitalized": 0.0766
+  },
+  "companion_regime_measured_only": {
+    "observed_file": "credence_pneumonia_measured_only_observed.csv",
+    "oracle_file": "credence_pneumonia_measured_only_oracle_truth.csv",
+    "n": 2000,
+    "tau_0": 5.0,
+    "heterogeneity": 0.15,
+    "lambda": 1.35,
+    "rho": 0.0,
+    "p_treat_target": 0.48,
+    "treated_fraction": 0.468,
+    "ps_true_min": 0.0647,
+    "ps_true_max": 0.9882,
+    "pct_extreme_ps_005_095": 0.0335,
+    "true_ate_recovery_score": 4.9835,
+    "naive_diff_recovery_score": -1.4489,
+    "true_rd_hospitalized_model": -0.0668,
+    "true_rd_hospitalized_sample": -0.0615,
+    "naive_rd_hospitalized": 0.0607
+  },
+  "covariate_fidelity_summary": {
+    "n_reference_holdout": 1000,
+    "n_synthetic": 2000,
+    "median_smd": 0.0274,
+    "max_smd": 0.0792,
+    "median_ks": 0.03,
+    "max_ks": 0.0415,
+    "discriminator_5fold_auc": 0.5273,
+    "per_feature_smd": {
+      "age": 0.0448,
+      "female": 0.009,
+      "copd": 0.0712,
+      "prior_pneumonia": 0.0274,
+      "prior_vax": 0.007,
+      "comorbidity_count": 0.0792,
+      "baseline_frailty": 0.0195
+    },
+    "per_feature_ks": {
+      "age": 0.0415,
+      "female": 0.0045,
+      "copd": 0.03,
+      "prior_pneumonia": 0.012,
+      "prior_vax": 0.0035,
+      "comorbidity_count": 0.032,
+      "baseline_frailty": 0.033
+    }
+  },
+  "vae_training_tail": [
+    {
+      "epoch": 88,
+      "recon_loss": 0.94,
+      "kl_loss": 3.9214
+    },
+    {
+      "epoch": 89,
+      "recon_loss": 0.9363,
+      "kl_loss": 3.8999
+    },
+    {
+      "epoch": 90,
+      "recon_loss": 0.949,
+      "kl_loss": 3.9307
+    }
+  ]
+}

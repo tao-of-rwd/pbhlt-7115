@@ -1,0 +1,270 @@
+---
+title: "Base-R Structural Models & Credence Semi-Synthetic Simulation Lab"
+subtitle: "PBHLT 7115: Session 02b"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 7.8, fig.height = 4.6)
+
+library(dplyr)
+library(tibble)
+library(ggplot2)
+library(dagitty)
+library(knitr)
+
+scm_candidates <- c(
+  "../../../course/shared-sim/base_r_scm.R",
+  "course/shared-sim/base_r_scm.R"
+)
+scm_path <- scm_candidates[file.exists(scm_candidates)][1]
+if (is.na(scm_path)) {
+  stop("Cannot locate course/shared-sim/base_r_scm.R")
+}
+source(scm_path)
+
+theme_set(theme_minimal(base_size = 12))
+```
+
+# Lab Architecture: Two Complementary Simulation Worlds
+
+Simulation is our causal laboratory because we hold the ground-truth counterfactuals $(Y_i^0, Y_i^1)$. Today we pair two complementary tools from `course/shared-sim/`:
+
+1. **Explicit Base-R Structural Causal Models (`simulate_point_scm()` + `intervene_scm()`):** Every structural equation is written out in a few lines of base R so you can trace direct effects, mediated pathways, and collider traps directly.
+2. **Credence Semi-Synthetic Clinical Benchmarks (`load_credence_benchmark()` + `evaluate_against_oracle()`):** Following Parikh et al. (ICML 2022) and `causally-credible` (`https://github.com/andystats/causally-credible`), a minibatch Tabular Variational Autoencoder learns realistic clinical covariate correlations without seeing outcomes, while an explicit structural DGP plants ground-truth treatment effects and seals $(Y^0, Y^1, \text{ITE}, p_{\text{true}}, U)$ inside `credence_pneumonia_oracle_truth.csv`.
+
+# Part 1: Explicit Base-R SCM with Confounding, Mediation, and a Collider
+
+We simulate $n = 2{,}500$ synthetic patients where treatment $A$ has a $+5.0$ direct effect on recovery $Y$ and lowers `inflammation` by $3.0$ units (yielding an additional $+4.5$ mediated benefit, for a total causal ATE of $+9.5$ units). Baseline `age`, `comorbidity`, `female`, and `biomarker` confound $A \rightarrow Y$, while `follow_up_referral` is a downstream collider affected by both $A$ and $Y$.
+
+```{r part1-base-scm}
+scm <- simulate_point_scm(
+  n = 2500L,
+  seed = 2027L,
+  tau_direct = 5.0,
+  lambda = 1.25,
+  rho = 0.0,
+  nonlinearity = TRUE,
+  include_mediator = TRUE
+)
+
+obs_scm <- scm$observed
+head(obs_scm)
+
+# Compute exact oracle counterfactuals via Pearl's do() intervention
+cf_a1 <- intervene_scm(scm, set_A = 1L)
+cf_a0 <- intervene_scm(scm, set_A = 0L)
+oracle_total_ate <- mean(cf_a1$Y - cf_a0$Y)
+
+cat(sprintf("Oracle E[Y | do(A=1)] - E[Y | do(A=0)]: %.3f (Direct = 5.000, Indirect = 4.500)\n", oracle_total_ate))
+```
+
+```{r part1-compare-models}
+m_naive <- coef(lm(Y ~ A, data = obs_scm))[["A"]]
+m_backdoor <- coef(lm(Y ~ A + poly(age, 2) * comorbidity + female + biomarker, data = obs_scm))[["A"]]
+m_mediator <- coef(lm(Y ~ A + poly(age, 2) * comorbidity + female + biomarker + inflammation, data = obs_scm))[["A"]]
+m_collider <- coef(lm(Y ~ A + poly(age, 2) * comorbidity + female + biomarker + follow_up_referral, data = obs_scm))[["A"]]
+
+tibble(
+  Estimator = c(
+    "1. Naive unadjusted: Y ~ A",
+    "2. Valid backdoor adjustment: Y ~ A + W",
+    "3. Overadjusted for mediator: Y ~ A + W + inflammation",
+    "4. Conditioned on collider: Y ~ A + W + follow_up_referral"
+  ),
+  Estimate = c(m_naive, m_backdoor, m_mediator, m_collider),
+  Oracle_Total_ATE = oracle_total_ate,
+  Bias = Estimate - oracle_total_ate
+) %>%
+  kable(digits = 3, caption = "Simulated Base-R SCM: Effect of Conditioning Choices on Total Effect Recovery")
+```
+
+# Part 2: Credence Semi-Synthetic Cohort (`observed.csv` vs. Sealed `oracle_truth.csv`)
+
+Now we work as real-world analysts: we load **only** the analyst-visible observed cohorts (`include_oracle = FALSE`) for two parallel regimes generated on the **exact same 2,000 Credence-sampled respiratory patients**:
+
+- **Regime A (`measured_only`, $\rho = 0.00$):** Strong confounding by indication through measured clinical covariates ($\lambda = 1.35$), zero unmeasured confounding.
+- **Regime B (`primary`, $\rho = 0.45$):** Identical measured confounding ($\lambda = 1.35$) *plus* unmeasured clinical instability $U$ affecting both vaccination and outcomes.
+
+```{r load-credence-blind}
+bench_clean_blind <- load_credence_benchmark(regime = "measured_only", include_oracle = FALSE)
+bench_main_blind <- load_credence_benchmark(regime = "primary", include_oracle = FALSE)
+
+cat("Analyst-visible columns in credence_pneumonia_observed.csv:\n")
+print(names(bench_main_blind$observed))
+cat("Is oracle slot sealed during estimation?", is.null(bench_main_blind$oracle), "\n")
+
+if (!is.null(bench_main_blind$manifest$covariate_fidelity_summary)) {
+  fid <- bench_main_blind$manifest$covariate_fidelity_summary
+  cat(sprintf(
+    "Credence VAE out-of-sample realism: median SMD = %.4f, max SMD = %.4f, 5-fold discriminator AUROC = %.4f\n",
+    fid$median_smd, fid$max_smd, fid$discriminator_5fold_auc
+  ))
+}
+```
+
+## 2.1 Fit Outcome-Blind Propensity Diagnostics and Candidate Estimators
+
+Before touching the sealed oracle file, we write a clean helper computing three standard point-treatment contrasts on analyst-visible columns:
+
+1. **Naive difference in means**
+2. **Standardized outcome regression (G-computation)** allowing treatment-by-risk heterogeneity and age nonlinearity
+3. **Stabilized Inverse Probability Weighting (Hajek IPW)**
+
+```{r fit-credence-estimators}
+fit_analyst_suite <- function(df) {
+  # 1. Naive contrasts
+  naive_rec <- with(df, mean(recovery_score[vax == 1L]) - mean(recovery_score[vax == 0L]))
+  naive_hosp <- with(df, mean(hospitalized[vax == 1L]) - mean(hospitalized[vax == 0L]))
+
+  # 2. Standardized outcome regression (G-computation)
+  q_rec <- lm(
+    recovery_score ~ vax * (age + I((pmax(age - 70, 0) / 10)^2) + female + copd * baseline_frailty +
+      prior_pneumonia + prior_vax + comorbidity_count),
+    data = df
+  )
+  df1 <- mutate(df, vax = 1L)
+  df0 <- mutate(df, vax = 0L)
+  gcomp_rec <- mean(predict(q_rec, newdata = df1) - predict(q_rec, newdata = df0))
+
+  q_hosp <- glm(
+    hospitalized ~ vax + age + I((pmax(age - 70, 0) / 10)^2) + female + copd * baseline_frailty +
+      prior_pneumonia + prior_vax + comorbidity_count,
+    data = df,
+    family = binomial()
+  )
+  gcomp_hosp <- mean(predict(q_hosp, newdata = df1, type = "response") -
+    predict(q_hosp, newdata = df0, type = "response"))
+
+  # 3. Stabilized Hajek IPW
+  g_fit <- glm(
+    vax ~ age + I((pmax(age - 70, 0) / 10)^2) + female + copd * baseline_frailty +
+      prior_pneumonia + prior_vax + comorbidity_count,
+    data = df,
+    family = binomial()
+  )
+  ps_hat <- pmin(pmax(predict(g_fit, type = "response"), 0.02), 0.98)
+  w1 <- df$vax / ps_hat
+  w0 <- (1 - df$vax) / (1 - ps_hat)
+  ipw_rec <- sum(w1 * df$recovery_score) / sum(w1) - sum(w0 * df$recovery_score) / sum(w0)
+  ipw_hosp <- sum(w1 * df$hospitalized) / sum(w1) - sum(w0 * df$hospitalized) / sum(w0)
+
+  list(
+    recovery = c(Naive = naive_rec, G_Computation_W = gcomp_rec, Hajek_IPW_W = ipw_rec),
+    hospitalized = c(Naive = naive_hosp, G_Computation_W = gcomp_hosp, Hajek_IPW_W = ipw_hosp),
+    ps_hat = ps_hat
+  )
+}
+
+est_clean <- fit_analyst_suite(bench_clean_blind$observed)
+est_main <- fit_analyst_suite(bench_main_blind$observed)
+```
+
+## 2.2 Unseal `oracle_truth.csv` and Quantify the Causal Gap
+
+Now we unseal `credence_pneumonia_oracle_truth.csv` (`include_oracle = TRUE`) and call `evaluate_against_oracle()`. In Regime B ($\rho = 0.45$), we also perform the **oracle diagnostic check** from `causally-credible`: appending the latent confounder `u` to the regression adjustment set to confirm that the residual bias was driven specifically by the unmeasured backdoor path $A \leftarrow U \rightarrow Y$.
+
+```{r unseal-and-evaluate, fig.width=8.0, fig.height=4.8}
+oracle_clean <- load_credence_benchmark(regime = "measured_only", include_oracle = TRUE)$oracle
+oracle_main <- load_credence_benchmark(regime = "primary", include_oracle = TRUE)$oracle
+
+# Oracle check adding latent u in Regime B
+df_with_u <- cbind(bench_main_blind$observed, u = oracle_main$u)
+q_rec_oracle_u <- lm(
+  recovery_score ~ vax * (age + I((pmax(age - 70, 0) / 10)^2) + female + copd * baseline_frailty +
+    prior_pneumonia + prior_vax + comorbidity_count) + u,
+  data = df_with_u
+)
+gcomp_rec_xu <- mean(
+  predict(q_rec_oracle_u, newdata = mutate(df_with_u, vax = 1L)) -
+    predict(q_rec_oracle_u, newdata = mutate(df_with_u, vax = 0L))
+)
+
+score_clean_rec <- evaluate_against_oracle(est_clean$recovery, oracle_clean, outcome = "recovery_score") %>%
+  mutate(Regime = "Regime A: Measured Only (rho = 0.00)")
+
+score_main_rec <- evaluate_against_oracle(
+  c(est_main$recovery, Oracle_Check_W_plus_U = gcomp_rec_xu),
+  oracle_main,
+  outcome = "recovery_score"
+) %>%
+  mutate(Regime = "Regime B: Measured + Hidden U (rho = 0.45)")
+
+combined_rec <- bind_rows(score_clean_rec, score_main_rec) %>%
+  select(Regime, estimator, estimate, oracle_truth, bias, abs_error)
+
+kable(
+  combined_rec,
+  digits = 3,
+  caption = "Credence 30-Day Recovery Score Benchmark (n = 2,000): Measured vs. Hidden Confounding"
+)
+
+score_hosp <- bind_rows(
+  evaluate_against_oracle(est_clean$hospitalized, oracle_clean, outcome = "hospitalized") %>%
+    mutate(Regime = "Regime A (rho = 0.00)"),
+  evaluate_against_oracle(est_main$hospitalized, oracle_main, outcome = "hospitalized") %>%
+    mutate(Regime = "Regime B (rho = 0.45)")
+) %>%
+  select(Regime, estimator, estimate, oracle_truth, bias)
+
+kable(
+  score_hosp,
+  digits = 4,
+  caption = "Credence 1-Year Hospitalization Risk Difference: Resolving the Pneumonia Vaccine Paradox"
+)
+
+ggplot(combined_rec, aes(x = estimator, y = estimate, color = Regime)) +
+  geom_hline(yintercept = mean(oracle_main$ite), linetype = "dashed", color = "#008f5d", linewidth = 0.9) +
+  geom_hline(yintercept = 0, linetype = "dotted", color = "#6b6258") +
+  geom_point(position = position_dodge(width = 0.45), size = 3.6) +
+  coord_flip() +
+  scale_color_manual(values = c("#0891b2", "#950606")) +
+  labs(
+    title = "Credence Benchmark Evaluation Against Sealed Oracle ATE",
+    subtitle = "Green dashed line: true cohort ATE (+4.98 recovery points). Naive estimates have the wrong sign.",
+    x = NULL,
+    y = "Estimated Effect on 30-Day Recovery Score",
+    color = NULL
+  ) +
+  theme(legend.position = "bottom")
+```
+
+# Part 3: Markov Equivalence Demo in R (Bridging to the Interactive Sandbox)
+
+Why can causal discovery algorithms not simply read the right adjustment set off `credence_pneumonia_observed.csv`? Even on three Gaussian variables with zero unmeasured confounding, a **confounding fork** ($X \leftarrow Z \rightarrow Y$) and a **mediation chain** ($X \rightarrow Z \rightarrow Y$) produce virtually identical sample correlation and partial-correlation matrices!
+
+```{r markov-equivalence-check}
+set.seed(7115)
+n_eq <- 6000L
+
+# World 1: Confounding Fork (Z -> X, Z -> Y; true causal effect of X on Y is 0, MUST adjust for Z)
+Z_f <- rnorm(n_eq)
+X_f <- 0.8 * Z_f + rnorm(n_eq, sd = sqrt(1 - 0.64))
+Y_f <- 0.8 * Z_f + rnorm(n_eq, sd = sqrt(1 - 0.64))
+
+# World 2: Mediation Chain (X -> Z -> Y; true causal effect of X on Y is 0.64, MUST NOT adjust for Z)
+X_c <- rnorm(n_eq)
+Z_c <- 0.8 * X_c + rnorm(n_eq, sd = sqrt(1 - 0.64))
+Y_c <- 0.8 * Z_c + rnorm(n_eq, sd = sqrt(1 - 0.64))
+
+tibble(
+  Observable_Statistic = c(
+    "Marginal cor(X, Z)",
+    "Marginal cor(Z, Y)",
+    "Marginal cor(X, Y)",
+    "Partial slope of Y on X given Z"
+  ),
+  World_1_Fork = c(cor(X_f, Z_f), cor(Z_f, Y_f), cor(X_f, Y_f), coef(lm(Y_f ~ X_f + Z_f))[["X_f"]]),
+  World_2_Chain = c(cor(X_c, Z_c), cor(Z_c, Y_c), cor(X_c, Y_c), coef(lm(Y_c ~ X_c + Z_c))[["X_c"]]),
+  True_Causal_ATE_Fork_vs_Chain = c(NA, NA, 0.00, 0.64)
+) %>%
+  kable(digits = 3, caption = "Observational Indistinguishability Inside a Markov Equivalence Class")
+```
+
+Next, open [`../viz/causal-discovery-visualization.html`](../viz/causal-discovery-visualization.html) in your web browser to explore Markov equivalence classes, inject unmeasured confounding $U$, and watch constraint- and score-based causal discovery fail where domain-informed DAGs succeed.

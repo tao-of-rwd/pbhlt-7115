@@ -1,0 +1,133 @@
+---
+title: "Homework 11 Starter Companion: Immortal Time Bias and CCW"
+subtitle: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Overview
+
+Use this R Markdown template alongside `HW11.pdf` to run the synthetic NSCLC survival analyses (`synth_Meringe.csv`, $n = 200$ synthetic patients adapted from Maringe et al., 2020) and write your own conceptual interpretations in Sections 1.3 and 2.5.
+
+```{r load-data}
+library(survival)
+d <- read.csv("synth_Meringe.csv")
+str(d)
+```
+
+### Data Cleaning
+
+Two synthetic records with `surgery = 1` have an observed death date earlier than their generated `timetosurgery` draw; recode those impossible post-death operations prior to analysis.
+
+```{r data-clean}
+fix <- which(d$surgery == 1 & !is.na(d$timetosurgery) &
+               d$fup_obs < d$timetosurgery)
+cat("Patients recoded:", length(fix), "\n")
+d$surgery[fix] <- 0L
+d$timetosurgery[fix] <- NA
+```
+
+---
+
+# Part 1: The Naive Analysis
+
+### 1.1 Crude 1-Year Mortality Proportions
+
+```{r naive-rates}
+table(surgery = d$surgery, death = d$death)
+tapply(d$death, d$surgery, mean)
+```
+
+### 1.2 Naive Cox Model
+
+```{r naive-cox}
+naive_fit <- coxph(Surv(fup_obs, death) ~ surgery, data = d)
+summary(naive_fit)
+
+naive_hr <- exp(coef(naive_fit))
+cat("\nNaive HR:", round(naive_hr, 4), "\n")
+```
+
+### 1.3 Structural Bias Diagnosis (Your Response)
+
+*Prompt:* Explain why this naive hazard ratio is structurally biased even if baseline covariates are added to the Cox model. Which panel from Hernan et al. (2024), Panel A (selection bias) or Panel B (misclassification bias), describes this setup, and what collider path is opened?
+
+> **Your answer:** *(Replace this placeholder with your explanation.)*
+
+---
+
+# Part 2: Clone-Censor-Weight (CCW)
+
+### 2.1 Prepare Column Types
+
+```{r ccw-prep}
+library(survivalCCW)
+
+d$id            <- as.character(seq_len(nrow(d)))
+d$death         <- as.integer(d$death)
+d$surgery       <- as.integer(d$surgery)
+d$sex           <- as.integer(d$sex)
+d$charlson      <- as.integer(d$charlson)
+d$perf          <- as.integer(d$perf)
+d$stage         <- as.integer(d$stage)
+d$timetosurgery <- as.integer(d$timetosurgery)
+```
+
+### 2.2 Clone at Time Zero (180-Day Grace Period)
+
+```{r ccw-clone}
+clones <- create_clones(
+  df               = d,
+  id               = "id",
+  event            = "death",
+  time_to_event    = "fup_obs",
+  exposure         = "surgery",
+  time_to_exposure = "timetosurgery",
+  ced_window       = 180
+)
+
+cat("Rows in clones:", nrow(clones), "\n")
+```
+
+### 2.3 Cast to Counting-Process Format
+
+```{r ccw-long}
+clones_long <- cast_clones_to_long(clones)
+cat("Rows in clones_long:", nrow(clones_long), "\n")
+```
+
+### 2.4 Compute IPCW Weights and Fit Weighted Cox Model
+
+```{r ccw-estimate}
+ccw_covs <- c("age", "sex", "perf", "stage", "deprivation", "charlson")
+clones_weighted <- generate_ccw(clones_long, predvars = ccw_covs)
+summary(clones_weighted$weight_cox)
+
+ccw_model <- coxph(
+  Surv(t_start, t_stop, outcome) ~ clone,
+  data    = clones_weighted,
+  weights = weight_cox,
+  cluster = id
+)
+summary(ccw_model)
+
+ccw_hr <- exp(coef(ccw_model))
+ccw_se <- summary(ccw_model)$coefficients[, "robust se"]
+ccw_ci <- exp(coef(ccw_model) + c(-1.96, 1.96) * ccw_se)
+cat("\nCCW HR:", round(ccw_hr, 4), "  Robust 95% CI:", round(ccw_ci, 4), "\n")
+```
+
+### 2.5 Conceptual Synthesis (Your Response)
+
+*Prompt:* Explain in 3 to 5 sentences: (a) how baseline cloning and protocol censoring remove immortal time, (b) what bias IPCW corrects after censoring, and (c) what statistical protection `LTMLE` adds over CCW when targeting the same 1-year survival contrast.
+
+> **Your answer:** *(Replace this placeholder with your synthesis.)*

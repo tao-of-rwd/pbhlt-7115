@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clone-Censor-Weight: An Interactive Tutorial</title>
+
+<!-- React 18 (development for error messages) -->
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.0/babel.min.js"></script>
+
+<!-- KaTeX -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Source+Sans+3:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+
+<style>
+:root {
+  --bg: #faf8f5;
+  --navy: #0a1628;
+  --ink: #1a1a1a;
+  --soft: #5a5a5a;
+  --muted: #8a8a8a;
+  --orange: #e07020;
+  --orange-light: #fff3eb;
+  --purple: #783C96;
+  --purple-light: #f3ebfa;
+  --blue: #4682B4;
+  --blue-light: #eaf2f8;
+  --green: #008f5d;
+  --green-light: #e6f7f0;
+  --red: #BE0000;
+  --red-light: #fce8e8;
+  --teal: #0F6E56;
+  --serif: 'Playfair Display', Georgia, serif;
+  --sans: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'Fira Code', Consolas, monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: var(--sans); color: var(--ink); background: var(--bg);
+  line-height: 1.65; overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; top:-15%; right:-8%;
+  width:500px; height:500px; border-radius:50%;
+  background:radial-gradient(circle,rgba(70,130,180,0.12),transparent 70%);
+  filter:blur(80px); pointer-events:none; z-index:0;
+}
+.container { max-width:880px; margin:0 auto; padding:0 24px; position:relative; z-index:1; }
+section { margin-bottom:56px; }
+
+h1 { font-family:var(--serif); font-size:2.4rem; font-weight:800; color:var(--navy); line-height:1.2; }
+h2 { font-family:var(--serif); font-size:1.65rem; font-weight:700; color:var(--navy); margin-bottom:8px; }
+h3 { font-size:1.15rem; font-weight:700; color:var(--navy); margin-bottom:6px; }
+h4 { font-size:0.95rem; font-weight:600; color:var(--soft); margin-bottom:4px; }
+.part-label {
+  font-family:var(--mono); font-size:0.72rem; font-weight:500;
+  color:var(--orange); text-transform:uppercase; letter-spacing:0.15em; margin-bottom:4px;
+}
+p { margin-bottom:12px; color:var(--soft); }
+p.lead { font-size:1.08rem; color:var(--ink); }
+strong { color:var(--ink); }
+a { color:var(--orange); text-decoration:none; }
+
+.glass {
+  background:linear-gradient(135deg,rgba(255,255,255,0.92) 0%,rgba(255,255,255,0.72) 100%);
+  backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.6);
+  border-radius:14px; padding:28px 32px; margin-bottom:20px;
+  box-shadow:0 4px 6px -1px rgba(0,0,0,0.06);
+}
+.hero {
+  background:linear-gradient(135deg,var(--navy) 0%,#1a2d4a 60%,var(--orange) 150%);
+  color:white; padding:56px 40px 48px; border-radius:18px; margin:32px 0 48px;
+  position:relative; overflow:hidden;
+}
+.hero::before {
+  content:''; position:absolute; top:-40px; right:-40px;
+  width:280px; height:280px; border-radius:50%;
+  background:rgba(56,198,255,0.12); filter:blur(60px);
+}
+.hero h1 { color:white; margin-bottom:12px; }
+.hero .subtitle { color:rgba(255,255,255,0.75); font-size:1.1rem; margin-bottom:0; }
+.hero .course-line {
+  font-size:0.78rem; color:rgba(255,255,255,0.5); margin-top:20px;
+  font-family:var(--mono); letter-spacing:0.05em;
+}
+
+.metric-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:14px; margin:16px 0; }
+.metric {
+  background:white; border:1px solid #eee; border-radius:10px; padding:14px 16px; text-align:center;
+}
+.metric-value { font-size:1.6rem; font-weight:800; color:var(--navy); line-height:1.2; }
+.metric-value.orange { color:var(--orange); }
+.metric-value.purple { color:var(--purple); }
+.metric-value.green { color:var(--green); }
+.metric-value.red { color:var(--red); }
+.metric-value.blue { color:var(--blue); }
+.metric-label { font-size:0.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-top:2px; }
+
+.insight {
+  border-left:4px solid var(--orange); background:var(--orange-light);
+  padding:16px 20px; border-radius:0 10px 10px 0; margin:16px 0;
+}
+.insight p { color:#7a4a20; margin-bottom:0; }
+.alert-red {
+  border-left:4px solid var(--red); background:var(--red-light);
+  padding:16px 20px; border-radius:0 10px 10px 0; margin:16px 0;
+}
+.alert-red p { color:#6b1a1a; margin-bottom:0; }
+.callout-green {
+  border-left:4px solid var(--green); background:var(--green-light);
+  padding:16px 20px; border-radius:0 10px 10px 0; margin:16px 0;
+}
+.callout-green p { color:#1a5c3a; margin-bottom:0; }
+.callout-purple {
+  border-left:4px solid var(--purple); background:var(--purple-light);
+  padding:16px 20px; border-radius:0 10px 10px 0; margin:16px 0;
+}
+.callout-purple p { color:#4a2366; margin-bottom:0; }
+
+.math-block {
+  background:white; border:1px solid #e8e8e8; border-radius:10px;
+  padding:18px 24px; margin:16px 0; text-align:center; overflow-x:auto;
+}
+.math-label {
+  font-family:var(--mono); font-size:0.7rem; color:var(--muted);
+  text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px;
+}
+
+details.reveal {
+  border:1px solid #e0e0e0; border-radius:10px; margin:14px 0; overflow:hidden;
+}
+details.reveal summary {
+  padding:12px 18px; cursor:pointer; font-weight:600; font-size:0.9rem;
+  color:var(--navy); background:rgba(255,255,255,0.6); list-style:none;
+}
+details.reveal summary::before { content:'+ '; color:var(--orange); font-weight:700; }
+details.reveal[open] summary::before { content:'- '; }
+details.reveal .reveal-body { padding:16px 20px; background:white; border-top:1px solid #eee; }
+
+.code-block {
+  background:#1e1e2e; color:#cdd6f4; padding:18px 22px; border-radius:10px;
+  font-family:var(--mono); font-size:0.82rem; line-height:1.6; overflow-x:auto; margin:12px 0;
+  white-space:pre-wrap;
+}
+.code-block .cm { color:#6c7086; }
+.code-block .fn { color:#89b4fa; }
+.code-block .st { color:#a6e3a1; }
+code {
+  font-family:var(--mono); font-size:0.88em; background:#f0ede8;
+  padding:2px 6px; border-radius:4px; color:var(--navy);
+}
+
+.clone-diagram { display:flex; flex-direction:column; align-items:center; gap:8px; margin:20px 0; }
+.clone-source {
+  background:#f0ede8; border:2px solid var(--muted); border-radius:10px;
+  padding:12px 28px; font-weight:600; color:var(--navy);
+}
+.clone-arrow { font-size:1.4rem; color:var(--muted); }
+.clone-targets { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; }
+.clone-target {
+  border-radius:10px; padding:14px 22px; font-weight:600; text-align:center; min-width:200px;
+}
+.clone-target.surgery { background:var(--purple-light); border:2px solid var(--purple); color:var(--purple); }
+.clone-target.control { background:var(--blue-light); border:2px solid var(--blue); color:var(--blue); }
+.clone-target small { display:block; font-weight:400; font-size:0.82rem; margin-top:4px; opacity:0.8; }
+
+.algo-box { background:white; border:1px solid #e0e0e0; border-radius:12px; padding:20px 24px; margin:16px 0; }
+.algo-step { display:flex; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.algo-step:last-child { margin-bottom:0; }
+.algo-num {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:26px; height:26px; border-radius:50%; background:var(--orange);
+  color:white; font-weight:700; font-size:0.78rem; flex-shrink:0;
+}
+.algo-text { color:var(--soft); padding-top:2px; }
+.algo-text strong { color:var(--ink); }
+
+.comparison-table { width:100%; border-collapse:collapse; margin:16px 0; font-size:0.92rem; }
+.comparison-table th {
+  background:var(--navy); color:white; padding:10px 16px; text-align:left; font-weight:600;
+}
+.comparison-table th:first-child { border-radius:8px 0 0 0; }
+.comparison-table th:last-child { border-radius:0 8px 0 0; }
+.comparison-table td { padding:10px 16px; border-bottom:1px solid #eee; color:var(--soft); }
+.comparison-table tr:nth-child(even) { background:#faf9f7; }
+.comparison-table .hl { font-weight:700; color:var(--navy); }
+
+.tab-row { display:flex; gap:4px; margin-bottom:16px; flex-wrap:wrap; }
+.tab-btn {
+  padding:8px 18px; border:1px solid #ddd; border-radius:8px; background:white;
+  cursor:pointer; font-family:var(--sans); font-size:0.85rem; font-weight:600;
+  color:var(--soft); transition:all 0.2s;
+}
+.tab-btn:hover { border-color:var(--orange); color:var(--orange); }
+.tab-btn.active { background:var(--orange); color:white; border-color:var(--orange); }
+
+.ref-list { list-style:none; padding:0; }
+.ref-list li { padding:8px 0; border-bottom:1px solid #eee; font-size:0.88rem; color:var(--soft); }
+.ref-list li:last-child { border-bottom:none; }
+
+footer {
+  text-align:center; padding:32px 0; color:var(--muted); font-size:0.82rem;
+  border-top:1px solid #eee; margin-top:48px;
+}
+
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width:700px) {
+  h1 { font-size:1.8rem; }
+  .hero { padding:36px 24px 32px; }
+  .glass { padding:20px; }
+  .metric-row { grid-template-columns:repeat(2,1fr); }
+  .two-col { grid-template-columns:1fr; }
+  .clone-targets { flex-direction:column; align-items:center; }
+}
+</style>
+</head>
+<body>
+
+<div id="root">
+  <div style="text-align:center;padding:80px 20px;color:#888;">Loading tutorial...</div>
+</div>
+
+<script type="text/babel" data-type="module">
+const { useState, useEffect, useRef, useMemo } = React;
+
+/* ================================================================
+   PRE-COMPUTED DATA
+   ================================================================ */
+const DATA = {
+  summary: { n: 200, n_surgery: 106, n_nosurgery: 94, mean_tts: 30, median_tts: 25 },
+  naive: {
+    surv_surgery: 0.8491, surv_control: 0.6596,
+    curve_control: [
+      [0,1],[7,.9894],[8,.9787],[22,.9681],[45,.9574],[60,.9468],[76,.9362],
+      [88,.9255],[89,.9149],[123,.9043],[137,.8936],[146,.883],[162,.8723],
+      [166,.8617],[179,.8511],[208,.8404],[233,.8298],[243,.8191],[248,.8085],
+      [249,.7979],[255,.7872],[261,.7766],[276,.766],[291,.7553],[292,.7447],
+      [295,.734],[296,.7234],[308,.7128],[313,.7021],[335,.6915],[345,.6702],
+      [351,.6596],[365,.6596]
+    ],
+    curve_surgery: [
+      [0,1],[57,.9906],[88,.9811],[97,.9717],[102,.9623],[104,.9434],[109,.934],
+      [152,.9245],[185,.9151],[193,.9057],[196,.8962],[226,.8868],[279,.8774],
+      [297,.8679],[301,.8585],[326,.8491],[365,.8491]
+    ]
+  },
+  swimmer: {
+    surgery: [
+      { id:'S1', tts:8,  fup:365, died:0 },
+      { id:'S2', tts:25, fup:365, died:0 },
+      { id:'S3', tts:43, fup:365, died:0 },
+      { id:'S4', tts:67, fup:301, died:1 },
+      { id:'S5', tts:95, fup:365, died:0 },
+      { id:'S6', tts:120,fup:326, died:1 },
+    ],
+    control: [
+      { id:'C1', fup:45,  died:1 },
+      { id:'C2', fup:162, died:1 },
+      { id:'C3', fup:295, died:1 },
+      { id:'C4', fup:365, died:0 },
+    ]
+  },
+  clone: { n_cloned:400, n_surgery:200, n_control:200, n_cens_surgery:80, n_cens_control:106, pct_censored:46.5, grace:182 },
+  ccw: {
+    S1:0.8173, S0:0.7109, diff:0.1065, ci:[0.0198,0.2436],
+    rmst1:327.1, rmst0:326.1, rmst_diff:1.0, rmst_ci:[-10.0,15.5],
+    curve_surgery: [
+      [0,1],[7,.995],[22,.985],[45,.98],[57,.975],[60,.97],[76,.965],
+      [88,.955],[89,.95],[97,.945],[104,.93],[109,.925],[123,.92],
+      [137,.915],[146,.91],[152,.905],[162,.9],[166,.895],[179,.89],
+      [182,.89],[185,.881],[193,.872],[196,.863],[226,.854],[279,.845],
+      [297,.836],[301,.826],[326,.817],[365,.817]
+    ],
+    curve_control: [
+      [0,1],[7,.997],[22,.990],[45,.984],[60,.978],[76,.969],[88,.963],
+      [89,.957],[123,.951],[137,.943],[146,.935],[162,.928],[166,.921],
+      [179,.911],[182,.911],[208,.901],[233,.894],[243,.884],[248,.877],
+      [249,.869],[255,.860],[261,.835],[276,.825],[291,.814],[292,.792],
+      [295,.771],[296,.764],[308,.758],[313,.750],[335,.735],[345,.718],
+      [351,.711],[365,.711]
+    ]
+  },
+  weights: { mean:1.453, median:1.0, max:15.879, pct_gt2:11.8 }
+};
+
+/* ================================================================
+   COMPONENTS
+   ================================================================ */
+
+// KaTeX inline math
+function Tex({ math, display }) {
+  const ref = useRef(null);
+  const [ready, setReady] = useState(typeof katex !== 'undefined');
+  useEffect(() => {
+    if (!ready) {
+      const id = setInterval(() => {
+        if (typeof katex !== 'undefined') { setReady(true); clearInterval(id); }
+      }, 100);
+      return () => clearInterval(id);
+    }
+  }, [ready]);
+  useEffect(() => {
+    if (ref.current && ready) {
+      try {
+        katex.render(String(math), ref.current, { throwOnError:false, displayMode:!!display });
+      } catch(e) { ref.current.textContent = math; }
+    }
+  }, [math, display, ready]);
+  return display
+    ? React.createElement('div', { ref, style:{ margin:'8px 0', overflowX:'auto' } })
+    : React.createElement('span', { ref });
+}
+
+function MathBlock({ label, children }) {
+  return React.createElement('div', { className:'math-block' },
+    label && React.createElement('div', { className:'math-label' }, label),
+    children
+  );
+}
+
+function Metric({ value, label, color }) {
+  return React.createElement('div', { className:'metric' },
+    React.createElement('div', { className:'metric-value ' + (color||'') }, value),
+    React.createElement('div', { className:'metric-label' }, label)
+  );
+}
+
+function Insight({ children }) {
+  return React.createElement('div', { className:'insight' }, children);
+}
+
+/* ================================================================
+   SVG KM CHART (no Recharts dependency)
+   ================================================================ */
+function KMChart({ curves, title, subtitle, height }) {
+  height = height || 300;
+  const W = 700, H = height;
+  const pad = { top:30, right:140, bottom:45, left:60 };
+  const cw = W - pad.left - pad.right;
+  const ch = H - pad.top - pad.bottom;
+  const xScale = (t) => pad.left + (t / 370) * cw;
+  const yScale = (s) => pad.top + (1 - (s - 0.5) / 0.5) * ch; // domain 0.5..1.0
+
+  function stepPath(pts) {
+    if (!pts || pts.length === 0) return '';
+    let d = 'M ' + xScale(pts[0][0]) + ' ' + yScale(pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      d += ' H ' + xScale(pts[i][0]);
+      d += ' V ' + yScale(pts[i][1]);
+    }
+    return d;
+  }
+
+  const xTicks = [0, 90, 180, 270, 365];
+  const yTicks = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+
+  return React.createElement('div', null,
+    title && React.createElement('h4', { style:{fontSize:'0.9rem',color:'var(--navy)',marginBottom:2} }, title),
+    subtitle && React.createElement('p', { style:{fontSize:'0.8rem',color:'var(--muted)',marginBottom:8} }, subtitle),
+    React.createElement('svg', { viewBox:'0 0 '+W+' '+H, style:{width:'100%',maxWidth:W} },
+      // Grid
+      yTicks.map(v =>
+        React.createElement('line', { key:'gy'+v, x1:pad.left, x2:W-pad.right, y1:yScale(v), y2:yScale(v), stroke:'#eee', strokeWidth:1 })
+      ),
+      // X axis
+      React.createElement('line', { x1:pad.left, x2:W-pad.right, y1:yScale(0.5), y2:yScale(0.5), stroke:'#ccc', strokeWidth:1 }),
+      xTicks.map(t =>
+        React.createElement('g', { key:'xt'+t },
+          React.createElement('line', { x1:xScale(t), x2:xScale(t), y1:yScale(0.5), y2:yScale(0.5)+6, stroke:'#ccc' }),
+          React.createElement('text', { x:xScale(t), y:yScale(0.5)+20, textAnchor:'middle', fontSize:11, fill:'#888' }, t)
+        )
+      ),
+      React.createElement('text', { x:pad.left + cw/2, y:H-4, textAnchor:'middle', fontSize:12, fill:'#888' }, 'Days from diagnosis'),
+      // Y axis
+      React.createElement('line', { x1:pad.left, x2:pad.left, y1:yScale(1), y2:yScale(0.5), stroke:'#ccc', strokeWidth:1 }),
+      yTicks.map(v =>
+        React.createElement('g', { key:'yt'+v },
+          React.createElement('line', { x1:pad.left-5, x2:pad.left, y1:yScale(v), y2:yScale(v), stroke:'#ccc' }),
+          React.createElement('text', { x:pad.left-10, y:yScale(v)+4, textAnchor:'end', fontSize:11, fill:'#888' }, (v*100).toFixed(0)+'%')
+        )
+      ),
+      React.createElement('text', {
+        x:14, y:pad.top + ch/2, textAnchor:'middle', fontSize:12, fill:'#888',
+        transform:'rotate(-90 14 '+(pad.top+ch/2)+')'
+      }, 'Survival'),
+      // Curves
+      curves.map(c =>
+        React.createElement('path', {
+          key: c.key, d: stepPath(c.data),
+          fill: 'none', stroke: c.color, strokeWidth: c.strokeWidth || 2.5,
+          strokeDasharray: c.dashed ? '8 5' : undefined,
+          opacity: c.dashed ? 0.6 : 1
+        })
+      ),
+      // Legend
+      curves.map((c, i) =>
+        React.createElement('g', { key:'leg'+i },
+          React.createElement('line', {
+            x1:W-pad.right+12, x2:W-pad.right+30,
+            y1:pad.top+20+i*22, y2:pad.top+20+i*22,
+            stroke:c.color, strokeWidth:2.5,
+            strokeDasharray: c.dashed ? '6 4' : undefined
+          }),
+          React.createElement('text', {
+            x:W-pad.right+35, y:pad.top+24+i*22,
+            fontSize:11, fill:'#555'
+          }, c.name)
+        )
+      )
+    )
+  );
+}
+
+/* ================================================================
+   SWIMMER PLOT
+   ================================================================ */
+function SwimmerPlot() {
+  var surgery = DATA.swimmer.surgery;
+  var control = DATA.swimmer.control;
+  var all = surgery.map(function(p,i){ return Object.assign({}, p, {type:'surgery', row:i}); })
+    .concat(control.map(function(p,i){ return Object.assign({}, p, {type:'control', row:surgery.length+1+i, tts:0}); }));
+  var h = 28, W = 700, chartH = all.length * h + 40;
+  var xS = function(t){ return 80 + (t/365)*(W-110); };
+  var yP = function(r){ return 20 + r*h; };
+
+  return React.createElement('svg', { viewBox:'0 0 '+W+' '+(chartH+40), style:{width:'100%',maxWidth:700} },
+    // Axis
+    React.createElement('line', {x1:xS(0),y1:chartH-5,x2:xS(365),y2:chartH-5,stroke:'#ccc',strokeWidth:1}),
+    [0,90,180,270,365].map(function(t){
+      return React.createElement('g', {key:'a'+t},
+        React.createElement('line', {x1:xS(t),y1:chartH-10,x2:xS(t),y2:chartH,stroke:'#ccc'}),
+        React.createElement('text', {x:xS(t),y:chartH+14,textAnchor:'middle',fontSize:11,fill:'#888'}, t)
+      );
+    }),
+    // Separator
+    React.createElement('line', {
+      x1:50, y1:yP(surgery.length)+4, x2:W-20, y2:yP(surgery.length)+4,
+      stroke:'#ddd', strokeWidth:1, strokeDasharray:'4,4'
+    }),
+    React.createElement('text', {x:40,y:yP(surgery.length)+7,textAnchor:'end',fontSize:9,fill:'#aaa',fontStyle:'italic'}, 'control'),
+    // Patients
+    all.map(function(p){
+      var y = yP(p.row);
+      var els = [
+        React.createElement('text', {key:p.id+'lab',x:68,y:y+5,textAnchor:'end',fontSize:11,fill:'#555',fontWeight:600}, p.id)
+      ];
+      if (p.type === 'surgery') {
+        els.push(React.createElement('rect', {key:p.id+'imm',x:xS(0),y:y-6,width:xS(p.tts)-xS(0),height:13,rx:3,fill:'#e07020',opacity:0.85}));
+        els.push(React.createElement('rect', {key:p.id+'post',x:xS(p.tts),y:y-6,width:xS(p.fup)-xS(p.tts),height:13,rx:3,fill:'#783C96',opacity:0.75}));
+        els.push(React.createElement('circle', {key:p.id+'dot',cx:xS(p.tts),cy:y,r:4,fill:'white',stroke:'#783C96',strokeWidth:2}));
+      } else {
+        els.push(React.createElement('rect', {key:p.id+'bar',x:xS(0),y:y-6,width:xS(p.fup)-xS(0),height:13,rx:3,fill:'#4682B4',opacity:0.65}));
+      }
+      if (p.died === 1) {
+        els.push(React.createElement('text', {key:p.id+'x',x:xS(p.fup)+4,y:y+5,fontSize:13,fill:'var(--red)'}, '\u2716'));
+      }
+      return React.createElement('g', {key:p.id}, els);
+    }),
+    // Legend
+    React.createElement('rect', {x:xS(0),y:chartH+22,width:14,height:10,rx:2,fill:'#e07020',opacity:0.85}),
+    React.createElement('text', {x:xS(0)+18,y:chartH+31,fontSize:10,fill:'#888'}, 'Immortal time'),
+    React.createElement('rect', {x:xS(0)+110,y:chartH+22,width:14,height:10,rx:2,fill:'#783C96',opacity:0.75}),
+    React.createElement('text', {x:xS(0)+128,y:chartH+31,fontSize:10,fill:'#888'}, 'Post-surgery'),
+    React.createElement('rect', {x:xS(0)+230,y:chartH+22,width:14,height:10,rx:2,fill:'#4682B4',opacity:0.65}),
+    React.createElement('text', {x:xS(0)+248,y:chartH+31,fontSize:10,fill:'#888'}, 'Control (no surgery)')
+  );
+}
+
+/* ================================================================
+   DAG COMPONENTS
+   ================================================================ */
+function DagNode({ x, y, label, color, conditioned, w }) {
+  w = w || 60;
+  var fill = color + (conditioned ? '22' : '15');
+  if (conditioned) {
+    return React.createElement('g', null,
+      React.createElement('rect', {x:x-w/2,y:y-16,width:w,height:32,rx:4,fill:fill,stroke:color,strokeWidth:2}),
+      React.createElement('rect', {x:x-w/2+3,y:y-13,width:w-6,height:26,rx:2,fill:'none',stroke:color,strokeWidth:1}),
+      React.createElement('text', {x:x,y:y+5,textAnchor:'middle',fontSize:13,fontWeight:700,fill:color}, label)
+    );
+  }
+  return React.createElement('g', null,
+    React.createElement('ellipse', {cx:x,cy:y,rx:w/2,ry:18,fill:fill,stroke:color,strokeWidth:2}),
+    React.createElement('text', {x:x,y:y+5,textAnchor:'middle',fontSize:13,fontWeight:700,fill:color}, label)
+  );
+}
+
+function DagArrow({ x1, y1, x2, y2, color, blocked }) {
+  color = color || '#888';
+  var dx=x2-x1, dy=y2-y1, len=Math.sqrt(dx*dx+dy*dy);
+  var ux=dx/len, uy=dy/len;
+  var ax1=x1+ux*22, ay1=y1+uy*18, ax2=x2-ux*22, ay2=y2-uy*18;
+  var mid = 'arrow-'+Math.round(x1)+'-'+Math.round(y1)+'-'+Math.round(x2)+'-'+Math.round(y2);
+  var sc = blocked ? '#a32d2d88' : color;
+  return React.createElement('g', null,
+    React.createElement('defs', null,
+      React.createElement('marker', {id:mid,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:6,markerHeight:6,orient:'auto-start-reverse'},
+        React.createElement('path', {d:'M 0 0 L 10 5 L 0 10 z',fill:sc})
+      )
+    ),
+    React.createElement('line', {x1:ax1,y1:ay1,x2:ax2,y2:ay2,stroke:sc,strokeWidth:blocked?2:1.5,strokeDasharray:blocked?'5,4':undefined,markerEnd:'url(#'+mid+')'}),
+    blocked && React.createElement('text', {x:(ax1+ax2)/2-4,y:(ay1+ay2)/2+5,fontSize:18,fontWeight:700,fill:'#a32d2d'}, '\u00d7')
+  );
+}
+
+function DagPanelA() {
+  return React.createElement('svg', {viewBox:'0 0 400 175',style:{width:'100%',maxWidth:400}},
+    React.createElement(DagNode, {x:60,y:90,label:'A\u2080',color:'#0F6E56'}),
+    React.createElement(DagNode, {x:200,y:90,label:'Y\u2083=0',color:'#993C1D',conditioned:true}),
+    React.createElement(DagNode, {x:340,y:90,label:'Y\u2081\u2082',color:'#534AB7'}),
+    React.createElement(DagNode, {x:270,y:30,label:'U',color:'#5F5E5A',w:45}),
+    React.createElement(DagArrow, {x1:60,y1:90,x2:200,y2:90}),
+    React.createElement(DagArrow, {x1:200,y1:90,x2:340,y2:90}),
+    React.createElement(DagArrow, {x1:270,y1:30,x2:200,y2:90}),
+    React.createElement(DagArrow, {x1:270,y1:30,x2:340,y2:90}),
+    React.createElement(DagArrow, {x1:60,y1:90,x2:340,y2:90,color:'#0F6E56'}),
+    React.createElement('text', {x:200,y:148,textAnchor:'middle',fontSize:10,fontStyle:'italic',fill:'#888'}, 'Conditioning on survival to t=3'),
+    React.createElement('text', {x:200,y:163,textAnchor:'middle',fontSize:10,fontStyle:'italic',fill:'#888'}, 'opens A\u2080 \u2192 Y\u2083 \u2190 U \u2192 Y\u2081\u2082')
+  );
+}
+
+function DagPanelB() {
+  return React.createElement('svg', {viewBox:'0 0 400 200',style:{width:'100%',maxWidth:400}},
+    React.createElement(DagNode, {x:60,y:80,label:'A\u2080\u208B\u2082',color:'#0F6E56'}),
+    React.createElement(DagNode, {x:200,y:80,label:'Y\u2081\u208B\u2082',color:'#534AB7'}),
+    React.createElement(DagNode, {x:340,y:80,label:'Y\u2081\u2082',color:'#534AB7'}),
+    React.createElement(DagNode, {x:270,y:22,label:'U',color:'#5F5E5A',w:45}),
+    React.createElement(DagNode, {x:130,y:165,label:'Z*',color:'#993C1D',conditioned:true,w:50}),
+    React.createElement(DagArrow, {x1:60,y1:80,x2:200,y2:80}),
+    React.createElement(DagArrow, {x1:200,y1:80,x2:340,y2:80}),
+    React.createElement(DagArrow, {x1:270,y1:22,x2:200,y2:80}),
+    React.createElement(DagArrow, {x1:270,y1:22,x2:340,y2:80}),
+    React.createElement(DagArrow, {x1:60,y1:80,x2:340,y2:80,color:'#0F6E56'}),
+    React.createElement(DagArrow, {x1:60,y1:80,x2:130,y2:165}),
+    React.createElement(DagArrow, {x1:200,y1:80,x2:130,y2:165}),
+    React.createElement('text', {x:130,y:195,textAnchor:'middle',fontSize:10,fontStyle:'italic',fill:'#888'}, 'Z* = f(A\u2080\u208B\u2082, Y\u2081\u208B\u2082)  deterministic')
+  );
+}
+
+function DagPanelC() {
+  return React.createElement('svg', {viewBox:'0 0 400 140',style:{width:'100%',maxWidth:380}},
+    React.createElement(DagNode, {x:60,y:80,label:'Z',color:'#0F6E56'}),
+    React.createElement(DagNode, {x:340,y:80,label:'Y\u2081\u2082',color:'#534AB7'}),
+    React.createElement(DagNode, {x:200,y:26,label:'U',color:'#5F5E5A',w:45}),
+    React.createElement(DagArrow, {x1:60,y1:80,x2:340,y2:80,color:'#0F6E56'}),
+    React.createElement(DagArrow, {x1:200,y1:26,x2:340,y2:80}),
+    React.createElement(DagArrow, {x1:200,y1:26,x2:60,y2:80,blocked:true}),
+    React.createElement('text', {x:200,y:120,textAnchor:'middle',fontSize:10,fontStyle:'italic',fill:'#888'}, 'Z assigned at eligibility = follow-up = time zero')
+  );
+}
+
+/* ================================================================
+   CCW STEPPER
+   ================================================================ */
+function CCWStepper() {
+  var _s = useState(0), step = _s[0], setStep = _s[1];
+  var steps = [
+    { title:'Original data', color:'var(--muted)',
+      desc:'We observe 200 lung cancer patients. 106 eventually received surgery; 94 did not.' },
+    { title:'Step 1: Clone', color:'var(--purple)',
+      desc:'Duplicate each patient. Assign one clone to the "surgery" strategy and one to "control." Both clones are identical at baseline.' },
+    { title:'Step 2: Censor', color:'var(--orange)',
+      desc:'Follow each clone forward. When observed behavior deviates from the assigned strategy, censor that clone. '+DATA.clone.n_cens_surgery+' surgery-arm and '+DATA.clone.n_cens_control+' control-arm clones are censored ('+DATA.clone.pct_censored+'% overall).' },
+    { title:'Step 3: Weight', color:'var(--green)',
+      desc:'Censoring is informative (not random). Apply inverse probability of censoring weights (IPCW) to restore exchangeability between the arms.' }
+  ];
+
+  var stepContent;
+  if (step === 0) {
+    stepContent = React.createElement('div', {className:'metric-row',style:{marginTop:12}},
+      React.createElement(Metric, {value:DATA.summary.n, label:'Patients'}),
+      React.createElement(Metric, {value:DATA.summary.n_surgery, label:'Had surgery', color:'purple'}),
+      React.createElement(Metric, {value:DATA.summary.n_nosurgery, label:'No surgery', color:'blue'}),
+      React.createElement(Metric, {value:DATA.summary.mean_tts+'d', label:'Mean time to surg', color:'orange'})
+    );
+  } else if (step === 1) {
+    stepContent = React.createElement('div', {className:'clone-diagram'},
+      React.createElement('div', {className:'clone-source'}, 'Each of '+DATA.summary.n+' patients'),
+      React.createElement('div', {className:'clone-arrow'}, '\u25BC'),
+      React.createElement('div', {className:'clone-targets'},
+        React.createElement('div', {className:'clone-target surgery'},
+          'Clone A: Surgery strategy',
+          React.createElement('small', null, 'Must receive surgery within '+DATA.clone.grace+' days')
+        ),
+        React.createElement('div', {className:'clone-target control'},
+          'Clone B: Control strategy',
+          React.createElement('small', null, 'Must not receive surgery')
+        )
+      ),
+      React.createElement('div', {className:'metric-row',style:{width:'100%'}},
+        React.createElement(Metric, {value:DATA.clone.n_cloned, label:'Total clones'}),
+        React.createElement(Metric, {value:DATA.clone.n_surgery, label:'Surgery arm', color:'purple'}),
+        React.createElement(Metric, {value:DATA.clone.n_control, label:'Control arm', color:'blue'})
+      )
+    );
+  } else if (step === 2) {
+    stepContent = React.createElement('div', null,
+      React.createElement('div', {className:'two-col', style:{marginTop:12}},
+        React.createElement('div', {style:{background:'var(--purple-light)',borderRadius:10,padding:14}},
+          React.createElement('strong', {style:{color:'var(--purple)'}}, 'Surgery arm'),
+          React.createElement('ul', {style:{fontSize:'0.88rem',color:'var(--soft)',paddingLeft:18,marginTop:6}},
+            React.createElement('li', null, 'Got surgery within grace: ', React.createElement('strong',null,'keep')),
+            React.createElement('li', null, 'Survived past grace, no surgery: ', React.createElement('strong',null,'censor')),
+            React.createElement('li', null, 'Died before grace without surgery: ', React.createElement('strong',null,'keep'))
+          ),
+          React.createElement('div', {style:{marginTop:8,fontWeight:700,color:'var(--purple)'}}, DATA.clone.n_cens_surgery+' censored')
+        ),
+        React.createElement('div', {style:{background:'var(--blue-light)',borderRadius:10,padding:14}},
+          React.createElement('strong', {style:{color:'var(--blue)'}}, 'Control arm'),
+          React.createElement('ul', {style:{fontSize:'0.88rem',color:'var(--soft)',paddingLeft:18,marginTop:6}},
+            React.createElement('li', null, 'Never got surgery: ', React.createElement('strong',null,'keep')),
+            React.createElement('li', null, 'Got surgery: ', React.createElement('strong',null,'censor at surgery time'))
+          ),
+          React.createElement('div', {style:{marginTop:8,fontWeight:700,color:'var(--blue)'}}, DATA.clone.n_cens_control+' censored')
+        )
+      )
+    );
+  } else {
+    stepContent = React.createElement('div', null,
+      React.createElement('div', {className:'algo-box'},
+        React.createElement('div', {className:'algo-step'},
+          React.createElement('span', {className:'algo-num'}, '1'),
+          React.createElement('div', {className:'algo-text'}, 'Fit a ', React.createElement('strong',null,'censoring model'), ': ', React.createElement(Tex, {math:'P(\\text{censored at } t \\mid L)'}))
+        ),
+        React.createElement('div', {className:'algo-step'},
+          React.createElement('span', {className:'algo-num'}, '2'),
+          React.createElement('div', {className:'algo-text'}, 'Compute ', React.createElement('strong',null,'probability of remaining uncensored'), ' for each clone')
+        ),
+        React.createElement('div', {className:'algo-step'},
+          React.createElement('span', {className:'algo-num'}, '3'),
+          React.createElement('div', {className:'algo-text'}, 'Set weight = ', React.createElement(Tex, {math:'1 / P(\\text{uncensored up to } t)'}))
+        ),
+        React.createElement('div', {className:'algo-step'},
+          React.createElement('span', {className:'algo-num'}, '4'),
+          React.createElement('div', {className:'algo-text'}, 'Fit ', React.createElement('strong',null,'weighted Kaplan-Meier'), ' curves by arm')
+        )
+      ),
+      React.createElement('div', {className:'metric-row'},
+        React.createElement(Metric, {value:DATA.weights.mean, label:'Mean weight'}),
+        React.createElement(Metric, {value:DATA.weights.median, label:'Median weight'}),
+        React.createElement(Metric, {value:DATA.weights.max, label:'Max weight', color:'orange'}),
+        React.createElement(Metric, {value:DATA.weights.pct_gt2+'%', label:'Weight > 2'})
+      )
+    );
+  }
+
+  return React.createElement('div', null,
+    React.createElement('div', {className:'tab-row'},
+      steps.map(function(s,i){
+        return React.createElement('button', {
+          key:i, className:'tab-btn'+(step===i?' active':''),
+          style: step===i ? {background:s.color,borderColor:s.color} : {},
+          onClick:function(){ setStep(i); }
+        }, i===0 ? 'Original' : 'Step '+i);
+      })
+    ),
+    React.createElement('div', {className:'glass', style:{borderLeft:'4px solid '+steps[step].color}},
+      React.createElement('h3', {style:{color:steps[step].color}}, steps[step].title),
+      React.createElement('p', null, steps[step].desc),
+      stepContent
+    )
+  );
+}
+
+/* ================================================================
+   RESULTS TOGGLE
+   ================================================================ */
+function ResultsComparison() {
+  var _s = useState(false), showCCW = _s[0], setShowCCW = _s[1];
+
+  var curves = showCCW ? [
+    { key:'ccw_surg', name:'CCW Surgery', data:DATA.ccw.curve_surgery, color:'#783C96', strokeWidth:2.5 },
+    { key:'ccw_ctrl', name:'CCW Control', data:DATA.ccw.curve_control, color:'#4682B4', strokeWidth:2.5 },
+    { key:'naive_surg', name:'Naive Surgery', data:DATA.naive.curve_surgery, color:'#783C96', dashed:true, strokeWidth:1.5 },
+    { key:'naive_ctrl', name:'Naive Control', data:DATA.naive.curve_control, color:'#BE0000', dashed:true, strokeWidth:1.5 }
+  ] : [
+    { key:'naive_surg', name:'Surgery', data:DATA.naive.curve_surgery, color:'#783C96', strokeWidth:2.5 },
+    { key:'naive_ctrl', name:'No Surgery', data:DATA.naive.curve_control, color:'#BE0000', strokeWidth:2.5 }
+  ];
+
+  var metrics;
+  if (showCCW) {
+    metrics = React.createElement('div', {className:'metric-row',style:{marginTop:16}},
+      React.createElement(Metric, {value:(DATA.ccw.S1*100).toFixed(1)+'%', label:'CCW Surgery', color:'purple'}),
+      React.createElement(Metric, {value:(DATA.ccw.S0*100).toFixed(1)+'%', label:'CCW Control', color:'blue'}),
+      React.createElement(Metric, {value:(DATA.ccw.diff*100).toFixed(1)+' pp', label:'CCW Difference', color:'green'}),
+      React.createElement(Metric, {value:'['+(DATA.ccw.ci[0]*100).toFixed(1)+', '+(DATA.ccw.ci[1]*100).toFixed(1)+']', label:'95% CI (pp)'})
+    );
+  } else {
+    metrics = React.createElement('div', {className:'metric-row',style:{marginTop:16}},
+      React.createElement(Metric, {value:(DATA.naive.surv_surgery*100).toFixed(1)+'%', label:'Surgery (naive)', color:'purple'}),
+      React.createElement(Metric, {value:(DATA.naive.surv_control*100).toFixed(1)+'%', label:'Control (naive)', color:'red'}),
+      React.createElement(Metric, {value:((DATA.naive.surv_surgery-DATA.naive.surv_control)*100).toFixed(1)+' pp', label:'Naive difference', color:'orange'})
+    );
+  }
+
+  return React.createElement('div', null,
+    React.createElement('div', {className:'tab-row'},
+      React.createElement('button', {className:'tab-btn'+(!showCCW?' active':''), onClick:function(){setShowCCW(false);}}, 'Naive analysis'),
+      React.createElement('button', {className:'tab-btn'+(showCCW?' active':''), onClick:function(){setShowCCW(true);}}, 'Naive vs. CCW')
+    ),
+    React.createElement(KMChart, {
+      curves: curves,
+      title: showCCW ? 'Naive vs. CCW-Corrected Survival' : 'Naive Kaplan-Meier Curves',
+      subtitle: showCCW ? 'Solid = CCW-corrected; dashed = naive (biased)' : 'Patients classified by eventual treatment status',
+      height: 340
+    }),
+    metrics
+  );
+}
+
+/* ================================================================
+   MAIN APP
+   ================================================================ */
+function App() {
+  var nd = ((DATA.naive.surv_surgery - DATA.naive.surv_control)*100).toFixed(1);
+  var cd = (DATA.ccw.diff*100).toFixed(1);
+  var ci0 = (DATA.ccw.ci[0]*100).toFixed(1);
+  var ci1 = (DATA.ccw.ci[1]*100).toFixed(1);
+
+  return React.createElement('div', {className:'container'},
+
+    // HERO
+    React.createElement('div', {className:'hero'},
+      React.createElement('h1', null, 'Clone-Censor-Weight'),
+      React.createElement('p', {className:'subtitle'}, 'An interactive tutorial on eliminating immortal time bias in observational survival studies'),
+      React.createElement('p', {className:'course-line'}, 'PBHLT 7115: Causal Methods in Public Health \u00b7 Session 11a')
+    ),
+
+    // SECTION 1: THE QUESTION
+    React.createElement('section', {id:'question'},
+      React.createElement('div', {className:'part-label'}, 'Part 1'),
+      React.createElement('h2', null, 'The Question'),
+      React.createElement('p', {className:'lead'},
+        React.createElement('strong', null, 'Does surgery improve 1-year survival in lung cancer patients?')
+      ),
+      React.createElement('p', null,
+        'We have observational data on ', DATA.summary.n, ' lung cancer patients followed from diagnosis. ',
+        DATA.summary.n_surgery, ' eventually received surgery; ', DATA.summary.n_nosurgery, ' did not. ',
+        'Among those who had surgery, the mean time from diagnosis to operation was ',
+        React.createElement('strong', null, DATA.summary.mean_tts+' days'), '.'
+      ),
+      React.createElement('p', null,
+        'The simplest analysis: classify patients by whether they ', React.createElement('em',null,'eventually'),
+        ' received surgery, then compare Kaplan-Meier survival curves.'
+      ),
+      React.createElement('div', {className:'glass'},
+        React.createElement(KMChart, {
+          curves: [
+            {key:'surgery',name:'Surgery',data:DATA.naive.curve_surgery,color:'#783C96',strokeWidth:2.5},
+            {key:'control',name:'No Surgery',data:DATA.naive.curve_control,color:'#BE0000',strokeWidth:2.5}
+          ],
+          title:'Naive Kaplan-Meier Curves',
+          subtitle:'Patients classified by eventual treatment status'
+        }),
+        React.createElement('div', {className:'metric-row'},
+          React.createElement(Metric, {value:(DATA.naive.surv_surgery*100).toFixed(1)+'%',label:'1-yr Survival (Surgery)',color:'purple'}),
+          React.createElement(Metric, {value:(DATA.naive.surv_control*100).toFixed(1)+'%',label:'1-yr Survival (No Surgery)',color:'red'}),
+          React.createElement(Metric, {value:nd+' pp',label:'Naive Difference',color:'orange'})
+        )
+      ),
+      React.createElement(Insight, null,
+        React.createElement('p', null,
+          React.createElement('strong', null, 'Surgery looks great: '), 'a ', nd, ' percentage-point survival advantage. But this estimate is ',
+          React.createElement('strong', null, 'biased'), '. Patients who had surgery survived a mean of ',
+          DATA.summary.mean_tts, ' days before the operation. During that time, they ',
+          React.createElement('em', null, 'could not die'), ' by construction. This "immortal time" is being credited to surgery.'
+        )
+      )
+    ),
+
+    // SECTION 2: THE BIAS
+    React.createElement('section', {id:'bias'},
+      React.createElement('div', {className:'part-label'}, 'Part 2'),
+      React.createElement('h2', null, 'The Immortal Time Window'),
+      React.createElement('p', null,
+        'Patients in the surgery group had to ', React.createElement('strong',null,'survive long enough to receive surgery'),
+        '. The time between diagnosis and surgery is "immortal": death is impossible by definition during this window, ',
+        'because if the patient had died, they would be in the control group instead.'
+      ),
+      React.createElement('div', {className:'glass'},
+        React.createElement(SwimmerPlot),
+        React.createElement('p', {style:{textAlign:'center',fontSize:'0.85rem',fontStyle:'italic',color:'var(--muted)',marginTop:8}},
+          'Orange bars represent time during which surgery patients cannot die by construction.'
+        )
+      ),
+      React.createElement('p', null,
+        'This is not merely a coding error. Classifying patients by what they ', React.createElement('em',null,'eventually did'),
+        ' creates a structural bias. Hern\u00e1n et al. (2024) identified two distinct mechanisms:'
+      ),
+      React.createElement('div', {className:'two-col'},
+        React.createElement('div', {className:'glass'},
+          React.createElement('h3', null, 'Panel A: Selection bias'),
+          React.createElement('p', {style:{fontSize:'0.88rem'}},
+            'Requiring survival to ', React.createElement(Tex, {math:'t=3'}), ' (when surgery happens) conditions on a post-assignment variable. ',
+            'This opens a non-causal path through unmeasured susceptibility ', React.createElement(Tex, {math:'U'}), '.'
+          ),
+          React.createElement('div', {style:{display:'flex',justifyContent:'center'}}, React.createElement(DagPanelA)),
+          React.createElement(MathBlock, {label:'The opened path'},
+            React.createElement(Tex, {math:'A_0 \\to Y_3 \\leftarrow U \\to Y_{12}', display:true})
+          )
+        ),
+        React.createElement('div', {className:'glass'},
+          React.createElement('h3', null, 'Panel B: Misclassification'),
+          React.createElement('p', {style:{fontSize:'0.88rem'}},
+            'The reconstructed strategy label ', React.createElement(Tex, {math:'Z^*'}), ' is a deterministic function of post-baseline treatment ',
+            React.createElement('em',null,'and'), ' outcomes. Conditioning on ', React.createElement(Tex, {math:'Z^*'}), ' opens a collider path.'
+          ),
+          React.createElement('div', {style:{display:'flex',justifyContent:'center'}}, React.createElement(DagPanelB)),
+          React.createElement(MathBlock, {label:'Deterministic function'},
+            React.createElement(Tex, {math:'Z^* = f(A_{0\\text{-}2},\\, Y_{1\\text{-}2})', display:true})
+          )
+        )
+      ),
+      React.createElement('details', {className:'reveal'},
+        React.createElement('summary', null, 'The key insight from Hern\u00e1n et al. (2024)'),
+        React.createElement('div', {className:'reveal-body'},
+          React.createElement('p', null,
+            '"The source of bias is not the immortal time itself, but the ', React.createElement('strong',null,'selection or misclassification'),
+            ' that generates it."'
+          ),
+          React.createElement('p', {style:{fontSize:'0.85rem',color:'var(--muted)'}},
+            'Hern\u00e1n MA, Sterne JAC, Higgins JPT, Shrier I, Hern\u00e1ndez-D\u00edaz S. A structural description of biases that generate immortal time. ',
+            React.createElement('em',null,'Epidemiology'), ' 2024; 36(1):107-114.'
+          )
+        )
+      ),
+      React.createElement('div', {className:'alert-red'},
+        React.createElement('p', null,
+          React.createElement('strong', null, 'The fix: '), 'Do not classify patients by what they ', React.createElement('em',null,'eventually did'),
+          '. Instead, compare what would happen under ', React.createElement('strong',null,'assigned strategies from time zero'),
+          '. This is exactly what Target Trial Emulation achieves, and the Clone-Censor-Weight procedure is one way to implement it.'
+        )
+      )
+    ),
+
+    // SECTION 3: TARGET TRIAL
+    React.createElement('section', {id:'target-trial'},
+      React.createElement('div', {className:'part-label'}, 'Part 3'),
+      React.createElement('h2', null, 'The Target Trial'),
+      React.createElement('p', null,
+        'In a randomized trial, treatment assignment ', React.createElement(Tex, {math:'Z'}),
+        ' happens at the same moment as eligibility determination and the start of follow-up. No immortal time is possible.'
+      ),
+      React.createElement('div', {className:'glass', style:{textAlign:'center'}},
+        React.createElement(DagPanelC),
+        React.createElement(MathBlock, {label:'The causal effect of interest'},
+          React.createElement(Tex, {math:'\\Delta = P(Y_{365}=0 \\mid \\text{do}(Z=\\text{surgery})) - P(Y_{365}=0 \\mid \\text{do}(Z=\\text{control}))', display:true})
+        )
+      ),
+      React.createElement('p', null,
+        'In observational data, we do not have ', React.createElement(Tex, {math:'Z'}),
+        '. We only observe what patients ', React.createElement('em',null,'actually did'),
+        '. The Clone-Censor-Weight (CCW) procedure emulates this target trial in three steps.'
+      ),
+      React.createElement('details', {className:'reveal'},
+        React.createElement('summary', null, 'Why not just use treatment at baseline?'),
+        React.createElement('div', {className:'reveal-body'},
+          React.createElement('p', null,
+            'Because treatment (surgery) is not a baseline variable. It happens at varying times after diagnosis. ',
+            'If we only look at whether surgery happened by some fixed time, we lose information or introduce other biases. ',
+            'CCW handles this by defining ', React.createElement('strong',null,'treatment strategies'),
+            ' (e.g., "receive surgery within 182 days" vs. "do not receive surgery") and comparing them from time zero.'
+          )
+        )
+      )
+    ),
+
+    // SECTION 4: CCW RECIPE
+    React.createElement('section', {id:'recipe'},
+      React.createElement('div', {className:'part-label'}, 'Part 4'),
+      React.createElement('h2', null, 'The CCW Recipe'),
+      React.createElement('p', {className:'lead'}, 'Three steps. Standard software. Clinical intuition.'),
+      React.createElement('p', null,
+        'The procedure was formalized by Hern\u00e1n and Robins (2016) and explained accessibly in Hern\u00e1n (BMJ 2018).'
+      ),
+      React.createElement(CCWStepper),
+      React.createElement('details', {className:'reveal'},
+        React.createElement('summary', null, 'Show the IPCW math'),
+        React.createElement('div', {className:'reveal-body'},
+          React.createElement('p', null, 'For each clone ', React.createElement(Tex, {math:'i'}), ' at time ', React.createElement(Tex, {math:'t'}), ', the stabilized weight is:'),
+          React.createElement(MathBlock, null,
+            React.createElement(Tex, {math:'W_i(t) = \\prod_{k=0}^{t} \\frac{P(C_k = 0 \\mid \\bar{C}_{k-1} = 0)}{P(C_k = 0 \\mid \\bar{C}_{k-1} = 0, \\bar{L}_k)}', display:true})
+          ),
+          React.createElement('p', null,
+            'where ', React.createElement(Tex, {math:'C_k'}), ' is the censoring indicator and ', React.createElement(Tex, {math:'\\bar{L}_k'}),
+            ' is the covariate history. The numerator is the marginal probability of remaining uncensored; the denominator conditions on covariates.'
+          ),
+          React.createElement('p', null,
+            'In practice, we fit a pooled logistic regression or Cox model for the censoring hazard, conditional on covariates (age, sex, Charlson score, performance status, stage).'
+          )
+        )
+      ),
+      React.createElement('details', {className:'reveal'},
+        React.createElement('summary', null, 'Show the R code'),
+        React.createElement('div', {className:'reveal-body'},
+          React.createElement('div', {className:'code-block'},
+            React.createElement('span',{className:'cm'},'# Step 1: Clone'), '\n',
+            React.createElement('span',{className:'fn'},'cloned'), ' <- ', React.createElement('span',{className:'fn'},'ccw_clone'), '(data, grace = ', React.createElement('span',{className:'st'},'182'), ')\n\n',
+            React.createElement('span',{className:'cm'},'# Step 2: Censor (done inside ccw_clone)'), '\n',
+            React.createElement('span',{className:'cm'},'# Surgery arm: censor if no surgery by grace period'), '\n',
+            React.createElement('span',{className:'cm'},'# Control arm: censor at time of surgery'), '\n\n',
+            React.createElement('span',{className:'cm'},'# Step 3: Compute IPCW weights'), '\n',
+            React.createElement('span',{className:'fn'},'wt'), ' <- ', React.createElement('span',{className:'fn'},'ccw_compute_weights'), '(cloned,\n',
+            '  covariates = ', React.createElement('span',{className:'fn'},'c'), '(', React.createElement('span',{className:'st'},'"age"'), ', ', React.createElement('span',{className:'st'},'"sex"'), ', ', React.createElement('span',{className:'st'},'"charlson"'), ', ', React.createElement('span',{className:'st'},'"perf"'), ', ', React.createElement('span',{className:'st'},'"stage"'), '))\n\n',
+            React.createElement('span',{className:'cm'},'# Weighted Kaplan-Meier'), '\n',
+            React.createElement('span',{className:'fn'},'survfit'), '(', React.createElement('span',{className:'fn'},'Surv'), '(Tstart, Tstop, outcome) ~ ', React.createElement('span',{className:'st'},'1'), ',\n',
+            '  data = wt$weighted_data[wt$weighted_data$arm == ', React.createElement('span',{className:'st'},'"Surgery"'), ', ],\n',
+            '  weights = weight)'
+          )
+        )
+      )
+    ),
+
+    // SECTION 5: RESULTS
+    React.createElement('section', {id:'results'},
+      React.createElement('div', {className:'part-label'}, 'Part 5'),
+      React.createElement('h2', null, 'The Results'),
+      React.createElement('p', null, 'Toggle between the naive and CCW-corrected analyses to see the effect of removing immortal time bias.'),
+      React.createElement('div', {className:'glass'}, React.createElement(ResultsComparison)),
+      React.createElement('div', {className:'glass'},
+        React.createElement('h3', null, 'Comparison Summary'),
+        React.createElement('table', {className:'comparison-table'},
+          React.createElement('thead', null,
+            React.createElement('tr', null,
+              React.createElement('th', null, ''),
+              React.createElement('th', null, 'Naive'),
+              React.createElement('th', null, 'CCW-Corrected')
+            )
+          ),
+          React.createElement('tbody', null,
+            React.createElement('tr', null,
+              React.createElement('td', null, 'Surgery survival (1-yr)'),
+              React.createElement('td', {className:'hl'}, (DATA.naive.surv_surgery*100).toFixed(1)+'%'),
+              React.createElement('td', {className:'hl'}, (DATA.ccw.S1*100).toFixed(1)+'%')
+            ),
+            React.createElement('tr', null,
+              React.createElement('td', null, 'Control survival (1-yr)'),
+              React.createElement('td', {className:'hl'}, (DATA.naive.surv_control*100).toFixed(1)+'%'),
+              React.createElement('td', {className:'hl'}, (DATA.ccw.S0*100).toFixed(1)+'%')
+            ),
+            React.createElement('tr', null,
+              React.createElement('td', null, 'Survival difference'),
+              React.createElement('td', {className:'hl',style:{color:'var(--orange)'}}, nd+' pp'),
+              React.createElement('td', {className:'hl',style:{color:'var(--green)'}}, cd+' pp')
+            ),
+            React.createElement('tr', null,
+              React.createElement('td', null, '95% Bootstrap CI'),
+              React.createElement('td', {style:{color:'var(--muted)'}}, '--'),
+              React.createElement('td', {className:'hl'}, '['+ci0+', '+ci1+'] pp')
+            )
+          )
+        )
+      ),
+      React.createElement('div', {className:'callout-green'},
+        React.createElement('p', null,
+          React.createElement('strong', null, 'What changed? '),
+          'The naive analysis overstates the surgery advantage (', nd, ' pp) because immortal time inflates the surgery group\'s survival. ',
+          'After CCW correction, the effect shrinks to ', cd, ' pp [', ci0, ', ', ci1, ']. ',
+          'The control group\'s survival ', React.createElement('em',null,'increases'), ' from ',
+          (DATA.naive.surv_control*100).toFixed(1), '% to ', (DATA.ccw.S0*100).toFixed(1),
+          '% because we are no longer unfairly penalizing them.'
+        )
+      )
+    ),
+
+    // SECTION 6: ASSUMPTIONS
+    React.createElement('section', {id:'assumptions'},
+      React.createElement('div', {className:'part-label'}, 'Part 6'),
+      React.createElement('h2', null, 'Assumptions and Limitations'),
+      React.createElement('div', {className:'glass'},
+        React.createElement('div', {className:'algo-box'},
+          React.createElement('div', {className:'algo-step'},
+            React.createElement('span', {className:'algo-num'}, '1'),
+            React.createElement('div', {className:'algo-text'},
+              React.createElement('strong', null, 'No unmeasured confounders of censoring.'),
+              ' The censoring model must include all variables that predict both censoring and the outcome.'
+            )
+          ),
+          React.createElement('div', {className:'algo-step'},
+            React.createElement('span', {className:'algo-num'}, '2'),
+            React.createElement('div', {className:'algo-text'},
+              React.createElement('strong', null, 'Positivity.'),
+              ' At every time point, there must be a positive probability of remaining uncensored. Extreme weights (max = ',
+              DATA.weights.max.toFixed(1), ') signal near-violations.'
+            )
+          ),
+          React.createElement('div', {className:'algo-step'},
+            React.createElement('span', {className:'algo-num'}, '3'),
+            React.createElement('div', {className:'algo-text'},
+              React.createElement('strong', null, 'Correct censoring model.'),
+              ' The model for ', React.createElement(Tex, {math:'P(C_k = 0 \\mid \\bar{L}_k)'}),
+              ' must be correctly specified. Misspecification leads to biased weights.'
+            )
+          ),
+          React.createElement('div', {className:'algo-step'},
+            React.createElement('span', {className:'algo-num'}, '4'),
+            React.createElement('div', {className:'algo-text'},
+              React.createElement('strong', null, 'Well-defined strategies.'),
+              ' The treatment strategies must be specific enough to determine censoring. A grace period of ',
+              DATA.clone.grace, ' days defines what counts as "surgery" vs. "no surgery."'
+            )
+          )
+        )
+      ),
+      React.createElement('details', {className:'reveal'},
+        React.createElement('summary', null, 'What about LTMLE?'),
+        React.createElement('div', {className:'reveal-body'},
+          React.createElement('p', null,
+            'Longitudinal Targeted Maximum Likelihood Estimation (LTMLE) is an alternative estimator for the same estimand. ',
+            'Where CCW uses weighting (IPCW) to correct for censoring, LTMLE uses a doubly-robust approach.'
+          ),
+          React.createElement('p', null,
+            'CCW and LTMLE are ', React.createElement('strong',null,'complementary, not competing'),
+            ' approaches. Using both and comparing results is a form of triangulation.'
+          ),
+          React.createElement('table', {className:'comparison-table'},
+            React.createElement('thead', null,
+              React.createElement('tr', null,
+                React.createElement('th', null, 'Feature'),
+                React.createElement('th', null, 'CCW'),
+                React.createElement('th', null, 'LTMLE')
+              )
+            ),
+            React.createElement('tbody', null,
+              React.createElement('tr', null,
+                React.createElement('td', null, 'Bias correction'),
+                React.createElement('td', null, 'Weighting (IPCW)'),
+                React.createElement('td', null, 'Doubly robust')
+              ),
+              React.createElement('tr', null,
+                React.createElement('td', null, 'Robustness'),
+                React.createElement('td', null, 'Censoring model must be correct'),
+                React.createElement('td', null, 'Consistent if either model correct')
+              ),
+              React.createElement('tr', null,
+                React.createElement('td', null, 'Software'),
+                React.createElement('td', null, 'Standard survival packages'),
+                React.createElement('td', null, React.createElement('code',null,'ltmle'), ', ', React.createElement('code',null,'lmtp'))
+              ),
+              React.createElement('tr', null,
+                React.createElement('td', null, 'Intuition'),
+                React.createElement('td', null, 'Clinical (strategy-based)'),
+                React.createElement('td', null, 'Statistical (efficiency-based)')
+              )
+            )
+          )
+        )
+      )
+    ),
+
+    // SECTION 7: TAKEAWAY
+    React.createElement('section', {id:'takeaway'},
+      React.createElement('div', {className:'part-label'}, 'Takeaway'),
+      React.createElement('h2', null, 'The Recipe Worked'),
+      React.createElement('div', {className:'callout-purple'},
+        React.createElement('p', null,
+          'By cloning, censoring, and weighting, we eliminated the immortal time bias and obtained an unbiased estimate of the per-protocol survival difference.'
+        ),
+        React.createElement('p', null, React.createElement('strong', null, 'Three steps. Standard software. Clinical intuition.'))
+      ),
+      React.createElement('div', {className:'glass',style:{background:'linear-gradient(135deg,rgba(255,255,255,0.95),rgba(245,243,240,0.9))'}},
+        React.createElement('h3', null, 'Key Takeaways'),
+        React.createElement('ol', {style:{paddingLeft:20,color:'var(--soft)'}},
+          React.createElement('li', {style:{marginBottom:8}},
+            React.createElement('strong', null, 'Immortal time bias is structural,'), ' not just a coding error. It arises from selection or misclassification when patients are classified by what they eventually did.'
+          ),
+          React.createElement('li', {style:{marginBottom:8}},
+            React.createElement('strong', null, 'The fix is to assign strategies at baseline'), ' via target trial emulation. CCW is one implementation of this principle.'
+          ),
+          React.createElement('li', {style:{marginBottom:8}},
+            React.createElement('strong', null, 'CCW is transparent and clinically intuitive:'), ' clone at time zero, censor deviators, weight to correct for censoring.'
+          ),
+          React.createElement('li', {style:{marginBottom:8}},
+            React.createElement('strong', null, 'IPCW assumptions matter:'), ' no unmeasured confounders of censoring, positivity, and correct model specification.'
+          ),
+          React.createElement('li', null,
+            React.createElement('strong', null, 'Triangulate:'), ' compare CCW with LTMLE or other approaches to build confidence in your results.'
+          )
+        )
+      )
+    ),
+
+    // REFERENCES
+    React.createElement('section', {id:'references'},
+      React.createElement('div', {className:'part-label'}, 'References'),
+      React.createElement('h2', null, 'Further Reading'),
+      React.createElement('div', {className:'glass'},
+        React.createElement('ul', {className:'ref-list'},
+          React.createElement('li', null, 'Hern\u00e1n MA. How to estimate the effect of treatment duration on survival outcomes using observational data. ', React.createElement('em',null,'BMJ'), ' 2018; 360:k182.'),
+          React.createElement('li', null, 'Hern\u00e1n MA, Sterne JAC, Higgins JPT, Shrier I, Hern\u00e1ndez-D\u00edaz S. A structural description of biases that generate immortal time. ', React.createElement('em',null,'Epidemiology'), ' 2024; 36(1):107-114.'),
+          React.createElement('li', null, 'Maringe C, et al. Reflection on modern methods: trial emulation in the presence of immortal-time bias. ', React.createElement('em',null,'Int J Epidemiol'), ' 2020; 49(5):1719-1729.'),
+          React.createElement('li', null, 'Hern\u00e1n MA, Robins JM. Using Big Data to Emulate a Target Trial When a Randomized Trial Is Not Available. ', React.createElement('em',null,'Am J Epidemiol'), ' 2016; 183(8):758-764.'),
+          React.createElement('li', null, 'Dang LE, Balzer LB. A stepped guide to target trial emulation with longitudinal data. ', React.createElement('em',null,'J Causal Inference'), ' 2023; 11(1):20220050.')
+        )
+      )
+    ),
+
+    // FOOTER
+    React.createElement('footer', null,
+      'PBHLT 7115: Causal Methods in Public Health \u00b7 University of Utah \u00b7 Spring 2027',
+      React.createElement('br'),
+      React.createElement('span', {style:{fontSize:'0.75rem'}}, 'Data adapted from Maringe et al. (2020). Pre-computed results; no server required.')
+    )
+  );
+}
+
+// Mount
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+
+</body>
+</html>

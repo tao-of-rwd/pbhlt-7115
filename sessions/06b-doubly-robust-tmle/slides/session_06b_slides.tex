@@ -1,0 +1,352 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+
+\setbeamertemplate{footline}{}
+
+\title{Doubly Robust Estimation: AIPW and Point-Treatment TMLE}
+\subtitle{Targeted Learning, 4-Way Stress Tests, and Credence Benchmarks}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% --- PART 1: REVIEW AND MOTIVATION ---
+
+\section{The Single-Nuisance Dilemma}
+
+\begin{frame}{Recap: Two Single-Model Estimators}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{IPW (Session 4a)}
+\begin{itemize}
+  \item Models treatment: $g_0(W) = P(A=1 \mid W)$
+  \item Reweights observed outcomes to remove confounding
+  \item Biased if $\hat{g}(W)$ is misspecified
+  \item High variance under near-positivity violations
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{G-Computation (Session 6a)}
+\begin{itemize}
+  \item Models outcome: $Q_0(A,W) = E[Y \mid A, W]$
+  \item Predicts counterfactuals $\hat{Q}(1,W)$ and $\hat{Q}(0,W)$
+  \item Biased if $\hat{Q}(A,W)$ is misspecified
+  \item Naive ML plug-in lacks valid $\sqrt{n}$ CIs
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.35cm}
+\begin{center}
+\textbf{Core question:} Can we combine $\hat{Q}(A,W)$ and $\hat{g}(W)$ so our estimator succeeds if \emph{either} model is right?
+\end{center}
+
+\end{frame}
+
+% --- PART 2: AIPW ---
+
+\section{Augmented Inverse Probability Weighting (AIPW)}
+
+\begin{frame}{The Doubly Robust Property and AIPW}
+
+\textbf{Robins, Rotnitzky \& Zhao (1994); Bang \& Robins (2005):}
+
+\small
+\[
+\hat{\psi}_{\text{AIPW}} = \frac{1}{n} \sum_{i=1}^{n} \left[ \hat{Q}(1, W_i) - \hat{Q}(0, W_i) + \frac{A_i\bigl(Y_i - \hat{Q}(1, W_i)\bigr)}{\hat{g}(W_i)} - \frac{(1-A_i)\bigl(Y_i - \hat{Q}(0, W_i)\bigr)}{1 - \hat{g}(W_i)} \right]
+\]
+\normalsize
+
+\vspace{0.25cm}
+\begin{itemize}
+  \item Uses \textbf{both} outcome regression $\hat{Q}(A,W)$ and propensity score $\hat{g}(W)$
+  \item Consistent whenever \textbf{at least one} of $\hat{Q}$ or $\hat{g}$ converges to truth
+  \item Achieves the \textbf{semiparametric efficiency bound} when both models are consistent
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Decomposing AIPW into Two Pieces}
+
+\footnotesize
+\[
+\hat{\psi}_{\text{AIPW}} = \underbrace{\frac{1}{n}\sum_{i=1}^{n}\bigl[\hat{Q}(1,W_i)-\hat{Q}(0,W_i)\bigr]}_{\textcolor{outcomegreen}{\text{Piece A: G-comp plug-in}}} + \underbrace{\frac{1}{n}\sum_{i=1}^{n}\left[\frac{A_i\bigl(Y_i-\hat{Q}(1,W_i)\bigr)}{\hat{g}(W_i)}-\frac{(1-A_i)\bigl(Y_i-\hat{Q}(0,W_i)\bigr)}{1-\hat{g}(W_i)}\right]}_{\textcolor{exposureblue}{\text{Piece B: IPW residual augmentation}}}
+\]
+\normalsize
+
+\vspace{0.3cm}
+\begin{itemize}
+  \item \textbf{Case 1 ($\hat{Q}$ accurate, $\hat{g}$ misspecified):} Expected outcome residuals $E[Y - Q_0(a,W) \mid A=a, W] = 0$, so Piece B converges to $0$ and Piece A delivers the true ATE.
+  \item \textbf{Case 2 ($\hat{Q}$ misspecified, $\hat{g}$ accurate):} Because $E[A/\hat{g}(W) \mid W] \to 1$, the weighted residuals in Piece B cancel the exact bias of $\hat{Q}$.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Limitation of Linear Estimating-Equation AIPW}
+
+\textbf{AIPW adds weighted residuals outside the outcome model:}
+
+\begin{itemize}
+  \item For binary outcomes $Y \in \{0, 1\}$ with extreme weights $1/\hat{g}(W_i)$, AIPW can produce counterfactual risk estimates outside $[0, 1]$ (or risk differences outside $[-1, 1]$).
+  \item Can we solve the exact same efficient influence function equation \emph{inside} the probability model so predictions always respect outcome bounds?
+\end{itemize}
+
+\vspace{0.35cm}
+\begin{center}
+\colorbox{yellow!20}{\parbox{0.82\textwidth}{\centering
+That substitution upgrade is \textbf{Targeted Minimum Loss-Based Estimation (TMLE)}.
+}}
+\end{center}
+
+\end{frame}
+
+% --- PART 3: TMLE ---
+
+\section{Point-Treatment TMLE (van der Laan \& Rubin, 2006)}
+
+\begin{frame}{TMLE Overview: Substitution + Targeting}
+
+\textbf{Developed by Mark van der Laan and colleagues (2006, 2011):}
+
+\begin{enumerate}
+  \item \textbf{Initial Fit:} Estimate $\hat{Q}^0(A, W) = \hat{E}[Y \mid A, W]$ and $\hat{g}(W) = \hat{P}(A=1 \mid W)$ using \texttt{SuperLearner}.
+  \item \textbf{Targeting Step:} Fluctuate $\hat{Q}^0 \mapsto \hat{Q}^*$ along a one-parameter path directed by the propensity score so residual bias for $\psi$ vanishes.
+  \item \textbf{Plug-In Substitution:} Average $\hat{Q}^*(1, W_i) - \hat{Q}^*(0, W_i)$ across the sample and compute standard errors from the empirical influence curve.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{The Clever Covariate $H(A, W)$}
+
+\textbf{Why machine learning needs a targeting step:}
+\begin{itemize}
+  \item \texttt{SuperLearner} minimizes global prediction loss across the entire $(A, W)$ surface
+  \item Global regularization leaves small directional bias in the scalar contrast $\psi = E_W[Q(1,W) - Q(0,W)]$
+\end{itemize}
+
+\vspace{0.3cm}
+\textbf{The clever covariate points directly toward $\psi$:}
+\[
+  H(A, W) = \frac{A}{\hat{g}(W)} - \frac{1 - A}{1 - \hat{g}(W)}
+\]
+with counterfactual evaluations:
+\[
+  H(1, W_i) = \frac{1}{\hat{g}(W_i)}, \qquad H(0, W_i) = -\frac{1}{1 - \hat{g}(W_i)}.
+\]
+
+\end{frame}
+
+\begin{frame}[fragile]{Logistic Fluctuation (Tilting on the Logit Scale)}
+
+For binary $Y \in \{0,1\}$ (or bounded continuous $Y$ scaled to $(0,1)$), fit a one-parameter no-intercept logistic regression:
+\[
+  \operatorname{logit}\bigl(Q_\varepsilon(A, W)\bigr) = \underbrace{\operatorname{logit}\bigl(\hat{Q}^0(A, W)\bigr)}_{\text{frozen offset}} + \varepsilon \, H(A, W)
+\]
+
+\vspace{0.25cm}
+\begin{itemize}
+  \item The \textbf{offset} holds $\hat{Q}^0$ fixed with slope $1$; only the scalar $\hat{\varepsilon}$ is estimated
+  \item Updating on the logit scale guarantees $\hat{Q}^*(a, W_i) \in (0, 1)$ for every participant
+\end{itemize}
+
+\vspace{0.2cm}
+\small
+\texttt{fluc <- glm(Y\_scaled \~{} -1 + offset(qlogis(Q0\_A)) + H\_A, family = binomial())}
+
+\end{frame}
+
+\begin{frame}{Solving the Efficient Influence Function (EIF) Score Equation}
+
+\textbf{Maximum likelihood for $\varepsilon$ sets the empirical score to zero:}
+\[
+  \frac{1}{n} \sum_{i=1}^{n} H(A_i, W_i)\bigl(Y_i - \hat{Q}^*(A_i, W_i)\bigr) = 0
+\]
+
+\vspace{0.2cm}
+\textbf{Interpreting $\hat{\varepsilon}$:}
+\begin{itemize}
+  \item $|\hat{\varepsilon}| \approx 0$: Initial $\hat{Q}^0$ was already well-calibrated along the treatment gradient
+  \item Larger $|\hat{\varepsilon}|$: Propensity score information substantially debiased $\hat{Q}^0$
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Plug-In Substitution and Influence-Function Inference}
+
+\textbf{Targeted plug-in ATE:}
+\[
+  \hat{\psi}_{\text{TMLE}} = \frac{1}{n}\sum_{i=1}^{n}\bigl[\hat{Q}^*(1,W_i) - \hat{Q}^*(0,W_i)\bigr]
+\]
+
+\vspace{0.2cm}
+\textbf{Unit-level empirical influence curve and Wald SE:}
+\[
+  \text{IF}_i = H(A_i,W_i)\bigl(Y_i - \hat{Q}^*(A_i,W_i)\bigr) + \hat{Q}^*(1,W_i) - \hat{Q}^*(0,W_i) - \hat{\psi}_{\text{TMLE}}
+\]
+\[
+  \widehat{\text{SE}}(\hat{\psi}_{\text{TMLE}}) = \sqrt{\frac{\widehat{\operatorname{Var}}(\text{IF}_i)}{n}}, \qquad 95\%\ \text{CI}: \hat{\psi}_{\text{TMLE}} \pm 1.96\,\widehat{\text{SE}}
+\]
+
+\end{frame}
+
+\begin{frame}[fragile]{Automated Point-Treatment TMLE in R}
+
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\footnotesize
+\begin{verbatim}
+library(tmle)
+sl_lib <- c("SL.glm", "SL.glmnet",
+            "SL.ranger")
+
+tmle_fit <- tmle(
+  Y = obs$Y,
+  A = obs$A,
+  W = obs[, c("W1", "W2", "W3")],
+  Q.SL.library = sl_lib,
+  g.SL.library = sl_lib
+)
+summary(tmle_fit)
+\end{verbatim}
+\end{column}
+\begin{column}{0.45\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/tmle_output.png}
+\end{center}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+% --- PART 4: BASE-R SCM & CREDENCE BENCHMARKS ---
+
+\section{Verification: Base-R SCMs and Credence Benchmarks}
+
+\begin{frame}{Modern Open Verification (Replacing Archived \texttt{simcausal})}
+
+\textbf{Why simulation and semi-synthetic benchmarks belong in Roadmap Step 6:}
+\begin{itemize}
+  \item In real cohorts, true potential outcomes $(Y_i^0, Y_i^1)$ are never jointly observed
+  \item Historically, R labs used \texttt{simcausal}, which is now archived on CRAN
+\end{itemize}
+
+\vspace{0.25cm}
+\textbf{PBHLT 7115 uses a two-tier open benchmark laboratory:}
+\begin{enumerate}
+  \item \textbf{Explicit Base-R Structural Equations (\texttt{course/shared-sim/base\_r\_scm.R}):} Zero-dependency functions with stored exogenous noise so \texttt{do(A = 1)} and \texttt{do(A = 0)} compute exact individual treatment effects.
+  \item \textbf{Credence (\href{https://github.com/andystats/causally-credible}{github.com/andystats/causally-credible}):} Semi-synthetic clinical cohorts preserving realistic covariate correlation with sealed \texttt{oracle\_truth.csv} files opened only at grading/evaluation.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}[fragile]{4-Way Double-Robustness Stress Test (Simulated Base-R SCM)}
+
+Nonlinear base-R DGP ($n = 3{,}000$, true oracle $\text{ATE} = +2.00$; lab Section 2):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Specification Regime} & \textbf{Hajek IPW} & \textbf{G-Comp} & \textbf{AIPW} & \textbf{TMLE} \\
+\midrule
+1. Both $Q$ and $g$ accurate & $+2.06$ & $+1.96$ & $+2.03$ & $+2.03$ \\
+2. $Q$ accurate, $g$ misspecified & $+4.68$ & $+1.96$ & $+1.96$ & $+1.96$ \\
+3. $Q$ misspecified, $g$ accurate & $+2.06$ & $+4.68$ & $+2.08$ & $+2.17$ \\
+4. Both $Q$ and $g$ misspecified & $+4.68$ & $+4.68$ & $+4.68$ & $+4.68$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\footnotesize
+\textit{Simulated Base-R SCM output (seed 7115):} Single-model estimators jump to $+4.68$ as soon as their sole nuisance model omits nonlinear confounding, whereas AIPW and TMLE stay near $+2.00$ across Regimes 1, 2, and 3. When both parametric models are misspecified (Regime 4), data-adaptive \texttt{SuperLearner} ensembles are essential.
+
+\end{frame}
+
+\begin{frame}{Credence Semi-Synthetic Pneumonia Benchmark Triangulation}
+
+\textbf{Semi-synthetic \texttt{credence\_pneumonia\_measured\_only} cohort ($n = 2{,}000$, sealed oracle ATE $= +4.98$ recovery points):}
+
+\begin{itemize}
+  \item \textbf{Unadjusted difference:} $-1.45$ points (strong confounding by indication: older, frailer patients receive vaccination at much higher rates)
+  \item \textbf{Propensity IPW, G-computation, AIPW, and \texttt{tmle()} with \texttt{SuperLearner}:} All flip the sign and triangulate tightly near $+4.8$ to $+5.1$ points
+  \item \textbf{Companion hidden-$U$ benchmark (\texttt{credence\_pneumonia\_observed.csv}, $\rho = 0.45$):} Even doubly robust ML retains residual bias when an unmeasured confounder $U$ violates Step 4 exchangeability, motivating IV (`7b`) and sensitivity analysis (`9b`)!
+\end{itemize}
+
+\end{frame}
+
+% --- PART 5: TRIANGULATION & WRAP-UP ---
+
+\section{Estimator Comparison and Triangulation}
+
+\begin{frame}{Comparing Point-Treatment Backdoor Estimators}
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Property} & \textbf{Hajek IPW} & \textbf{G-Comp} & \textbf{AIPW} & \textbf{TMLE} \\
+\midrule
+Uses propensity $\hat{g}(W)$? & Yes & No & Yes & Yes \\
+Uses outcome $\hat{Q}(A,W)$? & No & Yes & Yes & Yes \\
+Doubly robust? & No & No & Yes & Yes \\
+Respects $[0,1]$ outcome bounds? & Yes (Hajek) & Yes (GLM) & Unbounded & Yes (logit) \\
+Valid $\sqrt{n}$ CIs with ML? & No & No & Cross-fit & Yes (EIF SE) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.2cm}
+\small
+\textbf{Triangulation rule:} Report unadjusted, IPW, G-computation, and TMLE side by side. Agreement builds confidence in model specification; divergence flags positivity strain or functional-form misspecification.
+
+\end{frame}
+
+\begin{frame}{Session 6b Takeaways}
+
+\begin{enumerate}
+  \item \textbf{Double robustness} protects against misspecification of either $\hat{Q}(A,W)$ or $\hat{g}(W)$, though conditional exchangeability ($Y^a \perp\!\!\!\perp A \mid W$) remains an untestable Step 4 assumption.
+  \item \textbf{TMLE} tilts initial ML predictions along the clever covariate $H(A,W)$ on the logit scale, respecting outcome bounds while solving the EIF score equation.
+  \item \textbf{Base-R SCMs + Credence} allow outcome-blind estimator verification before unsealing ground truth.
+  \item \textbf{Next (Session 7a):} Connect Frisch--Waugh--Lovell (1933) residualization to Neyman orthogonality, sample splitting, and \texttt{DoubleML}.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{References \& Open Tools}
+
+\footnotesize
+\begin{itemize}
+  \item van der Laan MJ, Rubin D (2006). Targeted maximum likelihood learning. \textit{International Journal of Biostatistics}, 2(1), Article 11.
+  \item Schuler MS, Rose S (2017). Targeted maximum likelihood estimation for causal inference in observational studies. \textit{American Journal of Epidemiology}, 185(1), 65--73. \href{https://doi.org/10.1093/aje/kww165}{doi:10.1093/aje/kww165}
+  \item Bang H, Robins JM (2005). Doubly robust estimation in missing data and causal inference models. \textit{Biometrics}, 61(4), 962--973.
+  \item \textbf{Credence Semi-Synthetic Benchmarks:} \href{https://github.com/andystats/causally-credible}{github.com/andystats/causally-credible}
+\end{itemize}
+
+\end{frame}
+
+\end{document}

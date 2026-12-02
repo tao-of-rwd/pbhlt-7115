@@ -1,0 +1,90 @@
+﻿\documentclass[11pt]{amsart}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+
+\geometry{a4paper}
+
+\title{PBHLT 7115: Causal Methods for Public Health}
+\author{Homework 1}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Part 1: Counterfactuals}
+
+Consider the following table of potential outcomes for 5 individuals:
+
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+Individual & $Y^{a=0}$ & $Y^{a=1}$ \\
+\midrule
+1 & 0 & 1 \\
+2 & 1 & 0 \\
+3 & 0 & 0 \\
+4 & 0 & 1 \\
+5 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{1.1} Calculate the Individual Causal Effect for Individual 2.
+
+\vspace{2cm}
+
+\subsection*{1.2} Calculate the Average Causal Effect (ACE) for this population.
+
+\vspace{2cm}
+
+\section{Part 2: Identifiability Assumptions}
+
+\subsection*{2.1} Which of the three identifiability assumptions (Consistency, Positivity, Exchangeability) cannot be empirically verified using observed data? Briefly explain why.
+
+\vspace{3cm}
+
+\subsection*{2.2} Consider the following DAG where $S$ indicates selection into the study (e.g., hospitalization):
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.5cm, >=Latex]
+\node (A) {A};
+\node (Y) [right=of A] {Y};
+\node (S) [below=of A, xshift=0.75cm] {S};
+\draw[->] (A) -- (S);
+\draw[->] (Y) -- (S);
+\end{tikzpicture}
+\end{center}
+
+If we estimate the association between $A$ and $Y$ using only data from the study participants ($S=1$), what type of bias might we introduce? Explain in terms of "colliders".
+
+\vspace{3cm}
+
+\section{Part 3: DAGitty and Adjustment Sets}
+
+Use Dagitty to reproduce the following DAG (DAG.png):
+
+\begin{figure}[h]
+\centering
+\includegraphics[scale=0.4]{DAG.png}
+\end{figure}
+
+\subsection*{3.1 What is the minimal sufficient adjustment set(s)?}
+(Hint: remember it is possible for the minimal sufficient adjustment set to be $\emptyset$)
+
+\vspace{3cm}
+
+\subsection*{3.2 Show that adjusting for C4 opens a backdoor path.}
+(Explain which path is opened)
+
+\vspace{3cm}
+
+\subsection*{3.3 If you adjust for C4, list all the minimal sufficient adjustment sets.}
+i.e., What sets containing C4 would allow you to estimate the total effect of A on Y?
+
+\vspace{3cm}
+
+\end{document}

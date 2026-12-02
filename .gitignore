@@ -1,0 +1,60 @@
+# Local & private instructor workspace (never tracked)
+local/
+instructor-only/
+**/Submissions/
+**/*_submission*
+**/Grades-*.csv
+**/Permission codes*
+
+# Assessment answer keys & grading scripts
+**/*_key.*
+**/*-key.*
+**/*answer_key*
+**/*solutions*
+**/*_grader.*
+
+# Credentials, local settings, and deploy metadata
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+**/.claude/settings.local.json
+.claude/launch.json
+**/rsconnect/
+
+# LaTeX build artifacts
+.build/
+**/.build/
+**/build/
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+
+# R & Python caches
+.Rhistory
+.RData
+.Rproj.user/
+*_cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS & temporary extraction folders
+.DS_Store
+Thumbs.db
+**/temp_pptx_extract/
+**/pptx_extract/

@@ -1,0 +1,383 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+\definecolor{instrumentorange}{HTML}{E07020}
+
+\setbeamertemplate{footline}{}
+
+\title{Instrumental Variables and Local Average Treatment Effects}
+\subtitle{Identification Under Unmeasured Confounding \& Checkpoint 3 (\texttt{CP3})}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: UNMEASURED CONFOUNDING
+% ============================================================
+
+\section{When Unmeasured Confounding Blocks the Back Door}
+
+\begin{frame}{Shared Assumption of Our Point-Treatment Estimators So Far}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2.3cm, minimum height=0.8cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[box] (ipw) at (0,0) {IPW};
+\node[box] (gcomp) at (2.9,0) {G-comp};
+\node[box] (aipw) at (5.8,0) {AIPW};
+\node[box] (tmle) at (8.7,0) {TMLE};
+\node[box] (dml) at (11.6,0) {DoubleML};
+
+\draw[arrow, confoundergray] (ipw) -- (gcomp);
+\draw[arrow, confoundergray] (gcomp) -- (aipw);
+\draw[arrow, confoundergray] (aipw) -- (tmle);
+\draw[arrow, confoundergray] (tmle) -- (dml);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.25cm}
+Every estimator above assumes \textbf{conditional exchangeability} given measured $W$: $Y^a \perp\!\!\!\perp A \mid W$.
+{\footnotesize (SCCS in Session 5a cancels time-invariant $U$ within cases, for transient exposures and acute events.)}
+
+\vspace{0.2cm}
+\textbf{What if an unmeasured factor $U$ affects both $A$ and $Y$ in a cross-sectional cohort?}
+\begin{itemize}
+  \item Baseline frailty, undocumented clinical judgment, health literacy, or private behavior
+  \item No amount of machine learning flexibility on $W$ can adjust for an unrecorded $U$
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Measured Backdoor Adjustment vs.\ Blocked Backdoor Path}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Measured confounding ($W$ observed):}
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.3cm and 1.9cm,
+  var/.style={circle, draw, minimum size=0.85cm, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[var, fill=exposureblue!20] (A) {$A$};
+\node[var, fill=outcomegreen!20, right=of A] (Y) {$Y$};
+\node[var, fill=confoundergray!20, above=0.9cm of $(A)!0.5!(Y)$] (W) {$W$};
+\draw[arrow] (A) -- (Y);
+\draw[arrow] (W) -- (A);
+\draw[arrow] (W) -- (Y);
+\end{tikzpicture}
+\end{center}
+Condition on $W$ via IPW, G-comp, TMLE, or DML.
+
+\column{0.48\textwidth}
+\textbf{Unmeasured confounding ($U$ latent):}
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.3cm and 1.9cm,
+  var/.style={circle, draw, minimum size=0.85cm, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[var, fill=exposureblue!20] (A) {$A$};
+\node[var, fill=outcomegreen!20, right=of A] (Y) {$Y$};
+\node[var, fill=uteahred!20, above=0.9cm of $(A)!0.5!(Y)$] (U) {$U$};
+\draw[arrow] (A) -- (Y);
+\draw[arrow, dashed, uteahred] (U) -- (A);
+\draw[arrow, dashed, uteahred] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+Backdoor path $A \leftarrow U \to Y$ stays open; we need exogenous variation in $A$.
+\end{columns}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Exploit an external nudge $Z$ that moves $A$ independently of $U$.}}
+
+\vspace{0.45cm}
+{\color{confoundergray} Isolating unconfounded variation in treatment uptake.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Natural Experiments and the 2021 Economics Nobel Prize}
+
+\begin{columns}[c]
+\column{0.35\textwidth}
+\begin{center}
+\includegraphics[width=0.92\linewidth]{images/Nobel.png}
+\end{center}
+
+\column{0.62\textwidth}
+\begin{itemize}
+  \item \textbf{David Card:} Natural experiments in labor and public economics (college proximity, minimum wage panels).
+  \item \textbf{Joshua Angrist \& Guido Imbens (1994):} Formalized principal stratification and the \textbf{Local Average Treatment Effect (LATE)} under imperfect compliance.
+\end{itemize}
+
+\vspace{0.2cm}
+Together they clarified \emph{what} an instrument identifies and \emph{for whom} that causal effect holds.
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{The Canonical Instrumental Variable DAG}
+
+Find an instrument $Z$ that shifts treatment $A$ while having no direct arrow into $Y$ and no common cause with $U$:
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.4cm and 2.1cm,
+  var/.style={circle, draw, minimum size=0.9cm, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[var, fill=instrumentorange!25] (Z) {$Z$};
+\node[var, fill=exposureblue!20, right=of Z] (A) {$A$};
+\node[var, fill=outcomegreen!20, right=of A] (Y) {$Y$};
+\node[var, fill=uteahred!20, above=0.95cm of $(A)!0.5!(Y)$] (U) {$U$};
+
+\draw[arrow, instrumentorange, very thick] (Z) -- (A);
+\draw[arrow] (A) -- (Y);
+\draw[arrow, dashed, uteahred] (U) -- (A);
+\draw[arrow, dashed, uteahred] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+Variation in $A$ induced by $Z$ is unconfounded by $U$, allowing us to trace how that specific shift propagates to $Y$.
+
+\end{frame}
+
+% ============================================================
+% PART 2: FOUR IV ASSUMPTIONS
+% ============================================================
+
+\section{The Four IV Assumptions}
+
+\begin{frame}{Assumptions 1 and 2: Relevance and Exclusion}
+
+\begin{enumerate}
+  \item \textbf{Relevance (First-Stage Association):}
+  \[
+    Z \not\perp\!\!\!\perp A \quad \bigl(E[A \mid Z=1] \neq E[A \mid Z=0]\bigr)
+  \]
+  \textcolor{outcomegreen}{\textbf{Empirically testable:}} Check first-stage $F$-statistic ($F > 10$ rule of thumb; Staiger \& Stock, 1997; Lee et al., 2022 recommend even stricter thresholds).
+
+  \vspace{0.3cm}
+  \item \textbf{Exclusion Restriction:}
+  \[
+    Y^{z, a} = Y^{a} \quad \text{for all } z, a
+  \]
+  $Z$ affects $Y$ solely through $A$ (zero direct $Z \to Y$ or side-channel pathway). \textcolor{uteahred}{\textbf{Untestable from data alone;}} requires substantive domain defense.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Assumptions 3 and 4: Exchangeability and Monotonicity}
+
+\begin{enumerate}\setcounter{enumi}{2}
+  \item \textbf{Instrument Exchangeability (Independence):}
+  \[
+    (Y^{z,a},\, A^z) \perp\!\!\!\perp Z \quad \text{(or conditional on measured } W\text{)}
+  \]
+  $Z$ shares no unmeasured common causes with $Y$ or $A$ ($Z \perp\!\!\!\perp U$). Guaranteed by design in randomized trials; untestable in observational IV studies.
+
+  \vspace{0.3cm}
+  \item \textbf{Monotonicity (No Defiers; Point Identification of LATE):}
+  \[
+    A^{z=1}_i \ge A^{z=0}_i \quad \text{for every individual } i
+  \]
+  Encouragement $Z=1$ never causes someone who would have taken $A=1$ under $Z=0$ to drop treatment.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Classic Public-Health and Econometric Instruments}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.23\textwidth}p{0.21\textwidth}p{0.21\textwidth}p{0.27\textwidth}@{}}
+\toprule
+\textbf{Instrument ($Z$)} & \textbf{Treatment ($A$)} & \textbf{Outcome ($Y$)} & \textbf{Key Exclusion Question} \\
+\midrule
+Randomized arm & Actual adherence & Clinical event & Blinding / care co-interventions \\
+Proximity to 4-yr college & College completion & Adult log wages & Local labor-market quality \\
+State cigarette tax/price & Smoking cessation & Weight change (NHEFS) & Concurrent state health norms \\
+Germline genetic variant & Biomarker level & Disease incidence (MR) & Horizontal pleiotropy \\
+Clinician prescribing pref. & Drug class initiated & Adverse safety event & Case-mix sorting across doctors \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+% ============================================================
+% PART 3: PRINCIPAL STRATA & WALD
+% ============================================================
+
+\section{Principal Compliance Strata and the Wald Ratio}
+
+\begin{frame}{Four Principal Strata Under Binary $Z$ and Binary $A$}
+
+Each person has potential treatment uptake $(A^0, A^1)$ under $Z=0$ and $Z=1$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccl@{}}
+\toprule
+\textbf{Principal Stratum} & $A^{z=0}$ & $A^{z=1}$ & \textbf{Behavioral Meaning} \\
+\midrule
+\textbf{Compliers} & $0$ & $1$ & Take treatment if and only if encouraged ($Z=1$) \\
+\textbf{Always-takers} & $1$ & $1$ & Take treatment under both $Z=0$ and $Z=1$ \\
+\textbf{Never-takers} & $0$ & $0$ & Decline treatment under both $Z=0$ and $Z=1$ \\
+\textbf{Defiers} & $1$ & $0$ & Do the opposite of $Z$ (ruled out by monotonicity) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.2cm}
+Because $Z$ leaves $A$ unchanged for always-takers and never-takers, the instrument carries causal information \textbf{exclusively for compliers}.
+
+\end{frame}
+
+\begin{frame}{Deriving the Wald Estimator for LATE / CACE}
+
+\begin{itemize}
+  \item \textbf{Reduced Form (Intention-to-Treat, ITT):}
+  \[
+    \text{ITT}_Y = E[Y \mid Z=1] - E[Y \mid Z=0]
+  \]
+  Under exclusion, exchangeability, and monotonicity, $\text{ITT}_Y = E[Y^1 - Y^0 \mid \text{Complier}] \cdot P(\text{Complier})$.
+  \item \textbf{First Stage (Complier Share):}
+  \[
+    \text{ITT}_A = E[A \mid Z=1] - E[A \mid Z=0] = P(A^1 = 1, A^0 = 0) = P(\text{Complier}).
+  \]
+  \item \textbf{Wald Ratio:}
+  \[
+    \widehat{\text{LATE}} = \widehat{\text{CACE}} = \frac{E[Y \mid Z=1] - E[Y \mid Z=0]}{E[A \mid Z=1] - E[A \mid Z=0]}.
+  \]
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Clinical Trial Non-Compliance: TRICORDER (\textit{The Lancet}, 2026)}
+
+{\small \textbf{Cluster RCT of AI stethoscopes across 205 UK GP practices} (Kelshiker, B\"{a}chtiger, Petri et al., 2026):}
+
+\vspace{0.15cm}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\textbf{Intention-to-Treat (as randomized):}
+\begin{itemize}
+  \item Heart failure IRR: $0.94$ (null)
+  \item Atrial fibrillation IRR: $1.01$ (null)
+  \item Valvular disease IRR: $1.00$ (null)
+\end{itemize}
+{\footnotesize Diluted because $\sim 40\%$ of intervention practices stopped routine use.}
+
+\column{0.48\textwidth}
+\textbf{Why IV / CACE beats naive Per-Protocol:}
+\begin{itemize}
+  \item Naive per-protocol compares adherent practices against controls, reintroducing selection bias ($U$).
+  \item Randomized assignment $Z$ satisfies $Z \perp\!\!\!\perp U$ by design; Wald/IV rescales ITT cleanly for \textbf{complier practices}!
+\end{itemize}
+\end{columns}
+
+\vspace{0.2cm}
+\footnotesize
+Explore compliance dilution interactively in \texttt{viz/iv-visualization.html}.
+
+\end{frame}
+
+% ============================================================
+% PART 4: 2SLS & WEAK INSTRUMENTS
+% ============================================================
+
+\section{Two-Stage Least Squares (2SLS) and Weak Instruments}
+
+\begin{frame}{Two-Stage Least Squares (2SLS)}
+
+\textbf{Stage 1 (Isolate exogenous variation in $A$):}
+\[
+  A_i = \alpha_0 + \alpha_1 Z_i + \alpha_2^\top W_i + \epsilon_i \quad \Longrightarrow \quad \hat{A}_i = \hat{\alpha}_0 + \hat{\alpha}_1 Z_i + \hat{\alpha}_2^\top W_i
+\]
+
+\textbf{Stage 2 (Regress $Y$ on predicted $\hat{A}$ and exact same $W$):}
+\[
+  Y_i = \beta_0 + \beta_1 \hat{A}_i + \beta_2^\top W_i + \nu_i
+\]
+
+\vspace{0.2cm}
+\begin{itemize}
+  \item With binary $Z$, binary $A$, and no covariates, $\hat{\beta}_{1,\text{2SLS}}$ equals the Wald ratio.
+  \item \textbf{Variance rule:} Naive second-stage \texttt{lm(Y \textasciitilde{} A\_hat)} computes residuals $Y_i - \hat{\beta}_1 \hat{A}_i$ instead of structural residuals $Y_i - \hat{\beta}_1 A_i$, yielding wrong standard errors. Always compute exact 2SLS standard errors (or use \texttt{ivmodel} / \texttt{ivreg} / \texttt{fixest}).
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Two Empirical Contrasts in \texttt{code/session\_07b\_iv\_analysis.Rmd}}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.24\textwidth}p{0.34\textwidth}p{0.34\textwidth}@{}}
+\toprule
+\textbf{Feature} & \textbf{Card (1995): College \& Wages} & \textbf{NHEFS: Cigarette Price \& Weight} \\
+\midrule
+Instrument $Z$ & \texttt{nearc4} (grew up near 4-yr college) & \texttt{highprice} (1982 state price $\ge \$1.50$) \\
+First-stage complier shift & $\approx +12.2$ pp ($F \approx 39.3$, strong) & $\approx +2.6$ pp ($F < 2$, very weak) \\
+2SLS CACE estimate & Stable positive return among compliers & Huge SEs; swings wildly across price cutoffs \\
+Methodological lesson & Credible relevance; debate centers on exclusion & Weak denominator explodes variance and finite-sample bias toward OLS \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+% ============================================================
+% PART 5: CHECKPOINT 3 & NEXT SESSION
+% ============================================================
+
+\section{Checkpoint 3 (\texttt{CP3}) and Next Steps}
+
+\begin{frame}{Living Study Record: Checkpoint 3 (\texttt{CP3})}
+
+Update \textbf{Steps 4, 5, and 6} of your study record at \href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com} or in \texttt{causal\_roadmap\_study\_record.md}:
+
+\begin{enumerate}
+  \item \textbf{Point-Treatment Estimator Selection (Step 6):} Lock in your primary estimator (\texttt{TMLE}, \texttt{AIPW}, \texttt{DoubleML}, \texttt{G-comp}, or \texttt{IPW}), nuisance learner library, and overlap diagnostics.
+  \item \textbf{Unmeasured-Confounding \& IV Audit (Steps 4--5):} Identify the primary latent confounder $U$ on your DAG and evaluate whether any valid instrument $Z$ exists.
+  \item \textbf{Retain vs.\ Revise Policy:} Explaining rigorously why candidate instruments fail exclusion or relevance and \textbf{retaining your backdoor ATE estimand} earns full and equal credit to adopting an IV design!
+\end{enumerate}
+
+\vspace{0.2cm}
+\footnotesize
+\textbf{Up Next (Session 8a):} Move from single point-treatment decisions to \textbf{Longitudinal Treatment Strategies (\texttt{LTMLE} \& \texttt{LMTP})} under time-varying treatment-confounder feedback!
+
+\end{frame}
+
+\end{document}

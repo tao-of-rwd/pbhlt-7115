@@ -1,0 +1,121 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{modelgreen}{HTML}{008F5D}
+\definecolor{datateal}{HTML}{0891B2}
+\definecolor{queryred}{HTML}{950606}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={Session 6a Study Guide: Parametric and Flexible G-Computation}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt,leftmargin=1.5em}
+
+\title{\textbf{Study Guide: Session 6a}\\Parametric and Flexible G-Computation}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Roadmap Steps 5 \& 6 (\texttt{M})}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{1. Conceptual Overview and Roadmap Placement}
+G-computation (also called the parametric g-formula or epidemiologic standardization), introduced by James Robins (1986), estimates causal effects by modeling the conditional outcome expectation $Q_0(A, W) = E[Y \mid A, W]$ and predicting counterfactual outcomes under each intervention of interest.
+
+\begin{itemize}
+  \item \textbf{Roadmap Step 5 (Statistical Estimand):} Under consistency, conditional exchangeability ($Y^a \perp\!\!\!\perp A \mid W$), and positivity ($0 < P(A=1 \mid W) < 1$), the population average treatment effect $\psi^* = E[Y^1 - Y^0]$ is identified by the standardization functional:
+  \[
+    \psi(P_0) = E_W\bigl[E(Y \mid A=1, W) - E(Y \mid A=0, W)\bigr].
+  \]
+  \item \textbf{Roadmap Step 6 (Estimator):} Whereas Inverse Probability Weighting (Session 4a) models the treatment mechanism $g_0(W) = P(A=1 \mid W)$, G-computation models the outcome surface $Q_0(A,W)$ and averages predicted individual contrasts over the empirical distribution of $W$.
+\end{itemize}
+
+\section*{2. The Four-Step Point-Treatment Algorithm}
+\begin{enumerate}
+  \item \textbf{Fit the $Q$-model:} Estimate $\hat{Q}(A, W) = \hat{E}[Y \mid A, W]$ on the observed cohort $(W_i, A_i, Y_i)_{i=1}^n$.
+  \item \textbf{Predict under $A = 1$:} Create a counterfactual copy of the dataset with $A_i \leftarrow 1$ for every participant (holding $W_i$ fixed) and compute $\hat{Y}_i^1 = \hat{Q}(1, W_i)$.
+  \item \textbf{Predict under $A = 0$:} Create a counterfactual copy with $A_i \leftarrow 0$ for every participant and compute $\hat{Y}_i^0 = \hat{Q}(0, W_i)$.
+  \item \textbf{Standardize (marginalize over $W$):}
+  \[
+    \hat{\psi}_{\text{G-comp}} = \frac{1}{n} \sum_{i=1}^{n} \bigl(\hat{Y}_i^1 - \hat{Y}_i^0\bigr).
+  \]
+\end{enumerate}
+
+To target the \textbf{ATT} ($E[Y^1 - Y^0 \mid A=1]$) instead of the ATE, average $\hat{Y}_i^1 - \hat{Y}_i^0$ solely across treated units $\{i : A_i = 1\}$.
+
+\section*{3. Valid Inference: Bootstrap vs.\ Delta Method}
+Standard errors from \texttt{summary(glm\_fit)} apply to conditional regression coefficients rather than the marginalized contrast $\hat{\psi}_{\text{G-comp}}$, which also depends on sampling variability in $W$. Two valid approaches for parametric G-computation are:
+\begin{itemize}
+  \item \textbf{Non-parametric bootstrap (\texttt{boot}):} Resample rows $d = \text{data}[\text{indices}, ]$ with replacement, \emph{refit the outcome model on the resample $d$}, predict $\hat{Y}^1$ and $\hat{Y}^0$ on $d$, and compute percentile or normal 95\% confidence intervals.
+  \item \textbf{Delta-method sandwich variance (\texttt{marginaleffects::avg\_comparisons()}):} Uses analytic gradients of the marginalized predictions with respect to $\hat{\beta}$.
+\end{itemize}
+
+\section*{4. NHEFS Empirical R Workflow}
+In the NHEFS cohort (\texttt{nhefs.imputed.csv}, $n = 1{,}566$; Hern\'{a}n \& Robins Chapter 13), $A = \texttt{qsmk}$ (smoking cessation) and $Y = \texttt{wt82\_71}$ (11-year weight change in kg):
+
+\begin{verbatim}
+q_form <- wt82_71 ~ qsmk + sex + race + age + I(age^2) +
+  as.factor(education) + smokeintensity + I(smokeintensity^2) +
+  smokeyrs + I(smokeyrs^2) + as.factor(exercise) +
+  as.factor(active) + wt71 + I(wt71^2) + I(qsmk * smokeintensity)
+
+fit_q <- glm(q_form, data = nhefs)
+y1_hat <- predict(fit_q, newdata = transform(nhefs, qsmk = 1))
+y0_hat <- predict(fit_q, newdata = transform(nhefs, qsmk = 0))
+ate_gcomp <- mean(y1_hat - y0_hat)   # +3.52 kg vs. +2.54 kg unadjusted
+
+gcomp_boot <- function(data, indices) {
+  d <- data[indices, ]
+  fit <- glm(q_form, data = d)       # refit on bootstrap sample d
+  mean(predict(fit, newdata = transform(d, qsmk = 1)) -
+       predict(fit, newdata = transform(d, qsmk = 0)))
+}
+boot_res <- boot::boot(data = nhefs, statistic = gcomp_boot, R = 1000)
+boot::boot.ci(boot_res, type = c("norm", "perc"))
+\end{verbatim}
+
+\section*{5. Flexible Outcome Modeling with SuperLearner}
+Parametric G-computation is vulnerable to functional-form misspecification of $Q_0(A,W)$. \texttt{SuperLearner} stacks multiple parametric and machine learning algorithms via $V$-fold cross-validation:
+
+\begin{verbatim}
+library(SuperLearner)
+sl_libs <- c("SL.glm", "SL.glmnet", "SL.ranger")
+Q_sl <- SuperLearner(Y = nhefs$wt82_71, X = X_aw, SL.library = sl_libs)
+ate_sl <- mean(predict(Q_sl, newdata = transform(X_aw, qsmk = 1))$pred -
+               predict(Q_sl, newdata = transform(X_aw, qsmk = 0))$pred)
+\end{verbatim}
+
+\textbf{Bridge to Session 6b:} Because machine learning algorithms optimize prediction loss over $(A,W)$ rather than targeting the scalar parameter $\psi(P_0)$, naive ML plug-in G-computation retains first-order regularization bias and lacks valid Wald confidence intervals. Session 6b resolves this by pairing $\hat{Q}(A,W)$ with $\hat{g}(W)$ in \textbf{AIPW} and \textbf{TMLE}.
+
+\section*{6. Summary Comparison: IPW vs.\ G-Computation}
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.24\textwidth}p{0.34\textwidth}p{0.35\textwidth}@{}}
+\toprule
+\textbf{Dimension} & \textbf{IPW (Session 4a)} & \textbf{G-Computation (Session 6a)} \\
+\midrule
+Nuisance target & $g_0(W) = P(A=1 \mid W)$ & $Q_0(A,W) = E[Y \mid A, W]$ \\
+Primary failure mode & Positivity near-violations / weights & Parametric extrapolation across strata \\
+Consistency condition & Accurate treatment model $g(W)$ & Accurate outcome model $Q(A,W)$ \\
+Inference mechanism & Robust sandwich / survey SE & Bootstrap or delta method \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

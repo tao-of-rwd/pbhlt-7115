@@ -1,0 +1,79 @@
+% PBHLT 7115 Clinical Arc: shared beamer preamble
+% Lifted from Session 8a/LaTeX space/session_8a_slides.tex (Spring 2026) so the
+% arc decks match the course. Decks \input this file right after
+% \documentclass[aspectratio=169]{beamer} and before \title.
+%
+% Adds to the 8a preamble: natbib (numbers, plainnat; the 1a convention), the
+% numbers contract (\loadnumbers), and the provenance macros that the QA scan
+% keys on (\realcaveat, \simest, \simtruth).
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
+% Colors (the course palette)
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\definecolor{accentorange}{RGB}{210, 105, 30}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+% Figures: the script output for this lecture, the course images, the
+% committed repo aggregates (allowlisted copies, see clinical-arc-shared/images/repo/)
+\graphicspath{{../figures/full/}{../../clinical-arc-shared/images/}{../../clinical-arc-shared/images/repo/}}
+
+% Title information shared by the arc
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+% ---------------------------------------------------------------- macros ---
+% Title frame with the U logo, as in every course deck
+\newcommand{\pbhlttitleframe}{%
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{../../clinical-arc-shared/images/U_Logo.png}{\includegraphics[width=1.8cm]{U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}}
+
+% Section transition: a plain frame with a Huge blue line and a large subline
+\newcommand{\transition}[2]{%
+\begin{frame}[plain]
+\vspace*{2.5cm}
+\begin{center}
+{\Huge \textcolor{exposureblue}{#1}}
+
+\vspace{1.5cm}
+
+{\large #2}
+\end{center}
+\end{frame}}
+
+% Provenance. Every real-data frame carries \realcaveat; every simulated
+% estimate goes through \simest; every oracle value through \simtruth.
+\newcommand{\realcaveat}{{\scriptsize\textcolor{confoundergray}{The exposure is the charted record, rather than turning delivered; nothing here says turning helps or harms anyone.}}}
+\newcommand{\simest}[1]{\textcolor{exposureblue}{In the simulation: #1}}
+\newcommand{\simtruth}[1]{\textcolor{outcomegreen}{Simulated truth: #1}}
+
+% Bibliography: cite with \bibliography{lectures} (bare name). The Makefile exports
+% BIBINPUTS=<root>/shared: so bibtex finds it from latexmk's build/ directory; for a
+% hand build run  BIBINPUTS=../../shared: latexmk -pdf -outdir=build <file>.tex
+
+% Numbers contract: \loadnumbers{defaults}{generated}. The defaults file
+% (clinical-arc-shared/numbers_defaults_L?.tex, generated from clinical-arc-shared/numbers_manifest.csv)
+% \providecommand's every macro as TBD; the script output, when present,
+% \renewcommand's them. The release gate rejects a PDF that still says TBD.
+\newcommand{\loadnumbers}[2]{\input{#1}\IfFileExists{#2}{\input{#2}}{}}

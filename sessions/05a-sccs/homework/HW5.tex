@@ -1,0 +1,66 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\title{PBHLT 7115: Causal Methods in Public Health}
+\author{Homework 5: Self-Controlled Case Series (SCCS)}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Key Concepts}
+
+\textbf{1.1} Which class of confounders is automatically eliminated by conditioning on each person's total event count in SCCS, and which class of confounders still requires explicit time-splitting and adjustment?
+
+\vspace{2.4cm}
+
+\textbf{1.2} The four core SCCS assumptions are listed below. Select \textbf{two} of them and give a concrete public-health or pharmacoepidemiology example where each would be violated.
+
+\begin{itemize}
+  \item \textbf{A1:} Events arise independently within individuals (or first events are rare).
+  \item \textbf{A2:} Event occurrence does not shorten or determine the observation period.
+  \item \textbf{A3:} Event occurrence (or prodromal illness) does not alter subsequent exposure timing.
+  \item \textbf{A4:} Exposure status does not alter clinical detection or coding of the event.
+\end{itemize}
+
+\vspace{2.8cm}
+
+\section{Causal Estimand and Interpretation}
+
+\textbf{2.1} Suppose a properly specified SCCS study of a transient vaccine exposure reports a calendar-adjusted Relative Incidence of $\mathrm{RI} = 2.25$ (95\% CI: $1.65, 3.07$) during days $1$ to $21$ post-vaccination.
+
+Which statement is supported under the four SCCS assumptions and no residual time-varying confounding? (Circle one)
+
+\begin{itemize}
+  \item[A.] The vaccine causes $2.25$ excess cases per $1{,}000$ vaccinated adults.
+  \item[B.] Within the specified 21-day post-vaccination risk window, the counterfactual incidence rate is $2.25$ times the individual's baseline incidence rate, while baseline absolute risk remains unidentified without external denominators.
+  \item[C.] Exactly $55.6\%$ of all unvaccinated individuals in the population will develop the outcome.
+\end{itemize}
+
+\vspace{0.5cm}
+
+\textbf{2.2} Why can SCCS identify a relative incidence ratio ($\exp(\beta)$) from cases alone while omitting baseline absolute risk? What external quantity is needed if a policy panel asks for excess cases per million doses?
+
+\vspace{2.5cm}
+
+\section{Design Selection}
+
+\textbf{3.1} For each scenario below, state whether standard SCCS is appropriate (\textbf{Yes} or \textbf{No}) and justify your answer in 1--2 sentences citing the relevant assumption:
+
+\medskip
+\textbf{a)} Estimating the 7-day relative incidence of acute urticaria (non-fatal hives) after an outpatient antibiotic prescription using integer prescription and clinic dates.
+
+\vspace{1.8cm}
+
+\textbf{b)} Estimating whether an acute myocardial infarction alters adherence to daily statin refills over the following 6 months without any event-dependent exposure adjustment.
+
+\vspace{1.8cm}
+
+\textbf{c)} Studying fatal out-of-hospital pulmonary embolism within 14 days of surgery using standard SCCS where death truncates observation immediately.
+
+\vspace{1.8cm}
+
+\end{document}

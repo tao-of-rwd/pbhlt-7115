@@ -1,0 +1,29 @@
+# Licensing for PBHLT 7115: Causal Methods in Public Health
+
+Copyright (c) 2026-2027 Andy Wilson (University of Utah / The Tao of RWD).
+
+## Course Text, Slides, Study Guides, and Pedagogical Prose (CC BY 4.0)
+
+Original lecture prose, slide text, study guides, homework prompts, session documentation, and original figures authored for PBHLT 7115 in this repository are licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**: <https://creativecommons.org/licenses/by/4.0/>.
+
+You are free to share and adapt these original teaching materials for personal study, classroom instruction, and derivative courses, provided appropriate attribution is given to **Andy Wilson, PBHLT 7115: Causal Methods in Public Health (University of Utah / The Tao of RWD)**.
+
+**Carve-Out for Third-Party Marks, Excerpts, and Bundled Assets:** University of Utah wordmarks/logos, software logos (R, Python), bundled RMarkdown/Bootstrap fonts (Adobe Source Sans Pro under SIL Open Font License 1.1; Glyphicons Halflings under Bootstrap v3 terms), and brief scholarly screenshots or portraits included for educational commentary remain the property of their respective rightsholders and are excluded from the CC BY 4.0 grant above.
+
+## Software, Simulation Scripts, and Interactive Code (MIT License)
+
+All R scripts, Python modules, Jupyter/RMarkdown code blocks, validation scripts, and web application source code in this repository are licensed under the **MIT License**:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Third-Party Open Data Attribution
+
+- **Yale PopHIVE / CDC SchoolVaxView & Surveillance Streams:** Harmonized public-health datasets accessed in Session 15a and Session 1b carry `DOI: 10.5281/zenodo.17345935` (<https://www.pophive.org>); upstream sources retain their own terms.
+- **NHEFS (Hernan & Robins):** Public 1,629-participant National Health and Nutrition Examination Survey Data I Epidemiologic Follow-up Study teaching extract distributed with *Causal Inference: What If* (<https://miguelhernan.org/whatifbook>) subject to NCHS statistical-use conditions (<https://www.cdc.gov/nchs/policy/data-user-agreement.html>); `nhefs.imputed.csv` contains pedagogical imputations for missing covariates and should be used solely for classroom method demonstration.
+- **Cattaneo (2010) Birthweight Benchmark (`cattaneo2.csv`):** Public 4,642-observation teaching extract distributed via Stata Press causal inference examples (<https://www.stata-press.com/data/r18/causal.html>) after Cattaneo (2010, *Journal of Econometrics*).
+- **Maringe et al. (2020) Simulated Lung Cancer Tutorial (`maringe_lung.rds` / `synth_Meringe.csv`):** 200-observation simulated trial-emulation dataset accompanying Maringe et al. (2020, *International Journal of Epidemiology*, `ccwr` package).
+- **Clinical Arc Aggregate Graphics (`sessions/clinical-arc-shared/images/repo/`):** Allowlisted aggregate summary plots and DAG figures authored by the instructor's research group (no individual-level clinical records).

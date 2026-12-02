@@ -1,0 +1,216 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=.82in,headheight=14pt,headsep=17pt,footskip=26pt]{geometry}
+\usepackage{xcolor,amsmath,amssymb,graphicx,booktabs,tabularx,array,enumitem,fancyhdr,titlesec}
+\definecolor{teal}{HTML}{087E83}
+\definecolor{ink}{HTML}{193D42}
+\definecolor{muted}{HTML}{53696A}
+\usepackage[colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal]{hyperref}
+\hypersetup{
+  pdftitle={PBHLT 7115 Session 13a-13b Study Guide: CAPRE Causal Price-Elastic Recourse},
+  pdfsubject={From XAI and Goodhart Proxy Traps to Causal Price-Elastic Recourse},
+  pdfauthor={PBHLT 7115: Causal Methods in Public Health}
+}
+\pdfinfoomitdate=1 \pdftrailerid{} \pdfsuppressptexinfo=15
+\renewcommand{\familydefault}{\sfdefault}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.24}
+\renewcommand{\baselinestretch}{1.04}
+\setlist[enumerate]{leftmargin=19pt,itemsep=5pt,topsep=3pt}
+\titleformat{\section}{\color{ink}\LARGE\bfseries}{}{0pt}{}
+\titleformat{\subsection}{\color{teal}\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{8pt}
+\titlespacing*{\subsection}{0pt}{9pt}{2pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{muted}PBHLT 7115: Causal Methods in Public Health}
+\fancyhead[R]{\small\color{muted}Week 13 Study Guide (CAPRE v0.3.0)}
+\fancyfoot[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\newcommand{\lead}[1]{{\large\color{ink}#1\par}}
+\newcommand{\task}[2]{\subsection{#1}#2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\graphicspath{{../figures/}}
+
+\begin{document}
+{\small\color{teal}Sessions 13a \& 13b \enspace / \enspace Lecture \& Dual-Track R/Python Workshop}\par
+{\fontsize{28}{33}\selectfont\bfseries\color{ink}From XAI and Goodhart Proxy Traps to\\Causal Price-Elastic Recourse (CAPRE)\par}
+\lead{Bridging Explainable AI, the 8-Step Causal Roadmap, and Workflow-Priced Bedside Action}
+
+A hospital ward team reviews an elevated pressure-injury (HAPrI) risk score for a flagged ICU stay.
+Two feature edits lower the fitted score below the $0.45$ threshold: one cuts the number of 48-hour
+laboratory draws, while the other dispatches a nursing mobility team to assist mobilization and
+complete scheduled turns. Which edit lowers true clinical risk, and how much workflow effort can the
+unit afford?
+
+\subsection{Learning goals}
+Students will contrast global importance, local \texttt{SHAP} attributions, and \texttt{DiCE}
+counterfactual search alongside four published critiques of perturbation explainers; diagnose the
+Diagnostic-Proxy Goodhart Trap on clinical recording sinks; apply \texttt{CAPRE} v0.3.0's three
+pillars (partial-knowledge DAG ancestor gating with Abduct-Act-Predict propagation, effort-isometric
+microeconomic coordinate warping with \texttt{ICER}, and \texttt{SuperLearner} model-dependence
+$\sigma_{\mathrm{MD}}$ + Mahalanobis Kish \texttt{overlap\_ess}); and evaluate R or Python proposals
+against a sealed structural oracle in Session~13b.
+
+\subsection{Four published failure modes of perturbation-based XAI}
+\begin{tabularx}{\linewidth}{@{}p{1.35in}p{1.55in}Y@{}}
+\toprule \textbf{Critique} & \textbf{Reference} & \textbf{Clinical implication} \\ \midrule
+Extrapolation & Hooker et al.\ \cite{hooker2021permutation} & Independent feature permutation and univariate ``what-if'' sliders sever physiological correlation and evaluate $\hat{f}$ on impossible patient states.\\
+Disagreement & Krishna et al.\ \cite{krishna2022disagreement} & LIME, SHAP, and gradient attributions routinely disagree on the same patient (rank correlation down to $0.001$), inviting confirmation bias.\\
+Manipulability & Slack et al.\ \cite{slack2020fooling} & Out-of-manifold perturbation probes can be detected by adversarial models to conceal reliance on protected attributes.\\
+Infidelity & Rudin \cite{rudin2019stop} & Post-hoc approximations summarize surface associations inside $\hat{f}$ without exposing confounding or triage artifacts.\\
+\bottomrule
+\end{tabularx}
+
+Diverse Counterfactual Explanations (\texttt{DiCE}) \cite{mothilal2020dice} improve on univariate sliders
+by searching multi-feature perturbations jointly, yet treat downstream recording proxies as valid levers
+and weight every feature by inverse variability rather than clinical workflow effort.
+
+\newpage
+\section{The Diagnostic-Proxy Goodhart Trap}
+\lead{What does a 48-hour laboratory count measure about an ICU patient?}
+
+The Session~13b classroom benchmark contains 600 synthetic ICU stays modeled on our Weeks~11--12
+HAPrI clinical arc (\url{https://navigator.tao-rwd.com}). Unobserved illness severity $U$ drives
+nursing care, physiological mediators, phlebotomy frequency, and HAPrI risk. The analyst observes
+eight predictors and one binary injury outcome (\texttt{hapri}) per stay.
+
+\begin{center}\includegraphics[width=.95\linewidth]{proxy-paths.pdf}\end{center}
+{\small\color{muted}Selected paths in the teaching DAG. The dashed severity node $U$ is unobserved.
+The full 8-feature graph also includes baseline BMI, Braden mobility, enteral nutrition, and serum albumin.}
+
+\subsection{One factual record (\texttt{ICU-0486}), two candidate edits}
+Stay \texttt{ICU-0486} has Braden mobility score 2 of 4 and completes 40\% of scheduled q2h turns. Its
+48-hour chart records 44 laboratory tests and 5 lactate draws. Compare two prescribed edits:
+
+\begin{tabularx}{\linewidth}{@{}p{1.25in}Y@{}}
+\toprule \textbf{Prescribed edit} & \textbf{Operational definition in both R and Python workshops}\\ \midrule
+Proxy cut & Subtract 12 from \texttt{lab\_count\_48h} and 3 from \texttt{lactate\_draws\_48h} (bounded below by 0), leaving bedside care and physiology unchanged.\\
+Turning bundle & Raise \texttt{braden\_mobility} to at least 3 and \texttt{turning\_q2h\_pct} to at least 80\%, propagating physiological changes forward to \texttt{tissue\_tolerance}.\\ \bottomrule
+\end{tabularx}
+
+\subsection{Why cost-weighted flat search selects zero-effect proxies}
+Low test counts occur frequently among stable, low-acuity stays, so an 8-feature risk model uses
+low counts to predict low HAPrI risk. Yet neither \texttt{lab\_count\_48h} nor \texttt{lactate\_draws\_48h}
+has an outgoing causal path to \texttt{hapri}. Holding the stay's latent severity $u$ and disturbances $e$ fixed:
+\[
+ P\bigl(Y = 1 \mid \mathrm{do}(\text{proxy cut}),\, u,\, e\bigr) \;=\; P(Y = 1 \mid u,\, e).
+\]
+Because withholding blood draws is operationally cheap ($c_{\text{proxy}} = 0.08$ effort units/SD), adding
+prices \emph{without} a causal DAG steers cost-minimizing counterfactual search directly into surveillance
+sinks.
+
+\newpage
+\section{Pillar 1 \& Pillar 2: Structural Gating and Effort Warping}
+\lead{The causal graph governs which levers can reach injury; the workflow price table governs how
+much effort the ward team can spend.}
+
+\begin{tabularx}{\linewidth}{@{}p{1.45in}Y@{}}
+\toprule \textbf{Search mode} & \textbf{Structural and economic constraints}\\ \midrule
+\texttt{flat\_unpriced} & Edits any of the 8 features ranked by standardized $\ell_1$ movement; ignores the 3.0-unit budget and can edit \texttt{tissue\_tolerance} directly.\\
+\texttt{flat\_priced} & Locks baseline BMI and physiological mediators; applies directional prices and budget $B = 3.0$, leaving surveillance counts eligible.\\
+\texttt{flat\_locked\_priced} & Restricts to the 6 observed causal ancestors ($\mathrm{Anc}_G(Y)$), gating out surveillance counts while holding downstream mediators fixed at factual values.\\
+\texttt{causal\_priced} (\texttt{CAPRE}) & Uses the 6-ancestor model, shared workflow prices, Interventional Causal Shapley lever ranking, and Abduct-Act-Predict mediator propagation.\\ \bottomrule
+\end{tabularx}
+
+\subsection{Partial-knowledge tiers (FWL invariance) and Abduct-Act-Predict}
+\texttt{CAPRE} accepts either a full \texttt{dagitty} specification or coarse clinical tiers
+\texttt{(baseline, levers, mediators, sinks)}. By Frisch--Waugh--Lovell reduced-form invariance
+(Session~7a), total downstream propagation from \texttt{levers} through \texttt{mediators} to $Y$ does
+not require knowing internal mediator-to-mediator edges, provided recording \texttt{sinks} and
+extrema-colliders are excluded. For each mediator $M$ with observed parents $P$, \texttt{CAPRE} fits $g$
+on training stays, abducts the unit residual $e = M - \hat{g}(P)$, applies the lever intervention to form $P'$,
+and propagates $M' = \hat{g}(P') + e$ clipped to observed training bounds.
+
+\subsection{Microeconomic workflow disutility, coordinate warping, and ICER}
+Let $\delta_j = (x'_j - x_j)/s_j$ denote movement in training SDs, $c_j^\pm$ the directional price,
+$\gamma_j \ge 1$ the convexity exponent, and $K = \sum_{d \in \mathcal{D}(S)} \kappa_d$ the shared setup
+costs paid once per active clinical team:
+\[
+ z_j \;=\; \operatorname{sign}(\delta_j)\sqrt{\,c_j^\pm|\delta_j|^{\gamma_j}\,},
+ \qquad C(x \to x'_S) \;=\; K + \sum_{j \in S} z_j^2, \qquad \|z\|_2^2 \;\le\; B - K.
+\]
+Within a fixed set of active workflows, the anisotropic convex budget becomes a Euclidean ball of radius
+$\sqrt{B - K}$ in warped effort coordinates $z$. On \texttt{ICU-0486}, variable effort sums to $2.453$ and
+one shared mobility-team setup adds $0.450$, yielding a feasible joint visit of $\mathbf{2.903 \le 3.0}$
+(versus $3.353$ for two separate visits). Options can also be compared via the Incremental
+Cost-Effectiveness Ratio $\mathrm{ICER}(x'_S) = C(x \to x'_S) / \max(\hat{p}(x) - \hat{p}(x'), \epsilon)$.
+
+\newpage
+\section{Pillar 3: Model Dependence and Counterfactual Overlap}
+\lead{Two learners can fit observed ward stays equally well and diverge sharply after an intervention.}
+
+King and Zeng \cite{king2006} demonstrate why counterfactual queries outside dense data support amplify
+functional-form assumptions. \texttt{CAPRE} pairs cross-validated \texttt{SuperLearner} stacking
+\cite{super2007} with inter-learner dispersion and local kernel support diagnostics.
+
+\subsection{Cross-validated \texttt{SuperLearner} dispersion ($\sigma_{\mathrm{MD}}$)}
+Each workshop track fits an 8-feature ensemble and a 6-ancestor ensemble via 3-fold out-of-fold binary
+log-loss minimization ($w_m \ge 0, \sum_{m=1}^M w_m = 1$). At candidate profile $x'$:
+\[
+ \hat{p}_{\mathrm{SL}}(x') = \sum_{m=1}^{M} w_m p_m(x'), \qquad
+ v_m = \frac{1}{2}w_m + \frac{1}{2M}, \qquad
+ \sigma_{\mathrm{MD}}(x') = \sqrt{\sum_{m=1}^{M} v_m\bigl(p_m(x') - \bar{p}_v(x')\bigr)^2}.
+\]
+Blending $w_m$ with uniform $1/M$ ensures every candidate family retains a voice in dispersion even when
+one learner dominates the predictive stack. A proposal passes the conservative model-dependence gate when
+\[
+ \hat{p}_{\mathrm{SL}}(x') + \lambda_{\mathrm{MD}}\,\sigma_{\mathrm{MD}}(x') \;\le\; 0.45.
+\]
+At $\hat{p}_{\mathrm{SL}} = 0.42$ and $\sigma_{\mathrm{MD}} = 0.08$, $\lambda_{\mathrm{MD}} = 0$ passes
+while $\lambda_{\mathrm{MD}} = 0.5$ yields $0.46 > 0.45$. Note that $\sigma_{\mathrm{MD}}$ measures
+library sensitivity rather than a frequentist confidence interval.
+
+\subsection{Mahalanobis Gaussian-kernel Kish \texttt{overlap\_ess}}
+Let $a_i(x')$ be a Gaussian kernel weight computed from regularized Mahalanobis distance between $x'$ and
+training stay $i$. Kish's effective sample size \cite{kish1965} measures local weight concentration:
+\[
+ \mathrm{ESS}(x') \;=\; \frac{\bigl(\sum_i a_i(x')\bigr)^2}{\sum_i a_i(x')^2}.
+\]
+Four equal weights give $\mathrm{ESS} = 4.0$; weights $(0.7, 0.1, 0.1, 0.1)$ give $\mathrm{ESS} \approx 1.92$.
+Compare \texttt{overlap\_ess} within a common feature set (6 ancestors vs.\ 8 features), and remember
+that strong observational overlap still cannot rule out unmeasured confounding $U$ (Roadmap Step~4/7).
+
+\newpage
+\section{Session 13b: Five Hands-On Workshop Exercises}
+\lead{Work in pairs in R (\path{r-workshop/student-worksheet.Rmd}) or Python
+(\path{python-workshop/student_workshop.ipynb}). Commit to your predictions in Exercises 1--4
+before opening the sealed oracle truth CSV in Exercise~5.}
+
+At seed \texttt{20261128} in ID order, stays \texttt{ICU-0001} to \texttt{ICU-0480} form the training set
+and \texttt{ICU-0481} to \texttt{ICU-0600} form the held-out set. The classroom flag selects the first six
+held-out stays with \texttt{braden\_mobility <= 2}, \texttt{turning\_q2h\_pct <= 65}, and
+\texttt{lab\_count\_48h >= 36}. Keep all six stays in every denominator.
+
+\task{1 \enspace Audit the split, DAG ancestors, and ensemble weights}
+Use \texttt{fit\_workshop} on \texttt{icu-ward-cohort.csv} to inspect the six flagged stay IDs, the
+8-feature vs.\ 6-ancestor predictor sets, and the learned \texttt{SuperLearner} mixing weights. Explain
+why surveillance counts improve observational risk prediction while leaving $\mathrm{Anc}_G(Y)$.
+
+\task{2 \enspace Price a surveillance edit and test price elasticity}
+Run \texttt{predict\_cases} across all four modes at the default proxy price ($0.08$). Inspect the action
+JSON for every \texttt{flat\_priced} flip. Re-run at \texttt{proxy\_cost = 0.80}, tabulate how many
+selected plans still edit either surveillance count, and state whether raising a proxy's price changes its
+causal effect.
+
+\task{3 \enspace Reconstruct a shared nursing visit from warped coordinates}
+On \texttt{ICU-0486}, price the mobility ($2 \to 3$) and turning ($40\% \to 80\%$) actions separately and
+jointly using training-set SDs. Verify that $\kappa_{\text{mobility}} + \|z\|_2^2$ recovers the joint
+price, then compare perturbed team quotes under \texttt{price\_noise\_sd = 0.35}.
+
+\task{4 \enspace Stress-test model dependence and local overlap}
+Compare three 6-ancestor profiles for \texttt{ICU-0486}: factual, Abduct-Act-Predict propagated turning
+bundle, and an artificial stress row raising \texttt{tissue\_tolerance} by $+4$ training SDs. Compute
+$\hat{p}_{\mathrm{SL}}$, $\sigma_{\mathrm{MD}}$, and \texttt{overlap\_ess}, and test $\lambda_{\mathrm{MD}} \in \{0, 0.5, 1.0\}$.
+
+\task{5 \enspace Reveal the structural oracle and audit causal gaps}
+Open \texttt{../data/icu-ward-oracle-truth.csv} and run the oracle audit. Determine which stays cross
+$\le 0.45$ within $B = 3.0$ effort units, explain why \texttt{ICU-0517} misses budget-valid recourse
+despite a large physiological risk drop, and repeat with \texttt{gamma\_u = 0} to observe how removing
+latent severity coupling shifts both selection and recourse accuracy.
+
+\vspace{0.6em}
+{\small\renewcommand{\refname}{References}
+\bibliographystyle{plain}\bibliography{references}}
+\end{document}

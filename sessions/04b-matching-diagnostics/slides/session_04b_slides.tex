@@ -1,0 +1,740 @@
+% Session 4b: Propensity Score Matching and Balance Diagnostics
+% Causal Methods in Public Health - HANDOUT VERSION
+\documentclass[aspectratio=169]{beamer}
+\usepackage{pgfpages}
+
+% Theme and packages
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,arrows,decorations.pathreplacing,fit}
+
+\title[Matching \& Balance]{Causal Methods in Public Health}
+\subtitle{Session 4b: Propensity Score Matching and Balance Diagnostics}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 4, Session 4b}
+
+\definecolor{accent}{HTML}{4A9EFF}
+\definecolor{warning}{HTML}{E74C3C}
+\definecolor{success}{HTML}{27AE60}
+\definecolor{utah}{HTML}{CC0000}
+\definecolor{purple}{HTML}{9B59B6}
+\definecolor{teal}{HTML}{1ABC9C}
+\definecolor{orange}{HTML}{E67E22}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\begin{document}
+
+% ========================================
+% TITLE SLIDE
+% ========================================
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.08\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ========================================
+% KEY MESSAGE
+% ========================================
+\begin{frame}{Today's Key Message}
+  \centering
+  \vfill
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Session 4a:}\\[0.3em]
+      \textit{How} to adjust\\
+      (IPW creates pseudo-populations)
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      $\Rightarrow$
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Session 4b:}\\[0.3em]
+      \textit{Verify} it worked\\
+      (Balance diagnostics)
+    \end{column}
+  \end{columns}
+  \vfill
+\end{frame}
+
+% ========================================
+% PART 1: FROM WEIGHTING TO MATCHING
+% ========================================
+\section{Part 1: From Weighting to Matching}
+
+% ----------------------------------------
+\begin{frame}{Quick Review: IPW}
+  \textbf{Last session: Inverse Probability Weighting}
+
+  \begin{itemize}
+    \item Estimate propensity scores: $e(L) = P(A=1 \mid L)$
+    \item Create weights: $w = 1/P(\text{own treatment} \mid L)$
+    \item Fit weighted outcome model
+  \end{itemize}
+
+  \vspace{0.5em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      IPW \textbf{reweights} all observations to create a pseudo-population\\
+      where treatment is independent of confounders.
+    }%
+  }
+
+  \vspace{0.5em}
+  \textbf{But did it work?} How do we know confounders are actually balanced?
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Two Routes to Balance}
+  \centering
+  \textbf{Same goal, different mechanisms}
+
+  \vspace{1em}
+  \begin{tikzpicture}[
+    method/.style={draw, rounded corners, minimum width=4cm, minimum height=2cm, align=center}
+  ]
+    \node[method, fill=accent!20] (ipw) at (0,0) {
+      \textbf{IPW (Weighting)}\\[0.3em]
+      {\small Keep everyone}\\
+      {\small Reweight observations}\\
+      {\small $w = 1/P(A \mid L)$}
+    };
+
+    \node[method, fill=orange!20] (match) at (6,0) {
+      \textbf{Matching}\\[0.3em]
+      {\small Pair similar units}\\
+      {\small Discard unmatched}\\
+      {\small Find ``statistical twins''}
+    };
+
+    % Goal
+    \node[draw, rounded corners, fill=success!20, minimum width=3cm] (goal) at (3,2.5) {
+      \textbf{Balanced confounders}
+    };
+
+    \draw[->, thick] (ipw.north) -- (goal.south west);
+    \draw[->, thick] (match.north) -- (goal.south east);
+
+    % Labels
+    \node[font=\footnotesize, text=gray] at (0,-1.5) {Session 4a};
+    \node[font=\footnotesize, text=orange] at (6,-1.5) {\textbf{Today}};
+  \end{tikzpicture}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Matching: The Intuition}
+  \centering
+  \includegraphics[width=0.55\textwidth]{images/ps_distribution.png}
+
+  \begin{itemize}
+    \item \textbf{Pair} treated and control units with similar propensity scores
+    \item \textbf{Drop} unmatched observations (usually controls)
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% PART 2: PROPENSITY SCORE MATCHING
+% ========================================
+\section{Part 2: Propensity Score Matching}
+
+% ----------------------------------------
+\begin{frame}{The MatchIt Package}
+  \small
+  \textbf{R's workhorse for propensity score matching}
+
+  \vspace{0.5em}
+  \texttt{library(MatchIt)}\\[0.5em]
+  \texttt{match.out <- matchit(}\\
+  \texttt{\ \ mbsmoke \textasciitilde{} mage + medu + fbaby + mmarried,}\\
+  \texttt{\ \ data = data,}\\
+  \texttt{\ \ method = "nearest",\ \ \# Nearest neighbor}\\
+  \texttt{\ \ ratio = 1\ \ \ \ \ \ \ \ \ \ \ \ \# 1:1 matching}\\
+  \texttt{)}
+
+  \vspace{0.5em}
+  \textbf{Key arguments:}
+  \begin{itemize}
+    \item \texttt{method}: ``nearest'', ``optimal'', ``full'', ``cem'', ...
+    \item \texttt{ratio}: Controls per treated unit (1, 2, 3, ...)
+    \item \texttt{caliper}: Maximum distance for a match
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{What Matching Produces}
+  \centering
+  \textbf{From MatchIt:}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}
+    \node[draw, rounded corners, fill=gray!10, minimum width=3.5cm, minimum height=1.5cm, align=center] (orig) at (0,0) {
+      \textbf{Original data}\\
+      {\small $n$ = 4,642}\\
+      {\small 864 treated}\\
+      {\small 3,778 control}
+    };
+
+    \node[draw, rounded corners, fill=success!15, minimum width=3.5cm, minimum height=1.5cm, align=center] (match) at (6,0) {
+      \textbf{Matched data}\\
+      {\small $n$ = 1,728}\\
+      {\small 864 treated}\\
+      {\small 864 control}
+    };
+
+    \draw[->, thick] (orig) -- node[above, font=\small] {MatchIt} (match);
+
+    \node[font=\footnotesize, text=warning, align=center] at (3,-1.5) {2,914 controls\\discarded!};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      \small
+      \textbf{Matching discards data.} Pruning non-comparable controls is deliberate;\\
+      but you should examine who gets dropped.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Cautions with Matching}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{1. Estimand may change}
+      \begin{itemize}
+        \item Matching on treated $\to$ ATT
+        \item Not the same as ATE
+        \item Be explicit about your target
+      \end{itemize}
+
+      \vspace{0.5em}
+      \textbf{2. Discarded observations}
+      \begin{itemize}
+        \item Who are the unmatched?
+        \item May limit generalizability
+        \item Examine \texttt{plot(match, type="jitter")}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{3. Dependence structure}
+      \begin{itemize}
+        \item Matched pairs share information
+        \item Observations not independent
+        \item Need cluster-robust SEs
+      \end{itemize}
+
+      \vspace{0.5em}
+      \textbf{4. Caliper choices}
+      \begin{itemize}
+        \item Too tight = few matches
+        \item Too loose = poor balance
+        \item Iterate and check balance
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{ATT vs ATE: A Quick Clarification}
+  \centering
+
+  \begin{tikzpicture}
+    \node[draw, rounded corners, fill=accent!15, minimum width=5cm, minimum height=1.5cm, align=center] (ate) at (0,1.5) {
+      \textbf{ATE}\\
+      {\small Average Treatment Effect}\\
+      {\footnotesize Effect in the \textit{whole population}}
+    };
+
+    \node[draw, rounded corners, fill=orange!15, minimum width=5cm, minimum height=1.5cm, align=center] (att) at (0,-1) {
+      \textbf{ATT}\\
+      {\small Average Treatment Effect on Treated}\\
+      {\footnotesize Effect among \textit{those who got treated}}
+    };
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item IPW (default): estimates ATE
+    \item Matching on treated: estimates ATT
+    \item These can differ if treatment effects vary!
+  \end{itemize}
+
+  \vspace{0.3em}
+  {\small \textit{Which one you want depends on your research question.}}
+\end{frame}
+
+% ========================================
+% PART 3: BALANCE DIAGNOSTICS
+% ========================================
+\section{Part 3: Balance Diagnostics}
+
+% ----------------------------------------
+\begin{frame}{Why Balance Matters}
+  \centering
+  \vfill
+  {\Large
+  You adjusted for confounders.\\[0.5em]
+  \textbf{But did it work?}}
+  \vfill
+
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Without balance check:}\\[0.3em]
+      {\small ``I ran IPW/matching,\\so confounding is fixed''}
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      vs.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{With balance check:}\\[0.3em]
+      {\small ``Confounders are now\\balanced (SMD $<$ 0.1)''}
+    \end{column}
+  \end{columns}
+  \vfill
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Standardized Mean Differences (SMD)}
+  \centering
+  \textbf{The standard measure of covariate balance}
+
+  \vspace{0.5em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.7\textwidth}{%
+      \centering
+      \Large
+      $\text{SMD} = \frac{\bar{X}_{\text{treated}} - \bar{X}_{\text{control}}}{S_{\text{pooled}}}$
+    }%
+  }
+
+  \vspace{1em}
+  \begin{itemize}
+    \item Measures difference in means, scaled by standard deviation
+    \item Unitless: comparable across variables
+    \item \textbf{Unlike p-values:} not affected by sample size
+  \end{itemize}
+
+  \vspace{0.5em}
+  \begin{tabular}{ll}
+    \toprule
+    $|\text{SMD}| < 0.1$ & Good balance \\
+    $|\text{SMD}| < 0.25$ & Acceptable \\
+    $|\text{SMD}| > 0.25$ & Problematic; reconsider model \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The cobalt Package}
+  \small
+  \textbf{Your toolkit for balance diagnostics}
+
+  \vspace{0.5em}
+  \texttt{library(cobalt)}
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{\texttt{bal.tab()}}\\
+      Balance table with SMDs
+
+      \vspace{0.3em}
+      \texttt{bal.tab(match.out,}\\
+      \texttt{\ \ \ \ \ \ \ \ m.threshold = 0.1)}
+
+      \vspace{0.5em}
+      \textbf{\texttt{bal.plot()}}\\
+      Distribution of single covariate
+
+      \vspace{0.3em}
+      \texttt{bal.plot(match.out,}\\
+      \texttt{\ \ \ \ \ \ \ \ \ var.name = "age",}\\
+      \texttt{\ \ \ \ \ \ \ \ \ which = "both")}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{\texttt{love.plot()}}\\
+      Visual summary of all SMDs
+
+      \vspace{0.3em}
+      \texttt{love.plot(match.out,}\\
+      \texttt{\ \ \ \ \ \ \ \ \ \ threshold = 0.1)}
+
+      \vspace{0.5em}
+      {\footnotesize \textit{Named after Thomas Love,\\who popularized these plots.}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Reading a Balance Table}
+  \centering
+  \small
+  \textbf{Output from \texttt{bal.tab(match.out, m.threshold = 0.1)}}
+
+  \vspace{0.5em}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Before} & \multicolumn{2}{c}{After} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+    Variable & SMD & Balanced? & SMD & Balanced? \\
+    \midrule
+    Age & 0.31 & \textcolor{warning}{No} & 0.04 & \textcolor{success}{Yes} \\
+    Education & 0.28 & \textcolor{warning}{No} & 0.02 & \textcolor{success}{Yes} \\
+    First baby & 0.15 & \textcolor{warning}{No} & 0.01 & \textcolor{success}{Yes} \\
+    Married & 0.42 & \textcolor{warning}{No} & 0.03 & \textcolor{success}{Yes} \\
+    Prenatal & 0.19 & \textcolor{warning}{No} & 0.05 & \textcolor{success}{Yes} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.5em}
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      \small
+      \textbf{All SMDs $<$ 0.1 after matching!}\\
+      Confounders are now balanced between treated and control groups.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Love Plot}
+  \centering
+  \includegraphics[width=0.45\textwidth]{images/love_plot_example.png}
+
+  \small
+  \begin{itemize}
+    \item X-axis: Standardized Mean Difference; each row is one covariate
+    \item \textbf{Goal:} All points close to zero (balanced)
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Balance Plot for a Single Covariate}
+  \centering
+  \textbf{\texttt{bal.plot(match.out, var.name = "mage", which = "both")}}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}[scale=0.75]
+    % Before matching
+    \node[font=\small\bfseries] at (2,3.5) {Before Matching};
+    \draw[->] (0,0) -- (4.5,0) node[right] {\tiny Age};
+    \draw[->] (0,0) -- (0,3);
+
+    % Treated (right-shifted)
+    \draw[thick, orange, fill=orange!20, opacity=0.7]
+      (0.5,0) .. controls (1.2,1.5) and (1.8,2) .. (2.2,2)
+      .. controls (2.6,2) and (3.2,1) .. (4,0) -- cycle;
+
+    % Control (left-shifted)
+    \draw[thick, accent, fill=accent!20, opacity=0.7]
+      (0.3,0) .. controls (0.8,2.5) and (1.5,2.8) .. (1.8,2.8)
+      .. controls (2.1,2.8) and (2.8,1.5) .. (3.5,0) -- cycle;
+
+    % After matching
+    \begin{scope}[xshift=6.5cm]
+      \node[font=\small\bfseries] at (2,3.5) {After Matching};
+      \draw[->] (0,0) -- (4.5,0) node[right] {\tiny Age};
+      \draw[->] (0,0) -- (0,3);
+
+      % Both distributions now overlap
+      \draw[thick, orange, fill=orange!20, opacity=0.7]
+        (0.8,0) .. controls (1.4,2) and (2,2.5) .. (2.2,2.5)
+        .. controls (2.4,2.5) and (3,1.5) .. (3.6,0) -- cycle;
+
+      \draw[thick, accent, fill=accent!20, opacity=0.7]
+        (0.7,0) .. controls (1.3,2.2) and (1.9,2.6) .. (2.1,2.6)
+        .. controls (2.3,2.6) and (2.9,1.6) .. (3.5,0) -- cycle;
+    \end{scope}
+
+    % Legend
+    \node[font=\footnotesize, orange] at (1.5,-0.7) {Treated};
+    \node[font=\footnotesize, accent] at (3,-0.7) {Control};
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  {\small After matching, the age distributions overlap much better.}
+\end{frame}
+
+% ========================================
+% PART 4: PUTTING IT TOGETHER
+% ========================================
+\section{Part 4: Putting It Together}
+
+% ----------------------------------------
+\begin{frame}{Extract and Analyze Matched Data}
+  \small
+  \textbf{Step 1: Get the matched dataset}
+
+  \vspace{0.3em}
+  \texttt{md <- match.data(match.out)}\\
+  \texttt{head(md)\ \ \# Notice: subclass, weights columns}
+
+  \vspace{0.5em}
+  \textbf{Step 2: Fit outcome model}
+
+  \vspace{0.3em}
+  \texttt{model <- glm(lbweight \textasciitilde{} mbsmoke,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ family = "binomial",}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ data = md,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ weights = weights)}
+
+  \vspace{0.5em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \small
+      \textbf{Note:} This regression doesn't know about the pairing.\\
+      We should adjust the SEs to account for the matched structure.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Cluster-Robust Standard Errors}
+  \small
+  \textbf{Why adjust for clustering?}
+
+  \begin{itemize}
+    \item Matched pairs share similar propensity scores
+    \item Standard regression ignores this structure
+    \item Cluster-robust SEs account for within-pair correlation
+  \end{itemize}
+
+  \vspace{0.5em}
+  \textbf{The fix:}
+
+  \vspace{0.3em}
+  \texttt{library(lmtest)}\\
+  \texttt{library(sandwich)}\\[0.3em]
+  \texttt{coeftest(model, vcov. = vcovCL,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ cluster = \textasciitilde{}subclass)}
+
+  \vspace{0.5em}
+  \texttt{coefci(model, vcov. = vcovCL,}\\
+  \texttt{\ \ \ \ \ \ \ cluster = \textasciitilde{}subclass, level = 0.95)}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Compare All Estimates}
+  \centering
+  \textbf{Smoking and low birthweight: Three approaches}
+
+  \vspace{1em}
+  \begin{tabular}{lcc}
+    \toprule
+    Method & OR & 95\% CI \\
+    \midrule
+    Crude (confounded) & 2.40 & (2.03, 2.85) \\
+    IPW-adjusted & 2.03 & (1.66, 2.49) \\
+    Matching-adjusted & 1.98 & (1.58, 2.48) \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1em}
+  \textbf{Observations:}
+  \begin{itemize}
+    \item All adjusted estimates are lower than crude
+    \item IPW and matching give similar results (good sign!)
+    \item Confounding biased the crude estimate \textit{away} from the null
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Don't Forget: Check Balance for IPW Too!}
+  \centering
+  \textbf{Balance diagnostics aren't just for matching}
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{With PSweight:}
+
+      \vspace{0.3em}
+      {\small
+      \texttt{library(PSweight)}\\
+      \texttt{bal <- SumStat(}\\
+      \texttt{\ \ ps.formula = ps\_form,}\\
+      \texttt{\ \ weight = "IPW",}\\
+      \texttt{\ \ data = data)}\\
+      \texttt{plot(bal, type = "hist")}\\
+      \texttt{plot(bal, metric = "ASD")}
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{What to check:}
+      \begin{itemize}
+        \item PS overlap (histograms)
+        \item SMDs after weighting
+        \item Extreme weights
+      \end{itemize}
+
+      \vspace{0.3em}
+      {\small If balance is poor after IPW,\\
+      consider different PS model\\
+      or a different method.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Bonus: E-values for Sensitivity Analysis}
+  \centering
+  \textbf{How robust is our result to unmeasured confounding?}
+
+  \vspace{0.5em}
+  \fcolorbox{purple}{purple!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{E-value:} The minimum strength of association that an unmeasured\\
+      confounder would need with \textit{both} treatment and outcome\\
+      to fully explain away the observed effect.
+    }%
+  }
+
+  \vspace{0.5em}
+  \texttt{library(EValue)}\\
+  \texttt{evalues.OR(est, lo = CI\_lo, hi = CI\_hi, rare = FALSE)}
+
+  \vspace{0.5em}
+  \textbf{Interpretation:}
+  \begin{itemize}
+    \item E-value = 2.5 means: unmeasured confounder would need OR $\geq$ 2.5 with \textit{both} smoking and birthweight
+    \item Higher E-value = more robust result
+    \item VanderWeele \& Ding (2017), \textit{Annals of Internal Medicine}
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% WRAP UP
+% ========================================
+\section{Wrap Up}
+
+% ----------------------------------------
+\begin{frame}{A Cautionary Note}
+  \centering
+  \includegraphics[width=0.6\textwidth]{images/gary_king_caution.png}
+
+  \small
+  \textbf{King \& Nielsen argue:}
+  \begin{itemize}
+    \item PS matching can increase imbalance, model dependence, and bias
+    \item Direct covariate matching (CEM, Mahalanobis) may be preferable
+    \item The PS is useful for \textit{weighting}, less so for \textit{matching}
+  \end{itemize}
+
+  {\footnotesize \textit{Takeaway:} PS matching is widely used; know its limitations.}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Today's Key Takeaways}
+  \small
+  \begin{enumerate}
+    \item \textbf{Matching is an alternative to IPW}\\
+    {\footnotesize Pairs similar units instead of reweighting; discards unmatched controls}
+
+    \item \textbf{Matching has important cautions}\\
+    {\footnotesize Estimand may change (ATT), discards data, requires cluster-robust SEs}
+
+    \item \textbf{Balance diagnostics are essential for ANY PS method}\\
+    {\footnotesize SMDs, Love plots: verify that adjustment actually worked}
+
+    \item \textbf{|SMD| $<$ 0.1 is the target}\\
+    {\footnotesize Not a hard rule, but a useful benchmark for ``good'' balance}
+
+    \item \textbf{E-values quantify sensitivity to unmeasured confounding}\\
+    {\footnotesize How strong would hidden bias need to be to explain away the result?}
+  \end{enumerate}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Big Picture}
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw, rounded corners, minimum width=2.8cm, minimum height=1.2cm, align=center, font=\small}
+  ]
+    \node[box, fill=gray!20] (ps) at (0,2) {\textbf{Propensity Score}\\$e(L) = P(A=1|L)$};
+
+    \node[box, fill=accent!20] (ipw) at (-3,0) {\textbf{IPW}\\Reweight};
+    \node[box, fill=orange!20] (match) at (3,0) {\textbf{Matching}\\Pair \& discard};
+
+    \node[box, fill=success!20] (balance) at (0,-2) {\textbf{Balance check}\\SMD, Love plots};
+
+    \node[box, fill=purple!15] (effect) at (0,-4) {\textbf{Causal effect}\\(if balance achieved)};
+
+    \draw[->, thick] (ps) -- (ipw);
+    \draw[->, thick] (ps) -- (match);
+    \draw[->, thick] (ipw) -- (balance);
+    \draw[->, thick] (match) -- (balance);
+    \draw[->, thick] (balance) -- (effect);
+  \end{tikzpicture}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Preview: What's Next}
+  \textbf{Coming up:}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{G-computation}\\
+    {\small Model the outcome instead of treatment}
+
+    \vspace{0.3em}
+    \item \textbf{Doubly robust methods}\\
+    {\small Model both; get a second chance to be right}
+
+    \vspace{0.3em}
+    \item \textbf{TMLE}\\
+    {\small Targeted learning for efficient estimation}
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Readings}
+  \textbf{For more information:}
+  \begin{itemize}
+    \item Stuart EA (2010). Matching methods for causal inference: A review and a look forward. \textit{Statistical Science}.
+    \item Ho, Imai, King, Stuart (2011). MatchIt: Nonparametric preprocessing for parametric causal inference. \textit{J Stat Software}.
+    \item Austin PC (2009). Balance diagnostics for propensity-score matched samples. \textit{Statistics in Medicine}.
+    \item VanderWeele \& Ding (2017). Sensitivity analysis in observational research. \textit{Annals Int Med}.
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% FINAL SLIDE
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions?}
+  \vfill
+\end{frame}
+
+\end{document}

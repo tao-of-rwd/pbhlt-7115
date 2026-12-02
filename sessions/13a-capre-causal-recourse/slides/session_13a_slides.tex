@@ -1,0 +1,629 @@
+\PassOptionsToPackage{table}{xcolor}
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Palette aligned with PBHLT 7115 & CAPRE
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{107, 98, 88}
+\definecolor{highlightyellow}{RGB}{255, 250, 210}
+\definecolor{mlpurple}{RGB}{120, 60, 150}
+\definecolor{capreteel}{HTML}{087E83}
+\definecolor{accentorange}{HTML}{E07020}
+\definecolor{lightbg}{RGB}{246, 245, 242}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\tikzset{
+  pillbox/.style={draw=#1, fill=#1!12, thick, rounded corners=3pt, minimum width=2.8cm, minimum height=0.85cm, font=\small\bfseries, align=center},
+  flowarr/.style={-{Stealth[length=2.6mm]}, thick, draw=confoundergray}
+}
+
+% Single-file Metropolis guardrails: zero slide numbers, zero overlays
+\setbeamertemplate{footline}{}
+\graphicspath{{../figures/}{images/}}
+
+\title{From XAI and Goodhart Proxy Traps to Causal Price-Elastic Recourse}
+\subtitle{Session 13a: Opening the Black Box and CAPRE (\texttt{capre} v0.3.0 / ``DiCE 2.0'')}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% FRAME 1: TITLE
+% ============================================================
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: FROM POPULATION ESTIMANDS TO BEDSIDE RECOURSE
+% ============================================================
+\section{From Subgroup Effects to Bedside Recourse}
+
+\begin{frame}{Where We Stand After the ICU Clinical Arc (Weeks 11--12)}
+
+\begin{center}
+\begin{tikzpicture}
+  \node[pillbox=exposureblue] (c1) at (0,0) {\textbf{11b (C1)}\\Crude vs.\ Roadmap};
+  \node[pillbox=exposureblue] (c2) at (3.6,0) {\textbf{12a (C2)}\\TMLE, LTMLE, LMTP};
+  \node[pillbox=exposureblue] (c3) at (7.2,0) {\textbf{12b (C3)}\\VTE, Forests, TE-VIM};
+  \node[pillbox=accentorange] (w13) at (10.9,0) {\textbf{13a--13b}\\CAPRE Recourse};
+  \draw[flowarr] (c1) -- (c2);
+  \draw[flowarr] (c2) -- (c3);
+  \draw[flowarr] (c3) -- (w13);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.4em}
+
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Weeks 11b--12b} asked population and subgroup causal questions across ICU stays ($E[Y^1 - Y^0 \mid W, L_1]$) and revealed that \textbf{surveillance counts} (48h lab draws) track latent illness acuity $U$ without causing pressure injury (HAPrI).
+  \item \textbf{Today (Roadmap Steps 2, 4, 6, 7, 8)}: A hospital deploys a bedside HAPrI prediction score. When one stay is flagged high risk, what action should the ward team take?
+\end{itemize}
+
+\vspace{0.3em}
+\colorbox{highlightyellow}{\parbox{0.94\textwidth}{\small \textbf{Key Message:} Lowering an observational risk score by cutting lab draws leaves true clinical risk untouched; actionable recourse requires a causal graph, workflow prices, and overlap checks.}}
+
+\end{frame}
+
+\begin{frame}{The Clinical Adoption Gap}
+
+\begin{quote}
+``ML researchers who develop novel algorithms and clinical teams interested in implementing them are frequently and unfortunately two non-intersecting groups.''
+
+\hfill {\small Sherri Rose, \textit{JAMA Network Open} (2018)}
+\end{quote}
+
+\vspace{0.4em}
+
+\begin{columns}[T]
+\column{0.47\textwidth}
+\textbf{Prediction benchmark view}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Maximize held-out AUC or minimize log-loss
+  \item Exploit every predictive correlate in the EHR (including lab-draw frequency)
+\end{itemize}
+
+\column{0.49\textwidth}
+\textbf{Bedside decision view}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Why was \emph{this} patient flagged right now?
+  \item Which feasible nursing bundle lowers \emph{true} injury risk within shift capacity?
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{The Ward Flags Stay \texttt{ICU-0486}}
+
+{\small A hospital risk model flags synthetic stay \texttt{ICU-0486} above the $0.45$ HAPrI action threshold:}
+
+\vspace{0.2em}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lr@{\hspace{1.0cm}}lr@{}}
+\toprule
+\textbf{Care \& Mobility Record} & \textbf{Value} & \textbf{48-Hour Surveillance Record} & \textbf{Value} \\
+\midrule
+Braden mobility score & $2$ of $4$ & Lab draws (\texttt{lab\_count\_48h}) & $44$ \\
+Scheduled q2h turns completed & $40\%$ & Lactate draws (\texttt{lactate\_draws\_48h}) & $5$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.3em}
+
+{\small Two candidate edits push the fitted observational risk score below $0.45$:}
+\begin{enumerate}\setlength{\itemsep}{2pt}\small
+  \item \textbf{Proposal A (Proxy Cut)}: Order $12$ fewer routine labs and $3$ fewer lactate draws over 48h.
+  \item \textbf{Proposal B (Turning Bundle)}: Mobilize patient to score $3$ and raise q2h turn completion to $80\%$.
+\end{enumerate}
+
+\vspace{0.2em}
+{\small\color{capreteel}\bfseries Commit to a prediction: How does standard Explainable AI treat Proposal A vs.\ Proposal B?}
+
+\end{frame}
+
+% ============================================================
+% PART 2: SUCCINCT XAI FOUNDATION & FOUR PUBLISHED CRITIQUES
+% ============================================================
+\section{XAI Foundation and Four Critiques}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Three Levels of Model Explanation, and Four Ways They Break}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Global importance, local SHAP attributions, and counterfactual search.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{The Explainable AI Ladder}
+
+\begin{center}
+\begin{tikzpicture}[arr/.style={-{Stealth[length=2.5mm]}, thick, draw=confoundergray}]
+  \node[draw=exposureblue, fill=exposureblue!10, thick, rounded corners, text width=11.8cm, minimum height=0.85cm, align=center, font=\small] (g) at (0, 2.0) {
+    {\color{exposureblue}\textbf{1. Global Importance:}} Which features drive predictions overall? {\scriptsize (Permutation VI, PDP)}
+  };
+  \node[draw=mlpurple, fill=mlpurple!10, thick, rounded corners, text width=11.8cm, minimum height=0.85cm, align=center, font=\small] (l) at (0, 0.7) {
+    {\color{mlpurple}\textbf{2. Local Attribution:}} How did each feature shift $\hat{f}(x)$? {\scriptsize (SHAP, Break Down, Ceteris Paribus)}
+  };
+  \node[draw=capreteel, fill=capreteel!10, thick, rounded corners, text width=11.8cm, minimum height=0.85cm, align=center, font=\small] (c) at (0, -0.6) {
+    {\color{capreteel}\textbf{3. Counterfactual Recourse:}} What perturbation flips $\hat{f}(x') \le \tau^*$? {\scriptsize (DiCE, CAPRE)}
+  };
+  \draw[arr] (g) -- (l);
+  \draw[arr] (l) -- (c);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2em}
+{\small Levels 1 and 2 summarize \textbf{properties of a fitted predictor $\hat{f}$} (Ladder Rung 1). Level 3 becomes clinically actionable only when moved onto \textbf{interventional distributions} (Ladder Rungs 2--3).}
+
+\end{frame}
+
+\begin{frame}{Global Importance Suffers Algorithmic Model Dependence}
+
+{\small Three algorithms trained on the same synthetic ICU HAPrI cohort ($n = 480$) rank predictors differently:}
+
+\vspace{0.3em}
+
+\begin{columns}[c]
+\column{0.32\textwidth}
+\IfFileExists{images/varimp_gbm.png}{\includegraphics[width=\textwidth]{images/varimp_gbm.png}}{}
+\centering{\scriptsize Gradient Boosting}
+
+\column{0.32\textwidth}
+\IfFileExists{images/varimp_rf.png}{\includegraphics[width=\textwidth]{images/varimp_rf.png}}{}
+\centering{\scriptsize Random Forest}
+
+\column{0.32\textwidth}
+\IfFileExists{images/varimp_mlp.png}{\includegraphics[width=\textwidth]{images/varimp_mlp.png}}{}
+\centering{\scriptsize Neural Net (MLP)}
+\end{columns}
+
+\vspace{0.5em}
+{\small Collinear clinical and surveillance signals split differently across tree, forest, and neural architectures. In Session 6a and Session 12b we saw why \texttt{SuperLearner} stacking outperforms single-model selection.}
+
+\end{frame}
+
+\begin{frame}{Local Attributions on Synthetic Stay \texttt{ICU-0486}: SHAP vs.\ Ceteris Paribus}
+
+\begin{columns}[c]
+\column{0.48\textwidth}
+\IfFileExists{images/breakdown_icu0486.png}{\includegraphics[width=0.98\textwidth]{images/breakdown_icu0486.png}}{}
+{\scriptsize Additive attribution: decomposes $\hat{f}(x) - E[\hat{f}(X)]$ across observed features on synthetic stay \texttt{ICU-0486}.}
+
+\column{0.48\textwidth}
+\IfFileExists{images/ceteris_paribus_icu0486.png}{\includegraphics[width=0.98\textwidth]{images/ceteris_paribus_icu0486.png}}{}
+{\scriptsize Ceteris paribus profile: sweeps \texttt{lab\_count\_48h} while freezing physiology (previewing the proxy trap).}
+\end{columns}
+
+\vspace{0.4em}
+{\small As shown in Session 12b, predictive attributions explain \textbf{what the fitted classifier used}, whereas causal recourse asks what happens under $do(X_S = x'_S)$.}
+
+\end{frame}
+
+\begin{frame}{Critiques 1 \& 2: Extrapolation and Explainer Disagreement}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{block}{1. Extrapolation (Hooker et al., 2021)}
+{\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Independent permutation and univariate ``what-if'' sliders sever physiological dependence.
+  \item Shuffling albumin while holding hemoglobin or acuity fixed queries $\hat{f}$ on impossible patient states.
+  \item Resulting attributions reflect \textbf{off-manifold extrapolation} rather than data support.
+\end{itemize}
+}
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{2. Disagreement (Krishna et al., 2022)}
+{\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Applying LIME, KernelSHAP, and gradient explainers to the \emph{same} model and patient yields rank correlations as low as $0.001$.
+  \item $84\%$ of practitioners observe routine contradictions across explainers.
+  \item Picking whichever attribution ``looks clinical'' invites confirmation bias.
+\end{itemize}
+}
+\end{block}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Critiques 3 \& 4: Manipulability and Post-Hoc Infidelity}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{block}{3. Manipulability (Slack et al., 2020)}
+{\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Perturbation explainers probe $\hat{f}$ at synthetic out-of-distribution points.
+  \item An adversarial classifier can detect off-manifold LIME/SHAP probes and hide discriminatory reliance on protected attributes on real patients.
+\end{itemize}
+}
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{4. Infidelity (Rudin, 2019)}
+{\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Post-hoc approximations summarize correlations inside $\hat{f}$ without exposing structural confounding.
+  \item Canonical failure (Caruana et al., 2015): pneumonia net scored asthma as ``protective'' because asthmatics received rapid ICU triage.
+\end{itemize}
+}
+\end{block}
+\end{columns}
+
+\vspace{0.4em}
+\colorbox{highlightyellow}{\parbox{0.94\textwidth}{\scriptsize \textbf{Synthesis of the 4 Critiques:} Perturbation XAI answers ``how does $\hat{f}$ react to synthetic coordinate nudges?'' Bedside care requires valid interventions under a causal model.}}
+
+\end{frame}
+
+\begin{frame}{Associative Counterfactual Search: \texttt{DiCE} (Mothilal et al., 2020)}
+
+{\small Diverse Counterfactual Explanations (\texttt{DiCE}) searches for $k$ feature vectors $c_1, \dots, c_k$ solving:}
+\[
+\underset{c_1, \ldots, c_k}{\arg\min} \;\; \underbrace{\frac{1}{k}\sum_{i=1}^{k} \ell\!\bigl(\hat{f}(c_i),\, \tau^*\bigr)}_{\text{validity (flip score)}} \;+\; \underbrace{\frac{\lambda_1}{k}\sum_{i=1}^{k} \sum_{j=1}^{p} \frac{|c_{ij} - x_j|}{\mathrm{MAD}_j}}_{\text{proximity}} \;-\; \underbrace{\frac{\lambda_2}{\binom{k}{2}}\sum_{i < l} d(c_i,\, c_l)}_{\text{diversity}}
+\]
+
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \textbf{Advance over univariate sliders}: searches multi-feature combinations within permitted ranges and locks immutable baseline traits (age, BMI).
+  \item \textbf{Three missing clinical ingredients}: (1) treats predictive correlates as causal levers, (2) treats 1 SD of lab counts as equally easy as 1 SD of bedside turning, and (3) ignores model-extrapolation uncertainty.
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% PART 3: THE DIAGNOSTIC-PROXY GOODHART TRAP
+% ============================================================
+\section{The Diagnostic-Proxy Goodhart Trap}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Can a Lower Risk Score Buy a Better Outcome?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Why adding operational costs without a causal graph makes recourse worse.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Why Surveillance Counts Predict Pressure Injury}
+
+\begin{center}
+\IfFileExists{proxy-paths.pdf}{\includegraphics[width=0.92\textwidth]{proxy-paths.pdf}}{}
+\end{center}
+
+\vspace{-0.2em}
+{\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Unobserved illness severity $U$ drives nursing care, physiological mediators, \textbf{test frequency}, and HAPrI risk.
+  \item Trace the outgoing arrows from \texttt{lab\_count\_48h} and \texttt{lactate\_draws\_48h}: \textbf{none exist} (pure recording sinks).
+\end{itemize}
+}
+
+\end{frame}
+
+\begin{frame}{The Diagnostic-Proxy Goodhart Trap}
+
+{\small Suppose we add realistic operational costs to \texttt{DiCE} (\texttt{flat\_priced} mode) \emph{without} a causal DAG:}
+
+\vspace{0.3em}
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item Canceling routine blood draws has very low operational cost ($c_{\text{proxy}} = 0.08$ effort units/SD), whereas bedside mobilization requires a coordinated team visit.
+  \item Cutting \texttt{lab\_count\_48h} from $44 \to 32$ and \texttt{lactate\_draws\_48h} from $5 \to 2$ on \texttt{ICU-0486} makes the stay \emph{resemble a stable ward patient}:
+    \begin{itemize}
+      \item 8-feature observational score drops from \textbf{0.709 to 0.293} (R) and \textbf{0.755 to 0.348} (Python), crossing $\tau^* = 0.45$!
+    \end{itemize}
+  \item Yet holding the patient's latent severity $u$ and disturbances $e$ fixed:
+\end{itemize}
+
+\[
+P\bigl(Y = 1 \mid \mathrm{do}(\text{proxy cut}),\, u,\, e\bigr) \;=\; P(Y = 1 \mid u,\, e) \;=\; 0.566
+\]
+
+\colorbox{highlightyellow}{\parbox{0.94\textwidth}{\scriptsize \textbf{Empirical magnitude:} Cost-only search without DAG gating selects zero-effect surveillance edits in \textbf{5 of 6} flagged synthetic ward stays and \textbf{25 of 25 (100\%)} flagged stays in MIMIC-IV HAPrI!}}
+
+\end{frame}
+
+\begin{frame}{Isolating Two Structural Failures Across Four Search Modes}
+
+\begin{center}
+{\small
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Search Mode} & \textbf{Predictor} & \textbf{Structural \& Economic Rules} \\
+\midrule
+\texttt{flat\_unpriced} & All 8 features & Edit any feature by $\ell_1$ SD distance; ignores budget; can directly edit \texttt{tissue\_tolerance}. \\
+\texttt{flat\_priced} & All 8 features & Locks BMI \& physiology; applies workflow prices \& budget $B = 3.0$; \textbf{surveillance counts remain open} (Goodhart trap). \\
+\texttt{flat\_locked\_priced} & 6 ancestors & Gates out surveillance sinks, yet \textbf{freezes physiological mediators} at factual values (mediator starvation). \\
+\texttt{causal\_priced} (\textbf{CAPRE}) & 6 ancestors & Gates non-ancestors, prices shared workflows, and \textbf{propagates actions to descendants} via Abduct-Act-Predict. \\
+\bottomrule
+\end{tabularx}
+}
+\end{center}
+
+\end{frame}
+
+% ============================================================
+% PART 4: CAPRE v0.3.0 -- THE THREE PILLARS
+% ============================================================
+\section{CAPRE v0.3.0: The Three Pillars}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{CAPRE (\texttt{capre} v0.3.0): Causal Price-Elastic Recourse}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Pillar 1: Structural Graph Gating \& Abduct-Act-Predict Propagation.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Pillar 1A: Partial-Knowledge Ancestor Gating \& FWL Invariance}
+
+{\small Must clinicians know every internal physiological arrow before deploying causal recourse? \textbf{No.}}
+
+\vspace{0.4em}
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Full DAG mode} (\texttt{DAGSpec.from\_dagitty} / \texttt{capre\_dag\_from\_dagitty}): imports a Causal Navigator \texttt{dagitty} specification, gates out $\mathcal{D}_G = V \setminus \mathrm{Anc}_G(Y)$, blocks extrema-colliders, and flags \texttt{confounded\_ancestors} ($\mathrm{Anc}_G^{\mathrm{conf}}(Y)$).
+  \item \textbf{Partial-knowledge tier mode} (\texttt{DAGSpec.from\_tiers} / \texttt{capre\_dag\_from\_tiers}): partitions columns into coarse clinical tiers:
+  \[
+  (\texttt{baseline},\; \texttt{levers},\; \texttt{mediators},\; \texttt{sinks})
+  \]
+  \item \textbf{Session 7a Frisch--Waugh--Lovell (FWL) Callback}: By linear/additive reduced-form partialling out, the total interventional propagation from upstream \texttt{levers} through \texttt{mediators} to $Y$ is \textbf{invariant to unknown internal mediator-to-mediator wiring}, provided recording \texttt{sinks} and post-treatment colliders are excluded!
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Pillar 1B: Abduct-Act-Predict Mediator Propagation}
+
+{\small Locking \texttt{tissue\_tolerance} and \texttt{serum\_albumin} against direct editing prevents magical lab tweaks, while allowing upstream nursing actions to move them physiologically:}
+
+\vspace{0.1em}
+\begin{enumerate}\setlength{\itemsep}{2pt}\small
+  \item \textbf{Abduct} unit-level physiological residual on training-fitted structural equations (\texttt{ridge} or cubic \texttt{spline}):
+  $e_i = M_i - \hat{g}\!\bigl(\mathrm{Pa}_G(M)_i\bigr)$
+  \item \textbf{Act} on mutable ancestor levers $\mathrm{do}(X_S = x'_S)$ (assisted mobility, q2h turning, enteral nutrition).
+  \item \textbf{Predict} updated downstream mediators in topological order (clipped to observed support):
+  \[
+  M'_i \;=\; \hat{g}\!\bigl(\mathrm{Pa}_G(M)'_i\bigr) + e_i
+  \]
+\end{enumerate}
+
+{\footnotesize Candidate levers are ranked before search via local \textbf{Interventional Causal Shapley} attributions over $\mathrm{Anc}_G(Y)$. Latent severity $U$ can still separate observational $\hat{g}$ from oracle structural truth (audited in Steps 7--8).}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Pillar 2: Microeconomic Workflow Disutility}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Economies of scope, effort-isometric coordinate warping, and ICER.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Pillar 2A: Shared Nursing Visits and Economies of Scope}
+
+{\small Bedside actions are delivered by clinical workflows, not independent coordinate sliders. Once a two-person mobility team badges into \texttt{ICU-0486}'s room, assisting mobilization \emph{and} repositioning share one room-entry setup $\kappa_{\text{mobility}} = 0.450$:}
+
+\vspace{0.3em}
+\begin{center}
+{\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{\texttt{ICU-0486} Bundle Component (Mobility $2 \to 3$, Turning $40\% \to 80\%$)} & \textbf{Effort} \\
+\midrule
+Directional convex variable effort ($\sum_{j \in S} c_j^+ |\delta_j|^{\gamma_j}$) & $2.453$ \\
+Shared mobility-team initiation setup ($\kappa_{\text{mobility}}$, paid once) & $0.450$ \\
+\midrule
+\textbf{Coordinated joint nursing visit} ($B = 3.0$ shift budget) & \textbf{2.903 (Fits)} \\
+Two separately initiated visits ($2.453 + 2 \times 0.450$) & $3.353$ (Over) \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.2em}
+{\small Subadditive scope pricing ($\kappa_d$ charged once per active workflow domain $d$) determines which clinical bundles fit inside real shift budgets.}
+
+\end{frame}
+
+\begin{frame}{Pillar 2B: Effort-Isometric Surface Warping \& ICER}
+
+{\small Let $\delta_j = (x'_j - x_j)/\sigma_j$ be the standardized lever shift, $c_j^\pm$ the directional slope, and $\gamma_j \ge 1$ marginal convexity. Define warped effort coordinates $z = \Psi_x(x')$:}
+\[
+z_j = \operatorname{sign}(\delta_j)\sqrt{\,c_j^\pm |\delta_j|^{\gamma_j}\,}, \qquad C(x \to x'_S) = \sum_{d \in \mathcal{D}(S)} \kappa_d + \|z\|_2^2 \le B
+\]
+
+\begin{itemize}\setlength{\itemsep}{2pt}\small
+  \item \textbf{Isometric geometry}: Within active workflow set $K = \sum \kappa_d$, the anisotropic convex budget becomes a \textbf{symmetric Euclidean ball} $\|z\|_2 \le \sqrt{B - K}$ for \texttt{DiCE} angular diversity.
+  \item \textbf{Health-economic ranking} (\textbf{ICER} and \textbf{Net Clinical Benefit}):
+  \[
+  \mathrm{ICER}(x'_S) = \frac{C(x \to x'_S)}{\max(\hat{p}(x) - \hat{p}(x'), \epsilon)}, \quad \mathrm{NB}_{\text{wtp}}(x'_S) = \mathrm{wtp}\cdot(\hat{p}(x) - \hat{p}(x')) - C(x \to x'_S)
+  \]
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Pillar 3: Model-Dependence Bounds \& Counterfactual Overlap}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Guarding against extreme counterfactuals (Roadmap Steps 6 \& 7).}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Pillar 3A: \texttt{SuperLearner} Dispersion Gate (King \& Zeng, 2006)}
+
+{\small King \& Zeng (2006) showed that counterfactual queries far from training data amplify functional-form assumptions. \texttt{CAPRE} fits a cross-validated log-loss \texttt{SuperLearner} stack ($w_m \ge 0, \sum_m w_m = 1$) across $M$ learner families and computes blended dispersion:}
+{\small
+\[
+\hat{p}_{\mathrm{SL}}(x') = \sum_{m=1}^{M} w_m p_m(x'), \quad v_m = \frac{1}{2}w_m + \frac{1}{2M}, \quad \sigma_{\mathrm{MD}}(x') = \sqrt{\sum_{m=1}^{M} v_m\bigl(p_m(x') - \bar{p}_v(x')\bigr)^2}
+\]
+}
+
+\begin{block}{Conservative Model-Dependence Gate}
+\[
+\hat{p}_{\mathrm{SL}}(x') \;+\; \lambda_{\mathrm{MD}}\,\sigma_{\mathrm{MD}}(x') \;\le\; \tau^*
+\]
+{\footnotesize \textbf{Board check}: At $\hat{p}_{\mathrm{SL}} = 0.42$, $\sigma_{\mathrm{MD}} = 0.08$, and $\tau^* = 0.45$, $\lambda_{\mathrm{MD}} = 0$ passes, whereas $\lambda_{\mathrm{MD}} = 0.5$ yields $0.42 + 0.04 = \mathbf{0.46 > 0.45}$ (rejected!). Blending $w_m$ with $1/M$ prevents a single dominant weight from silencing dissenting learners.}
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Pillar 3B: Mahalanobis Gaussian-Kernel Kish \texttt{overlap\_ess}}
+
+{\small Two learners can agree on linear extrapolation into an empty corner of feature space. \texttt{CAPRE} pairs $\sigma_{\mathrm{MD}}(x')$ with local training-set support via regularized Mahalanobis kernel weights $a_i(x') = \exp\!\bigl(-\frac{1}{2}(x' - x_i)^\top \hat{\Sigma}_{\mathrm{reg}}^{-1}(x' - x_i) / h^2\bigr)$ and Kish (1965) Effective Sample Size:}
+\[
+\mathrm{ESS}(x') \;=\; \frac{\bigl(\sum_{i=1}^{n_{\text{train}}} a_i(x')\bigr)^2}{\sum_{i=1}^{n_{\text{train}}} a_i(x')^2}
+\]
+
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Intuition (callback to Session 12a)}: Four equal weights $(0.25, 0.25, 0.25, 0.25)$ give $\mathrm{ESS} = \mathbf{4.0}$; concentrated weights $(0.7, 0.1, 0.1, 0.1)$ give $\mathrm{ESS} = 1 / 0.52 = \mathbf{1.92}$.
+  \item Common rescaling cancels: read \texttt{overlap\_ess} alongside $\sigma_{\mathrm{MD}}(x')$ within the same ancestor feature space, and remember that high observational ESS still cannot rule out unmeasured acuity $U$.
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% PART 5: DUAL-LANGUAGE API, ORACLE PREVIEW & WORKSHOP LAUNCH
+% ============================================================
+\section{Dual-Track API and Session 13b Launch}
+
+\begin{frame}{Dual-Track R and Python Implementation (\texttt{capre} v0.3.0)}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{R (\texttt{capre\_explain})}
+\colorbox{lightbg}{\parbox{0.96\textwidth}{\ttfamily\scriptsize
+dag <- capre\_dag\_from\_dagitty(design\$dag)\\
+anc <- capre\_ancestors(dag, "hapri", TRUE)\\
+sl6 <- capre\_superlearner(train, anc, "hapri")\\
+scm <- capre\_fit\_scm(dag, train, "hapri")\\
+res <- capre\_explain(\\
+~~row, sl8, train, features, "hapri",\\
+~~prices, dag, scm,\\
+~~causal\_predict\_fn = sl6,\\
+~~threshold = 0.45, budget = 3.0,\\
+~~mode = "causal\_priced", lambda\_md = 0.5)
+}}
+
+\column{0.48\textwidth}
+\textbf{Python (\texttt{CapreExplainer})}
+\colorbox{lightbg}{\parbox{0.96\textwidth}{\ttfamily\scriptsize
+dag = DAGSpec.from\_dagitty(DESIGN["dag"])\\
+anc = dag.ancestors("hapri", True)\\
+sl6 = CapreSuperLearner(anc).fit(tr, y)\\
+scm = LinearStructuralModel(dag, "hapri").fit(tr)\\
+exp = CapreExplainer.from\_superlearner(\\
+~~sl6, tr, FEATURES, "hapri", prices,\\
+~~dag=dag, scm=scm, flat\_superlearner=sl8)\\
+res = exp.explain(\\
+~~factual, threshold=0.45, budget=3.0,\\
+~~mode="causal\_priced", lambda\_md=0.5)
+}}
+\end{columns}
+
+\vspace{0.4em}
+{\small Open-source MIT package + interactive progressive-disclosure primer: \url{https://github.com/andystats/capre}}
+
+\end{frame}
+
+\begin{frame}{Preview of the Sealed Oracle Reveal (Session 13b Exercise 5)}
+
+{\small In Session 13b, you will fit models on $480$ observed synthetic stays, lock in predictions on $6$ flagged held-out stays, and only then open \texttt{icu-ward-oracle-truth.csv}:}
+
+\vspace{0.3em}
+\begin{center}
+{\footnotesize
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+\textbf{Stay} & \textbf{Factual} & \textbf{Proxy Cut} & \textbf{Turn Bundle} & \textbf{Cost} & \textbf{Budget Verdict ($B = 3.0$)} \\
+\midrule
+\texttt{ICU-0486} & $0.566$ & $0.566$ & $0.113$ & $2.903$ & Crosses $\le 0.45$ within budget \\
+\texttt{ICU-0515} & $0.772$ & $0.772$ & $0.408$ & $1.934$ & Crosses $\le 0.45$ within budget \\
+\texttt{ICU-0517} & $0.908$ & $0.908$ & $0.381$ & $3.478$ & Genuine drop, exceeds budget \\
+\texttt{ICU-0525} & $0.845$ & $0.845$ & $0.572$ & $1.727$ & Risk drops, stays above $0.45$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.2em}
+{\footnotesize Notice three distinct phenomena: (1) proxy cuts move oracle risk by \textbf{0.000} on every stay, (2) \texttt{ICU-0517} achieves a dramatic physiological drop ($0.908 \to 0.381$) that requires escalated staffing ($3.478 > 3.0$), and (3) unmeasured severity $U$ still creates an observational-vs.-oracle gap!}
+
+\end{frame}
+
+\begin{frame}{Summary: How CAPRE Maps Onto the 8-Step Causal Roadmap}
+
+\begin{center}
+{\footnotesize
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Roadmap Step} & \textbf{Phase} & \textbf{Role in Individualized Recourse (\texttt{CAPRE} v0.3.0)} \\
+\midrule
+Step 2: Causal Model & \texttt{Q} & \texttt{dagitty} or FWL tier graph gates non-ancestors (\texttt{lab\_count\_48h}) and identifies mediators. \\
+Step 4: Identifiability & \texttt{D} & Flags \texttt{confounded\_ancestors} under latent $U$ and audits local \texttt{overlap\_ess}. \\
+Step 6: Estimator & \texttt{M} & Abduct-Act-Predict SCM (\texttt{ridge}/\texttt{spline}) + ancestor \texttt{SuperLearner} + isometric $\kappa_d + \|z\|_2^2$ solver. \\
+Step 7: Sensitivity & \texttt{M} & King \& Zeng learner dispersion penalty $\lambda_{\mathrm{MD}}\sigma_{\mathrm{MD}}$, price-noise shocks, and $\gamma_U$ sweeps. \\
+Step 8: Recourse & \texttt{QDM} & Reports workflow cost, \texttt{ICER}, and strength-matched clinical action plans. \\
+\bottomrule
+\end{tabularx}
+}
+\end{center}
+
+\vspace{0.3em}
+{\small \textbf{Next (Session 13b)}: Bring R or Python ready to run \texttt{sessions/13b-capre-workshop/}! Explore the interactive sandbox first in \texttt{viz/dice-pricefactuals-visualization.html}.}
+
+\end{frame}
+
+\begin{frame}{References}
+{\scriptsize
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item \textbf{Rose, S.} (2018). Machine learning for prediction in electronic health data. \textit{JAMA Network Open}, 1(4):e181404.
+  \item \textbf{Rudin, C.} (2019). Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead. \textit{Nature Machine Intelligence}, 1:206--215.
+  \item \textbf{Mothilal, R.\ K., Sharma, A., \& Tan, C.} (2020). Explaining machine learning classifiers through diverse counterfactual explanations (\texttt{DiCE}). \textit{ACM FAT*}, 607--617.
+  \item \textbf{Slack, D., Hilgard, S., Jia, E., Singh, S., \& Lakkaraju, H.} (2020). Fooling LIME and SHAP. \textit{AAAI/ACM AIES}, 180--186.
+  \item \textbf{Hooker, G., Mentch, L., \& Zhou, S.} (2021). Unrestricted permutation forces extrapolation. \textit{Statistics and Computing}, 31:82.
+  \item \textbf{Krishna, S., et al.} (2022). The disagreement problem in explainable machine learning. \textit{TMLR}.
+  \item \textbf{King, G., \& Zeng, L.} (2006). The dangers of extreme counterfactuals. \textit{Political Analysis}, 14:131--159.
+  \item \textbf{van der Laan, M.\ J., Polley, E.\ C., \& Hubbard, A.\ E.} (2007). Super Learner. \textit{SAGMB}, 6:Article 25.
+  \item \textbf{Kish, L.} (1965). \textit{Survey Sampling}. John Wiley \& Sons.
+\end{itemize}
+}
+\end{frame}
+
+\end{document}

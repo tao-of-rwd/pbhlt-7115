@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PBHLT 7115 · Causal Methods in Public Health | The Tao of RWD</title>
+  <meta name="description" content="PBHLT 7115: Causal Methods in Public Health, a University of Utah graduate course by Andy Wilson published free and open: slides, study guides, R and Python labs, interactive primers, and Causal Navigator checkpoints." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="site/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to course curriculum</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-group">
+        <a class="wordmark" href="https://www.tao-rwd.com" target="_blank" rel="noopener noreferrer" aria-label="The Tao of RWD">
+          <span class="wm-tao">tao</span><span class="wm-of">of</span><span class="wm-rwd">RWD</span>
+        </a>
+        <span class="course-crumb">PBHLT 7115 &middot; University of Utah</span>
+      </div>
+      <nav class="header-nav" aria-label="Primary">
+        <ul>
+          <li><a href="#roadmap">8-Step Roadmap</a></li>
+          <li><a href="#arc">Semester Arc</a></li>
+          <li><a href="#sessions">Sessions</a></li>
+          <li><a href="./course/syllabus/Syllabus.pdf" target="_blank" rel="noopener noreferrer">Syllabus (PDF)</a></li>
+          <li><a class="nav-tool" href="https://navigator.tao-rwd.com" target="_blank" rel="noopener noreferrer">Causal Navigator &#8599;</a></li>
+          <li><a href="https://github.com/tao-of-rwd/pbhlt-7115" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero-band" aria-labelledby="course-title">
+      <div class="container">
+        <p class="eyebrow">PBHLT 7115 &middot; University of Utah &middot; Spring 2027</p>
+        <h1 id="course-title">Causal Methods in Public Health</h1>
+        <p class="hero-lede dropcap" id="course-lede">
+          A graduate course on asking causal questions of real-world data and answering them honestly: from counterfactuals, DAGs, and the 8-step Causal Roadmap, through propensity scores, G-computation, TMLE, Double ML, and instrumental variables, to longitudinal ICU treatment strategies, causal price-elastic recourse (CAPRE), and quasi-experimental policy designs on live PopHIVE streams.
+        </p>
+
+        <dl class="facts-strip">
+          <div>
+            <dt>Instructor</dt>
+            <dd>Andy Wilson</dd>
+          </div>
+          <div>
+            <dt>Structure</dt>
+            <dd id="fact-structure">15 instructional weeks &middot; 29 sessions &middot; 6 Navigator checkpoints</dd>
+          </div>
+          <div>
+            <dt>Computing Stack</dt>
+            <dd>R &amp; Python &middot; Base-R SCMs, Credence, TMLE/LTMLE/LMTP, CAPRE &amp; PopHIVE MCP</dd>
+          </div>
+          <div>
+            <dt>Open Access</dt>
+            <dd>Free &amp; public &middot; CC BY 4.0 prose, MIT code, zero logins</dd>
+          </div>
+        </dl>
+
+        <div class="hero-access-row">
+          <p class="access-copy" id="course-access">
+            Open to everyone, free, with no account required. Slides, study guides, reproducible R and Python labs, interactive primers, and student homework prompts are published session by session; exam and homework answer keys remain offline.
+          </p>
+          <div class="hero-links">
+            <a href="./course/syllabus/Syllabus.pdf" target="_blank" rel="noopener noreferrer">Download Syllabus (PDF) &#8599;</a>
+            <a href="./course/navigator-checkpoints/causal_roadmap_study_record.pdf" target="_blank" rel="noopener noreferrer">8-Step Study Record (PDF) &#8599;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band paper-surface" id="roadmap" aria-labelledby="roadmap-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow eyebrow-muted">Methodological Spine &middot; Q &middot; D &middot; M</p>
+            <h2 id="roadmap-heading">The 8-Step Causal Roadmap &amp; Navigator Matrix.</h2>
+          </div>
+          <p class="section-aside">
+            Every session maps onto Bareinboim&rsquo;s Query&ndash;Data&ndash;Model engine and the 8-step Causal Roadmap in <a href="https://navigator.tao-rwd.com" target="_blank" rel="noopener noreferrer">Causal Navigator</a>. Select any step or Q&ndash;D&ndash;M phase below to inspect the exact sessions and living study checkpoints (<code>CP1</code> to <code>CP6</code>) that build it.
+          </p>
+        </div>
+
+        <div class="qdm-legend-bar">
+          <div class="qdm-buttons" role="group" aria-label="Filter by Q-D-M methodology phase">
+            <button type="button" class="qdm-btn" data-qdm-filter="ALL" aria-pressed="true">All Phases</button>
+            <button type="button" class="qdm-btn" data-qdm-filter="Q" aria-pressed="false"><span class="qdm-dot q" aria-hidden="true"></span>Q &middot; Query</button>
+            <button type="button" class="qdm-btn" data-qdm-filter="D" aria-pressed="false"><span class="qdm-dot d" aria-hidden="true"></span>D &middot; Data</button>
+            <button type="button" class="qdm-btn" data-qdm-filter="M" aria-pressed="false"><span class="qdm-dot m" aria-hidden="true"></span>M &middot; Model</button>
+          </div>
+          <div class="navigator-links">
+            <a href="https://navigator.tao-rwd.com" target="_blank" rel="noopener noreferrer">Open Causal Navigator &#8599;</a>
+            <a href="./course/navigator-checkpoints/causal_roadmap_study_record.pdf" target="_blank" rel="noopener noreferrer">Study Record PDF &#8599;</a>
+            <a href="./course/navigator-checkpoints/causal_roadmap_study_record.md" target="_blank" rel="noopener noreferrer">Markdown Template &#8599;</a>
+          </div>
+        </div>
+
+        <ol class="roadmap-matrix" id="roadmap-matrix" aria-label="8-Step Causal Roadmap filter"></ol>
+
+        <div class="checkpoint-drawer" aria-live="polite">
+          <div class="checkpoint-head">
+            <strong id="checkpoint-heading">Living Study Record Checkpoints (CP1 to CP6)</strong>
+            <span class="course-crumb" id="checkpoint-sub" style="letter-spacing:0.06em;text-transform:none;">Select any Roadmap step above to filter sessions and checkpoints.</span>
+          </div>
+          <ul class="checkpoint-list" id="checkpoint-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-band" id="arc" aria-labelledby="arc-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow eyebrow-muted">The Arc</p>
+            <h2 id="arc-heading">Identify first. Estimate second. Stress-test everything.</h2>
+          </div>
+          <p class="section-aside">
+            Every estimator in the course answers a causal question honestly only after the unit of analysis, data provenance, and identification assumptions earn the right. A flexible estimator cannot rescue a broken design.
+          </p>
+        </div>
+
+        <ol class="arc-grid" id="arc-list"></ol>
+
+        <p class="crash-course-note">
+          New to causal inference in R? Start with Andy Wilson and Aimee Harrison&rsquo;s <a href="https://www.biostatistics.ca/crash-course-on-confounding-bias-and-deconfounding-remedies-using-r/" target="_blank" rel="noopener noreferrer">crash course on confounding, bias, and deconfounding remedies using R</a> on Biostatistics.ca, which walks a single worked example through Weeks 1 to 7 in one sitting.
+        </p>
+      </div>
+    </section>
+
+    <section class="section-band" id="sessions" aria-labelledby="sessions-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow eyebrow-muted">Curriculum Directory</p>
+            <h2 id="sessions-heading">Week by week.</h2>
+          </div>
+          <p class="section-aside">
+            Two sessions most weeks: an <code>a</code> session and a <code>b</code> session. Open any session row to inspect its unit of analysis, learning objectives, slides, study guides, R and Python notebooks, interactive browser apps, and student homework prompts.
+          </p>
+        </div>
+
+        <div class="directory-toolbar">
+          <search class="search-controls">
+            <label for="session-search" class="skip-link">Search sessions, methods, or tools</label>
+            <input
+              type="search"
+              id="session-search"
+              class="search-input"
+              placeholder="Search sessions, estimators, PopHIVE, CAPRE, LTMLE, DAGs..."
+            />
+            <label for="format-filter" class="skip-link">Filter by session type or resource</label>
+            <select id="format-filter" class="filter-select">
+              <option value="all">All sessions &amp; resources</option>
+              <option value="lecture">Lectures</option>
+              <option value="lab">Computing labs</option>
+              <option value="workshop">Workshops &amp; studios</option>
+              <option value="checkpoint">Checkpoints (CP1–CP6)</option>
+              <option value="app">Has interactive primer</option>
+              <option value="homework">Has homework prompt</option>
+            </select>
+          </search>
+          <div class="toolbar-actions">
+            <span class="filter-status" id="filter-status">Showing 29 of 29 sessions</span>
+            <button type="button" class="text-btn" id="reset-filters" hidden>Reset filters</button>
+            <button type="button" class="text-btn" data-expand-all aria-expanded="false">
+              <span class="lbl-expand">Expand all</span>
+              <span class="lbl-collapse">Collapse all</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="weeks-stack" id="weeks-stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <p>
+          <strong>PBHLT 7115: Causal Methods in Public Health</strong> &middot; University of Utah &middot; Taught by Andy Wilson (<a href="https://www.tao-rwd.com" target="_blank" rel="noopener noreferrer">The Tao of RWD</a>).
+        </p>
+        <p>
+          Course text, slides, study guides, and homework prompts are shared under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>; R, Python, and interactive web source code are shared under the <a href="./LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>. Harmonized surveillance datasets in Sessions 1b and 15a are accessed via Yale School of Public Health&rsquo;s <a href="https://www.pophive.org" target="_blank" rel="noopener noreferrer">PopHIVE</a> (<code>DOI: 10.5281/zenodo.17345935</code>). Homework and exam answer keys are never published.
+        </p>
+      </div>
+      <ul class="footer-links">
+        <li><a href="https://navigator.tao-rwd.com" target="_blank" rel="noopener noreferrer">8-Step Causal Navigator &#8599;</a></li>
+        <li><a href="https://www.tao-rwd.com/learning/pbhlt-7115" target="_blank" rel="noopener noreferrer">Tao of RWD Course Overview &#8599;</a></li>
+        <li><a href="./course/shared-sim/README.md" target="_blank" rel="noopener noreferrer">Base-R &amp; Credence Benchmark Docs &#8599;</a></li>
+        <li><a href="https://github.com/andystats/capre" target="_blank" rel="noopener noreferrer">CAPRE Recourse Package &#8599;</a></li>
+        <li><a href="https://github.com/tao-of-rwd/pbhlt-7115" target="_blank" rel="noopener noreferrer">GitHub Repository &#8599;</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script id="curriculum-fallback" type="application/json">
+{
+  "course": {
+    "code": "PBHLT 7115",
+    "title": "Causal Methods in Public Health",
+    "institution": "University of Utah",
+    "instructor": "Andy Wilson",
+    "term": "Spring 2027",
+    "publicPagesBaseUrl": "https://tao-of-rwd.github.io/pbhlt-7115",
+    "navigatorUrl": "https://navigator.tao-rwd.com",
+    "brandCourseUrl": "https://www.tao-rwd.com/learning/pbhlt-7115",
+    "lede": "A graduate course on asking causal questions of real-world data and answering them honestly: from counterfactuals, DAGs, and the 8-step Causal Roadmap, through propensity scores, G-computation, TMLE, Double ML, and instrumental variables, to longitudinal ICU treatment strategies, causal price-elastic recourse (CAPRE), and quasi-experimental policy designs on live PopHIVE streams.",
+    "access": "Open to everyone, free, with no account required. Slides, study guides, reproducible R and Python labs, interactive primers, and student homework prompts are published session by session; exam and homework answer keys remain offline.",
+    "tools": [
+      "R and Python",
+      "Base-R SCMs and Credence",
+      "DAGitty and ggdag",
+      "MatchIt, WeightIt, and cobalt",
+      "SuperLearner and grf",
+      "tmle, ltmle, and lmtp",
+      "DoubleML and sensemakr",
+      "CAPRE (capre)",
+      "fixest, rdrobust, and PopHIVE MCP"
+    ]
+  },
+  "roadmapSteps": [
+    {
+      "id": 1,
+      "qdm": "Q",
+      "title": "Define Causal Question",
+      "subtitle": "Target trial protocol, population, intervention, comparator, time zero, and contrast"
+    },
+    {
+      "id": 2,
+      "qdm": "Q",
+      "title": "Specify Causal Model",
+      "subtitle": "DAG, measured confounders W, unmeasured U, mediators, colliders, sinks, and censoring"
+    },
+    {
+      "id": 3,
+      "qdm": "D",
+      "title": "Consider Observed Data",
+      "subtitle": "Data provenance, unit of analysis, measurement validation, and fit-for-use audit"
+    },
+    {
+      "id": 4,
+      "qdm": "D",
+      "title": "Assess Identifiability",
+      "subtitle": "Exchangeability, positivity, consistency, no interference, verdict, and causal gap"
+    },
+    {
+      "id": 5,
+      "qdm": "M",
+      "title": "Define Statistical Estimand",
+      "subtitle": "Observed-data functional psi(P0) and censoring translation"
+    },
+    {
+      "id": 6,
+      "qdm": "M",
+      "title": "Choose Estimator",
+      "subtitle": "Statistical model, doubly robust / orthogonal / longitudinal estimators, and SuperLearner"
+    },
+    {
+      "id": 7,
+      "qdm": "M",
+      "title": "Sensitivity Analysis",
+      "subtitle": "Quantifying the causal gap via E-values, sensemakr, learner dispersion, and negative controls"
+    },
+    {
+      "id": 8,
+      "qdm": "QDM",
+      "title": "Results, Recourse & Design Comparison",
+      "subtitle": "Strength-matched interpretation, price-elastic recourse, and alternative feasible designs"
+    }
+  ],
+  "arc": [
+    {
+      "label": "Identification & Roadmap",
+      "weeks": "Weeks 1 to 3",
+      "qdm": [
+        "Q",
+        "D"
+      ],
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary": "Counterfactuals, DAGs, d-separation, base-R and Credence simulations as a laboratory, target trial protocols, and the 8-step Causal Roadmap."
+    },
+    {
+      "label": "Point & Longitudinal Estimation",
+      "weeks": "Weeks 4 to 12",
+      "qdm": [
+        "D",
+        "M"
+      ],
+      "steps": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "summary": "Propensity scores, matching diagnostics, SCCS and vaccine safety designs, G-computation, TMLE, orthogonal ML, IV, sensitivity analysis, and the three-part ICU longitudinal clinical arc."
+    },
+    {
+      "label": "Causal Recourse & Policy Designs",
+      "weeks": "Weeks 13 to 16",
+      "qdm": [
+        "Q",
+        "D",
+        "M"
+      ],
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "summary": "Explainable AI and causal price-elastic recourse with CAPRE, interrupted time series, regression discontinuity, staggered policy DiD and Triple-Differences with Yale PopHIVE, and IMRAD synthesis."
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "CP1",
+      "session": "3b",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "title": "Target Trial Protocol, DAG, and Initial Identifiability Verdict"
+    },
+    {
+      "id": "CP2",
+      "session": "5b",
+      "steps": [
+        1,
+        3,
+        5
+      ],
+      "title": "Unit of Analysis, Case-Only vs. Cohort Fit, and Estimand Check"
+    },
+    {
+      "id": "CP3",
+      "session": "7b",
+      "steps": [
+        4,
+        5,
+        6
+      ],
+      "title": "Point-Treatment Estimator Selection and Unmeasured-Confounding Path Audit"
+    },
+    {
+      "id": "CP4",
+      "session": "9b",
+      "steps": [
+        4,
+        7
+      ],
+      "title": "Prespecified Sensitivity Analysis Plan for Primary Causal Gap Threat"
+    },
+    {
+      "id": "CP5",
+      "session": "12a",
+      "steps": [
+        1,
+        3,
+        5,
+        6
+      ],
+      "title": "Time-Zero Alignment and Static, Dynamic, or MTP Longitudinal Audit"
+    },
+    {
+      "id": "CP6",
+      "session": "15a",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "title": "Full 8-Step Audit, Policy/Panel Design Contrast, and IMRAD Export"
+    }
+  ],
+  "weeks": [
+    {
+      "number": 1,
+      "theme": "Counterfactuals, DAGs, and Why Data Alone Cannot Answer Causal Questions",
+      "sessions": [
+        {
+          "code": "1a",
+          "folder": "sessions/01a-intro-causal-methods",
+          "title": "Introduction to Causal Methods in Public Health",
+          "keyMessage": "The causes aren't in the data.",
+          "keyMessageSource": "Judea Pearl",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D"
+          ],
+          "roadmapSteps": [
+            1,
+            2
+          ],
+          "unitOfAnalysis": "Individual patient (point exposure)",
+          "objectives": [
+            "Explain why observational associations alone cannot establish causal effects",
+            "Contrast the Neyman-Rubin potential outcomes and Pearl structural causal model traditions",
+            "Define potential outcomes, individual causal effects, and average treatment effects",
+            "Read a directed acyclic graph (DAG) in a confounding-by-indication vaccine paradox",
+            "Compare randomized trials with observational studies in public health"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 1a slides (PDF)",
+              "path": "sessions/01a-intro-causal-methods/slides/session_01a_slides.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Pneumonia vaccine paradox in base R (Rmd)",
+              "path": "sessions/01a-intro-causal-methods/code/session_01a_pneumonia_paradox.Rmd"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "1b",
+          "folder": "sessions/01b-counterfactuals-dags",
+          "title": "Counterfactuals, Identifiability, and DAGs",
+          "keyMessage": "Association equals causation only when consistency, positivity, and conditional exchangeability hold.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            4
+          ],
+          "unitOfAnalysis": "Individual patient & surveillance stream",
+          "objectives": [
+            "Express individual and population causal contrasts in potential-outcome notation",
+            "State consistency, positivity, and conditional exchangeability formally",
+            "Distinguish Ladder Rung 1 co-movement from Rung 2 intervention using DAGs and public-health surveillance",
+            "Use DAGitty and ggdag to identify minimally sufficient adjustment sets"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 1b slides (PDF)",
+              "path": "sessions/01b-counterfactuals-dags/slides/session_01b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 1b study guide (PDF)",
+              "path": "sessions/01b-counterfactuals-dags/guide/session_01b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "DAGs and adjustment sets in R (Rmd)",
+              "path": "sessions/01b-counterfactuals-dags/code/session_01b_dags.Rmd"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 1: Counterfactuals and DAGs (PDF)",
+              "path": "sessions/01b-counterfactuals-dags/homework/HW1.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "theme": "d-Separation, Base-R Structural Models, and Credence Simulation Labs",
+      "sessions": [
+        {
+          "code": "2a",
+          "folder": "sessions/02a-d-separation-simulation",
+          "title": "DAGs, d-Separation, and Structural Simulation",
+          "keyMessage": "d-Separation tells us which associations are spurious; simulation lets us verify.",
+          "format": "lecture",
+          "qdm": [
+            "Q"
+          ],
+          "roadmapSteps": [
+            2
+          ],
+          "unitOfAnalysis": "Simulated structural causal model",
+          "objectives": [
+            "Apply d-separation rules to forks, chains, and colliders",
+            "Translate a DAG into transparent base-R structural equations with explicit do() interventions",
+            "Verify analytically and by simulation why conditioning on a collider induces bias"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 2a slides (PDF)",
+              "path": "sessions/02a-d-separation-simulation/slides/session_02a_slides.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Three path structures in base R (Rmd)",
+              "path": "sessions/02a-d-separation-simulation/code/session_02a_d_separation_scm.Rmd"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "2b",
+          "folder": "sessions/02b-simulation-lab-discovery",
+          "title": "Credence Semi-Synthetic Lab and Limits of Causal Discovery",
+          "keyMessage": "Simulation is your laboratory: test estimators and discovery algorithms where ground truth is known.",
+          "format": "lab",
+          "qdm": [
+            "Q",
+            "D"
+          ],
+          "roadmapSteps": [
+            2,
+            4
+          ],
+          "unitOfAnalysis": "Semi-synthetic cohort (Credence + base R)",
+          "objectives": [
+            "Pair explicit base-R structural equations with Credence semi-synthetic cohorts and sealed oracle truths",
+            "Quantify how measured and unmeasured confounding shift naive vs. adjusted estimates",
+            "Inspect Markov equivalence classes and see why score- and constraint-based causal discovery cannot replace domain assumptions"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 2b slides (PDF)",
+              "path": "sessions/02b-simulation-lab-discovery/slides/session_02b_slides.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Base-R & Credence simulation lab (Rmd)",
+              "path": "sessions/02b-simulation-lab-discovery/code/session_02b_credence_scm_lab.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Causal Discovery & Markov Equivalence Sandbox",
+              "path": "sessions/02b-simulation-lab-discovery/viz/causal-discovery-visualization.html"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 2: Simulation Lab & Discovery Limits (PDF)",
+              "path": "sessions/02b-simulation-lab-discovery/homework/HW2.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "theme": "Target Trial Emulation and the 8-Step Causal Roadmap",
+      "sessions": [
+        {
+          "code": "3a",
+          "folder": "sessions/03a-target-trial-roadmap",
+          "title": "Start with the Target Trial, Follow the 8-Step Roadmap",
+          "keyMessage": "Start with the target trial protocol, then follow the 8-step Causal Roadmap.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "unitOfAnalysis": "Study protocol & Q-D-M engine",
+          "objectives": [
+            "Map Bareinboim's Query-Data-Model (Q-D-M) engine onto public-health questions",
+            "Specify the seven protocol components of a hypothetical target randomized trial",
+            "Walk all eight steps of the Causal Roadmap as implemented in Causal Navigator",
+            "Diagnose when a non-zero causal gap separates the causal estimand from the statistical estimand"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 3a slides (PDF)",
+              "path": "sessions/03a-target-trial-roadmap/slides/session_03a_slides.pdf"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "3b",
+          "folder": "sessions/03b-navigator-workshop",
+          "title": "Causal Navigator Workshop and Peer Protocol Critique",
+          "keyMessage": "The Roadmap keeps us honest, and sharing our work makes the assumptions visible.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "checkpoint": "CP1",
+          "unitOfAnalysis": "Student living study record",
+          "objectives": [
+            "Initialize a semester-long study record in Causal Navigator (or the standalone Markdown/LaTeX Roadmap template)",
+            "Complete Steps 1 to 4: Target Trial protocol, DAGitty graph, observed data audit, and identifiability verdict",
+            "Critique peer DAGs for collider conditioning, time-zero misalignment, and positivity threats"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 3b live Navigator slides (PDF)",
+              "path": "sessions/03b-navigator-workshop/slides/session_03b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Pneumonia Navigator student guide (PDF)",
+              "path": "sessions/03b-navigator-workshop/guide/session_03b_guide.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "8-Step Living Study Record template (Markdown)",
+              "path": "course/navigator-checkpoints/causal_roadmap_study_record.md"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "theme": "Propensity Score Weighting, Matching, and Balance Diagnostics",
+      "sessions": [
+        {
+          "code": "4a",
+          "folder": "sessions/04a-propensity-scores-ipw",
+          "title": "Inverse Probability Weighting with Propensity Scores",
+          "keyMessage": "The propensity score is a balancing score.",
+          "format": "lecture",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            4,
+            6
+          ],
+          "unitOfAnalysis": "Individual patient (Cattaneo birthweight cohort)",
+          "objectives": [
+            "Derive inverse probability weights from estimated propensity scores to construct a pseudo-population",
+            "Contrast unstabilized Horvitz-Thompson and stabilized Hajek IPW estimators with survey-robust variance",
+            "Audit propensity overlap and extreme weights using glm and SuperLearner on the Cattaneo dataset"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 4a slides (PDF)",
+              "path": "sessions/04a-propensity-scores-ipw/slides/session_04a_slides.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "IPW & SuperLearner on Cattaneo data (Rmd)",
+              "path": "sessions/04a-propensity-scores-ipw/code/session_04a_ipw.Rmd"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "4b",
+          "folder": "sessions/04b-matching-diagnostics",
+          "title": "Propensity Score Matching and Balance Diagnostics",
+          "keyMessage": "Diagnostics is a critically important activity in most observational studies.",
+          "keyMessageSource": "Donald Rubin (2001)",
+          "format": "lab",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Matched vs. weighted sample",
+          "objectives": [
+            "Implement nearest-neighbor and caliper matching with MatchIt and distinguish ATT from ATE",
+            "Evaluate King and Nielsen's cautions regarding pruning, imbalance, and estimand drift",
+            "Produce standardized mean difference tables and Love plots with cobalt across matched and weighted samples"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 4b slides (PDF)",
+              "path": "sessions/04b-matching-diagnostics/slides/session_04b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 4b study guide (PDF)",
+              "path": "sessions/04b-matching-diagnostics/guide/session_04b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Matching & cobalt diagnostics in R (Rmd)",
+              "path": "sessions/04b-matching-diagnostics/code/session_04b_matching.Rmd"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 4: IPW, Matching & Balance (PDF)",
+              "path": "sessions/04b-matching-diagnostics/homework/HW4.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "theme": "Within-Person Case-Only Designs and Vaccine Safety Study Architecture",
+      "sessions": [
+        {
+          "code": "5a",
+          "folder": "sessions/05a-sccs",
+          "title": "Self-Controlled Case Series (SCCS)",
+          "keyMessage": "When individuals act as their own control, time-invariant confounders cancel in the conditional likelihood.",
+          "format": "lecture",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Within-person person-time intervals (cases only)",
+          "objectives": [
+            "Explain how conditioning on total individual event count eliminates time-invariant confounding",
+            "Clarify that SCCS estimates a causal relative incidence under its four assumptions while omitting baseline absolute risk",
+            "Diagnose event-dependent exposure, mortality censoring, and age/season time-varying confounding",
+            "Fit a conditional Poisson SCCS model in R on fully synthetic post-vaccination timelines"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 5a slides (PDF)",
+              "path": "sessions/05a-sccs/slides/session_05a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 5a study guide (PDF)",
+              "path": "sessions/05a-sccs/guide/session_05a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Synthetic SCCS analysis in R (Rmd)",
+              "path": "sessions/05a-sccs/code/session_05a_sccs_synthetic.Rmd"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 5: Self-Controlled Case Series (PDF)",
+              "path": "sessions/05a-sccs/homework/HW5.pdf"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "5b",
+          "folder": "sessions/05b-myocarditis-study-design",
+          "title": "Myocarditis: From a Safety Question to a Study Architecture",
+          "keyMessage": "Each question needs its own target, comparison, and assumptions.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "checkpoint": "CP2",
+          "unitOfAnalysis": "Case validation vs. cohort vs. SCCS vs. mechanism",
+          "objectives": [
+            "Decompose an omnibus clinical safety request into distinct measurement, incidence, relative-incidence, prognosis, and mechanistic questions",
+            "Show how calendar-time trends and mis-sized risk windows bias naive SCCS estimates on synthetic myocarditis data",
+            "Identify collider/selection bias when comparing post-myocarditis outcomes restricted to diagnosed cases",
+            "Contrast bench mechanistic findings with population-level causal risk estimation"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 5b slides (PDF)",
+              "path": "sessions/05b-myocarditis-study-design/slides/session_05b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Myocarditis study guide (PDF)",
+              "path": "sessions/05b-myocarditis-study-design/guide/session_05b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Synthetic myocarditis conditional Poisson workshop (R)",
+              "path": "sessions/05b-myocarditis-study-design/code/myocarditis_workshop.R"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 5b: Myocarditis Study Brief (PDF)",
+              "path": "sessions/05b-myocarditis-study-design/homework/HW_myocarditis.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "theme": "Outcome Modeling (G-Computation) and Doubly Robust Targeted Learning",
+      "sessions": [
+        {
+          "code": "6a",
+          "folder": "sessions/06a-g-computation",
+          "title": "Introduction to Parametric and Flexible G-Computation",
+          "keyMessage": "G-computation imputes the missing potential outcomes using a model of the outcome process.",
+          "format": "lecture",
+          "qdm": [
+            "M"
+          ],
+          "roadmapSteps": [
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Individual participant (NHEFS cohort)",
+          "objectives": [
+            "Contrast propensity weighting (modeling treatment A|W) with G-computation (modeling outcome Y|A,W)",
+            "Execute the G-computation workflow: fit Q(A,W), predict counterfactuals under A=1 and A=0, and standardize over W",
+            "Introduce cross-validated SuperLearner stacking for flexible outcome regression on NHEFS smoking-cessation data"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 6a slides (PDF)",
+              "path": "sessions/06a-g-computation/slides/session_06a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 6a study guide (PDF)",
+              "path": "sessions/06a-g-computation/guide/session_06a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "G-computation & SuperLearner on NHEFS (Rmd)",
+              "path": "sessions/06a-g-computation/code/session_06a_g_computation.Rmd"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "6b",
+          "folder": "sessions/06b-doubly-robust-tmle",
+          "title": "Doubly Robust Estimation: AIPW and Point-Treatment TMLE",
+          "keyMessage": "Doubly robust estimators give you two distinct opportunities for consistent estimation and valid inference with machine learning.",
+          "format": "lab",
+          "qdm": [
+            "M"
+          ],
+          "roadmapSteps": [
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Base-R & Credence semi-synthetic benchmark",
+          "objectives": [
+            "Walk the four-step TMLE targeting algorithm: initial Q, propensity g, clever covariate fluctuation, and plug-in substitution",
+            "Verify double robustness empirically under deliberate Q-model vs. g-model misspecification in base R and Credence benchmarks",
+            "Triangulate naive, matched, IPW, G-computation, AIPW, and TMLE estimates against known oracle truth"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 6b slides (PDF)",
+              "path": "sessions/06b-doubly-robust-tmle/slides/session_06b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 6b study guide (PDF)",
+              "path": "sessions/06b-doubly-robust-tmle/guide/session_06b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Point-treatment AIPW & TMLE simulation lab (Rmd)",
+              "path": "sessions/06b-doubly-robust-tmle/code/session_06b_tmle_lab.Rmd"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 6: G-Computation, AIPW & TMLE (PDF)",
+              "path": "sessions/06b-doubly-robust-tmle/homework/HW6.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "theme": "Orthogonal Machine Learning (FWL to DML) and Instrumental Variables",
+      "sessions": [
+        {
+          "code": "7a",
+          "folder": "sessions/07a-fwl-orthogonal-learning",
+          "title": "From Partialling Out (1933) to Orthogonal Machine Learning",
+          "keyMessage": "Partialling out confounders connects Frisch-Waugh-Lovell (1933) directly to Double Machine Learning and the efficient influence function.",
+          "format": "lecture",
+          "qdm": [
+            "M"
+          ],
+          "roadmapSteps": [
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Individual unit (semiparametric nuisance residualization)",
+          "objectives": [
+            "Demonstrate the Frisch-Waugh-Lovell theorem in linear regression and generalize residualization to machine learning",
+            "Explain why naive ML plug-in estimators suffer regularization bias without Neyman orthogonality and sample splitting",
+            "Compare how DoubleML (estimating equations) and TMLE (targeted substitution) exploit the efficient influence function"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 7a slides (PDF)",
+              "path": "sessions/07a-fwl-orthogonal-learning/slides/session_07a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 7a study guide (PDF)",
+              "path": "sessions/07a-fwl-orthogonal-learning/guide/session_07a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Seven-estimator FWL, DML & TMLE comparison (Rmd)",
+              "path": "sessions/07a-fwl-orthogonal-learning/code/session_07a_worked_example.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Efficient Influence Function & Orthogonality Explorer",
+              "path": "sessions/07a-fwl-orthogonal-learning/viz/eif-visualization.html"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "7b",
+          "folder": "sessions/07b-instrumental-variables",
+          "title": "Instrumental Variables and Local Average Treatment Effects",
+          "keyMessage": "When unmeasured confounders block the back door, a valid instrument identifies a local causal effect for compliers.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            2,
+            4,
+            5,
+            6
+          ],
+          "checkpoint": "CP3",
+          "unitOfAnalysis": "Complier principal stratum (Card 1995 & NHEFS)",
+          "objectives": [
+            "Evaluate the four IV assumptions: relevance (testable), exclusion restriction, instrument exchangeability, and monotonicity",
+            "Partition subjects into compliers, always-takers, never-takers, and defiers to interpret LATE/CACE",
+            "Derive the Wald ratio, run two-stage least squares with weak-instrument F diagnostics, and log Checkpoint 3 in Navigator"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 7b slides (PDF)",
+              "path": "sessions/07b-instrumental-variables/slides/session_07b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 7b study guide (PDF)",
+              "path": "sessions/07b-instrumental-variables/guide/session_07b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "IV & 2SLS on Card (1995) and NHEFS (Rmd)",
+              "path": "sessions/07b-instrumental-variables/code/session_07b_iv_analysis.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Instrumental Variables & Compliance Explorer",
+              "path": "sessions/07b-instrumental-variables/viz/iv-visualization.html"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 7: DML and Instrumental Variables (PDF)",
+              "path": "sessions/07b-instrumental-variables/homework/HW7.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "theme": "Longitudinal Treatment Strategies and Midpoint Synthesis",
+      "sessions": [
+        {
+          "code": "8a",
+          "folder": "sessions/08a-longitudinal-ltmle-lmtp",
+          "title": "From One Decision to a Longitudinal Treatment Strategy",
+          "keyMessage": "When treatment unfolds over time with treatment-confounder feedback, iterate conditioning backwards through the timeline.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Longitudinal patient trajectory (L1, A1, L2, A2, Y)",
+          "objectives": [
+            "Show why standard regression and baseline IPW fail under treatment-confounder feedback (A1 -> L2 -> A2)",
+            "Write the longitudinal G-formula as iterated conditional expectations",
+            "Distinguish static regimes, deterministic dynamic rules, and longitudinal modified treatment policies (LMTP)",
+            "Implement sequential regression LTMLE and lmtp in R"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 8a slides (PDF)",
+              "path": "sessions/08a-longitudinal-ltmle-lmtp/slides/session_08a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 8a study guide (PDF)",
+              "path": "sessions/08a-longitudinal-ltmle-lmtp/guide/session_08a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Longitudinal LTMLE & LMTP demo in R (Rmd)",
+              "path": "sessions/08a-longitudinal-ltmle-lmtp/code/session_08a_ltmle_demo.Rmd"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "8b",
+          "folder": "sessions/08b-midpoint-toolkit",
+          "title": "Midpoint Synthesis: The Causal Toolkit Matchmaker",
+          "keyMessage": "Start with the question. Draw the DAG. Check identification. Match the estimator to the structure.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Cross-design midpoint synthesis",
+          "objectives": [
+            "Synthesize Weeks 1 to 8a across identification (DAGs, TTE, Roadmap) and estimation (IPW, Matching, SCCS, G-comp, TMLE, DML, IV, LTMLE)",
+            "Select and defend an identification and estimation strategy for novel public-health vignettes",
+            "Trace shared building blocks: propensity models link IPW and TMLE; outcome models link G-computation and TMLE"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 8b midpoint review slides (PDF)",
+              "path": "sessions/08b-midpoint-toolkit/slides/session_08b_slides.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "theme": "Dynamic Treatment Regimes and Quantitative Sensitivity Analysis",
+      "sessions": [
+        {
+          "code": "9a",
+          "folder": "sessions/09a-dynamic-regimes",
+          "title": "Dynamic Treatment Regimes and Threshold Policies",
+          "keyMessage": "Clinical care rarely commits to treat always; it adapts when a patient crosses a clinical threshold.",
+          "format": "lab",
+          "qdm": [
+            "Q",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Adaptive clinical decision rule",
+          "objectives": [
+            "Formalize threshold-based dynamic treatment regimes d_t(H_t) as causal targets of inference",
+            "Compare backward Q-learning, ltmle, and lmtp on adaptive treatment rules",
+            "Connect dynamic regimes to the interactive Causal Navigator DTR tutorial"
+          ],
+          "materials": [
+            {
+              "kind": "notebook",
+              "label": "Dynamic treatment policies with ltmle and lmtp (Rmd)",
+              "path": "sessions/09a-dynamic-regimes/code/session_09a_dtr_policies.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive DTR & Q-Learning Tutorial (Navigator)",
+              "path": "https://navigator.tao-rwd.com/learn/dtr"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "9b",
+          "folder": "sessions/09b-sensitivity-analysis",
+          "title": "Sensitivity Analysis: Quantifying the Causal Gap",
+          "keyMessage": "Excellent estimation is distinct from credible causal interpretation.",
+          "format": "lecture",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            4,
+            7,
+            8
+          ],
+          "checkpoint": "CP4",
+          "unitOfAnalysis": "Identification error vs. statistical error",
+          "objectives": [
+            "Decompose total error into finite-sample statistical error and structural identification error (the causal gap)",
+            "Separate the causal estimand, statistical estimand, and sample estimate on a six-patient worked table",
+            "Apply Rosenbaum's Gamma, VanderWeele's E-value, and Cinelli-Hazlett partial-R2 bounds (sensemakr) to benchmark unmeasured confounding"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 9b slides (PDF)",
+              "path": "sessions/09b-sensitivity-analysis/slides/session_09b_slides.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Sensitivity analysis with sensitivitymw & sensemakr (Rmd)",
+              "path": "sessions/09b-sensitivity-analysis/code/session_09b_sensitivity.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Sensitivity & Causal Gap Contour Explorer",
+              "path": "sessions/09b-sensitivity-analysis/viz/sensitivity_interactive.html"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 9: Quantifying the Causal Gap (PDF)",
+              "path": "sessions/09b-sensitivity-analysis/homework/HW9.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "theme": "Target Trial Emulation, Immortal Time Bias, and the ICU Repositioning Arc (Part I)",
+      "sessions": [
+        {
+          "code": "11a",
+          "folder": "sessions/11a-target-trial-ccw-ltmle",
+          "title": "Target Trial Emulation, Immortal Time Bias, and Clone-Censor-Weight vs. LTMLE",
+          "keyMessage": "Target Trial Emulation specifies what to estimate; LTMLE subsumes Clone-Censor-Weighting with double robustness and efficiency.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            3,
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Grace-period survival cohort (synthetic NSCLC)",
+          "objectives": [
+            "Align eligibility, treatment assignment, and start of follow-up at time zero to prevent immortal time bias",
+            "Implement the Clone-Censor-Weight (CCW) recipe with IPCW for grace-period treatment initiation",
+            "Demonstrate why LTMLE targets the identical G-formula estimand as CCW while adding double robustness"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 11a slides (PDF)",
+              "path": "sessions/11a-target-trial-ccw-ltmle/slides/session_11a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 11a study guide (PDF)",
+              "path": "sessions/11a-target-trial-ccw-ltmle/guide/session_11a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "CCW vs. LTMLE worked example on synthetic NSCLC (Rmd)",
+              "path": "sessions/11a-target-trial-ccw-ltmle/code/session_11a_ltmle_vs_ccw.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Immortal Time, CCW & LTMLE Explorer",
+              "path": "sessions/11a-target-trial-ccw-ltmle/viz/tte-ccw-ltmle-visualization.html"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 11: Immortal Time Bias, CCW & LTMLE (PDF)",
+              "path": "sessions/11a-target-trial-ccw-ltmle/homework/HW11.pdf"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "11b",
+          "folder": "sessions/11b-icu-crude-roadmap",
+          "title": "Clinical Arc I: Crude Effects and the Causal Roadmap on ICU Repositioning",
+          "keyMessage": "A crude effect is a fact about who got the care, rather than what the care did.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "unitOfAnalysis": "6-day ICU stay-day cohort (HAPrI repositioning)",
+          "objectives": [
+            "Walk Steps 1 to 5 of the 8-step Causal Roadmap on a clinical ICU pressure-injury (HAPrI) repositioning question",
+            "Separate true bedside turning T_t from charted turning A_t and diagnose exposure misclassification and latent acuity U",
+            "Calibrate a 6-day longitudinal base-R ICU simulator (sim_icu.R) alongside aggregate real-world benchmarks"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 11b (Clinical Arc C1) slides (PDF)",
+              "path": "sessions/11b-icu-crude-roadmap/slides/session_11b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 11b study guide (PDF)",
+              "path": "sessions/11b-icu-crude-roadmap/guide/session_11b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Clinical Arc I R script: crude vs. roadmap checks (R)",
+              "path": "sessions/11b-icu-crude-roadmap/code/L1_crude_roadmap.R"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "theme": "The ICU Repositioning Arc (Part II): Longitudinal Estimands and Heterogeneous Effects",
+      "sessions": [
+        {
+          "code": "12a",
+          "folder": "sessions/12a-icu-tmle-ltmle-lmtp",
+          "title": "Clinical Arc II: TMLE, LTMLE, and LMTP on the Same ICU Question",
+          "keyMessage": "Adjustment did real work and found no protection; the longitudinal question found none either. The record audits the process, rather than the protection.",
+          "format": "lab",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            3,
+            4,
+            5,
+            6,
+            8
+          ],
+          "checkpoint": "CP5",
+          "unitOfAnalysis": "6-day ICU trajectory (point, static, dynamic, MTP & supported MTP)",
+          "objectives": [
+            "Compare landmark point-treatment TMLE against 6-day longitudinal LTMLE and LMTP on the same ICU simulator",
+            "Audit cumulative density-ratio effective sample size across static always-turn, Braden dynamic, immobile-day MTP, and positivity-supported MTP rules",
+            "Verify why a main-effects learner misses subgroup-specific longitudinal protection without interaction learners"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 12a (Clinical Arc C2) slides (PDF)",
+              "path": "sessions/12a-icu-tmle-ltmle-lmtp/slides/session_12a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 12a study guide (PDF)",
+              "path": "sessions/12a-icu-tmle-ltmle-lmtp/guide/session_12a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Clinical Arc II R script: TMLE, LTMLE & LMTP (R)",
+              "path": "sessions/12a-icu-tmle-ltmle-lmtp/code/L2_tmle_ltmle_lmtp.R"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "12b",
+          "folder": "sessions/12b-icu-heterogeneity-grf",
+          "title": "Clinical Arc III: Who Responds? CATE, VTE, Causal Forests, and TE-VIM",
+          "keyMessage": "Three questions hide in one: does the effect vary, who carries it, and can you rank by it. Answer them in that order, and state which one you answered.",
+          "format": "lecture",
+          "qdm": [
+            "M"
+          ],
+          "roadmapSteps": [
+            5,
+            6,
+            8
+          ],
+          "unitOfAnalysis": "Conditional treatment effect surface E[Y1 - Y0 | W, L1]",
+          "objectives": [
+            "Separate global effect-variance testing (one-step VTE), subgroup targeting (grf causal forests, TOC/RATE), and variable importance (TE-VIM)",
+            "Explain the statistical power hierarchy: detecting a directional RATE contrast requires far smaller sample size than bounding VTE away from zero",
+            "Connect heterogeneous ICU risk and subgroup susceptibility directly to individualized recourse in Week 13"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 12b (Clinical Arc C3) slides (PDF)",
+              "path": "sessions/12b-icu-heterogeneity-grf/slides/session_12b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 12b study guide (PDF)",
+              "path": "sessions/12b-icu-heterogeneity-grf/guide/session_12b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Clinical Arc III R script: CATE, VTE, grf & RATE (R)",
+              "path": "sessions/12b-icu-heterogeneity-grf/code/L3_heterogeneity.R"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "theme": "Opening the Black Box and Causal Price-Elastic Recourse (CAPRE / DiCE 2.0)",
+      "sessions": [
+        {
+          "code": "13a",
+          "folder": "sessions/13a-capre-causal-recourse",
+          "title": "From XAI and Goodhart Proxy Traps to Causal Price-Elastic Recourse (CAPRE)",
+          "keyMessage": "Lowering an observational risk score by cutting lab draws leaves true clinical risk untouched; actionable recourse requires a causal graph, workflow prices, and overlap checks.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            2,
+            4,
+            6,
+            7,
+            8
+          ],
+          "unitOfAnalysis": "Individual flagged ICU stay (HAPrI bedside recourse)",
+          "objectives": [
+            "Contrast global importance, local SHAP attributions, and counterfactual recourse alongside four published XAI failure modes",
+            "Diagnose the Diagnostic-Proxy Goodhart Trap when cost-weighted counterfactual search manipulates downstream surveillance counts (lab_count_48h)",
+            "Explain CAPRE's three pillars: partial-knowledge DAG ancestor gating with Abduct-Act-Predict propagation, effort-isometric microeconomic warping, and SuperLearner model-dependence + Mahalanobis Kish overlap ESS"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 13a CAPRE slides (PDF)",
+              "path": "sessions/13a-capre-causal-recourse/slides/session_13a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 13a CAPRE educator & student guide (PDF)",
+              "path": "sessions/13a-capre-causal-recourse/guide/session_13a_guide.pdf"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Recourse & Price-Elasticity Explorer",
+              "path": "sessions/13a-capre-causal-recourse/viz/dice-pricefactuals-visualization.html"
+            },
+            {
+              "kind": "app",
+              "label": "CAPRE Progressive-Disclosure Web Primer (GitHub)",
+              "path": "https://github.com/andystats/capre"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "13b",
+          "folder": "sessions/13b-capre-workshop",
+          "title": "CAPRE Classroom Workshop: Surveillance Proxies vs. Bedside Bundles (R & Python)",
+          "keyMessage": "Fit on observed stays, price the workflow honestly, gate non-ancestors with the DAG, and grade proposals against the structural oracle.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            2,
+            4,
+            6,
+            7,
+            8
+          ],
+          "unitOfAnalysis": "600-stay synthetic ICU HAPrI cohort (6 flagged stays)",
+          "objectives": [
+            "Compare flat_unpriced, flat_priced, flat_locked_priced, and causal_priced search modes in R or Python on a 600-stay synthetic ICU cohort",
+            "Verify empirically that 5 of 6 cost-only searches cut surveillance lab counts with zero oracle risk reduction",
+            "Evaluate shared nursing visit setup costs (economies of scope), SuperLearner disagreement penalties (lambda_md), and Kish overlap ESS against the revealed oracle truth"
+          ],
+          "materials": [
+            {
+              "kind": "notebook",
+              "label": "CAPRE R student worksheet (Rmd)",
+              "path": "sessions/13b-capre-workshop/code/r-workshop/student-worksheet.Rmd"
+            },
+            {
+              "kind": "notebook",
+              "label": "CAPRE Python student workshop (Jupyter)",
+              "path": "sessions/13b-capre-workshop/code/python-workshop/student_workshop.ipynb"
+            },
+            {
+              "kind": "guide",
+              "label": "CAPRE classroom lab manual (Markdown)",
+              "path": "sessions/13b-capre-workshop/README.md"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "theme": "Quasi-Experimental Designs I: Cutoffs in Time, Running Variables, and Parallel Trends",
+      "sessions": [
+        {
+          "code": "14a",
+          "folder": "sessions/14a-its-and-rdd",
+          "title": "Cutoffs in Time (ITS) vs. Cutoffs in a Running Variable (RDD)",
+          "keyMessage": "A cutoff in calendar time carries very different identification threats than a cutoff in an individual running variable.",
+          "format": "lecture",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Time series vs. threshold-assigned cohort",
+          "objectives": [
+            "Distinguish segmented-regression Interrupted Time Series (level and slope changes, autocorrelation, concurrent shocks) from Regression Discontinuity",
+            "State continuity, no-manipulation (McCrary density check), and local randomization/bandwidth trade-offs in sharp and fuzzy RDD",
+            "Implement segmented GLS and rdrobust local polynomial estimation in R"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 14a slides (PDF)",
+              "path": "sessions/14a-its-and-rdd/slides/session_14a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 14a study guide (PDF)",
+              "path": "sessions/14a-its-and-rdd/guide/session_14a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "ITS & RDD analysis in R (Rmd)",
+              "path": "sessions/14a-its-and-rdd/code/session_14a_rdd_its.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive RDD & ITS Bandwidth and Cutoff Explorer",
+              "path": "sessions/14a-its-and-rdd/viz/rdd-its-visualization.html"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "14b",
+          "folder": "sessions/14b-difference-in-differences",
+          "title": "Difference-in-Differences, Parallel Trends, and Staggered-Adoption Traps",
+          "keyMessage": "When treatment varies across groups and time, compare changes rather than levels, and beware forbidden comparisons under staggered rollouts.",
+          "format": "lecture",
+          "qdm": [
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "unitOfAnalysis": "Group-by-time panel (Medicaid expansion)",
+          "objectives": [
+            "Derive the 2x2 Difference-in-Differences ATT estimand and connect hand-computed cells to two-way fixed effects",
+            "Scrutinize parallel pre-trends, anticipation, and functional-form scale dependence via dynamic event-study plots",
+            "Explain Goodman-Bacon's decomposition showing how already-treated units act as contaminated controls under staggered TWFE"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 14b slides (PDF)",
+              "path": "sessions/14b-difference-in-differences/slides/session_14b_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 14b study guide (PDF)",
+              "path": "sessions/14b-difference-in-differences/guide/session_14b_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Difference-in-Differences & event studies in R (Rmd)",
+              "path": "sessions/14b-difference-in-differences/code/session_14b_did.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Interactive Difference-in-Differences & Parallel Trends Explorer",
+              "path": "sessions/14b-difference-in-differences/viz/did-visualization.html"
+            },
+            {
+              "kind": "homework",
+              "label": "Homework 14: ITS, RDD & Difference-in-Differences (PDF)",
+              "path": "sessions/14b-difference-in-differences/homework/HW14.pdf"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "theme": "Quasi-Experimental Designs II: Unit of Analysis, Live PopHIVE Policy Streams, and Synthesis",
+      "sessions": [
+        {
+          "code": "15a",
+          "folder": "sessions/15a-vaccine-laws-pophive",
+          "title": "Right Data, Clever Identifiability, and the Unit of Analysis (PopHIVE + MCP)",
+          "keyMessage": "When policy acts on 50 states rather than 50,000 independent patients, credibility comes from getting granular data, respecting the unit of analysis, and designing sharp falsification checks.",
+          "format": "lecture",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "checkpoint": "CP6",
+          "unitOfAnalysis": "50-state jurisdiction panel (2009-2025 SchoolVaxView via PopHIVE)",
+          "objectives": [
+            "Explain why jurisdiction-level policy assignment (N=50, G1=4, herd-immunity interference) favors panel quasi-experiments over individual-level TMLE",
+            "Audit live Parquet streams from Yale PopHIVE in R and uncover personal-to-medical exemption substitution ('squeezing the balloon') in CA and ME vs. NY",
+            "Implement Sun & Abraham interaction-weighted staggered event studies (fixest::sunab) with exact Fisher permutation inference",
+            "Exploit Washington's 2019 MMR-only repeal with within-child DTaP as a negative-control outcome (Triple-Difference) and connect PopHIVE + Causal Navigator MCP"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 15a slides (PDF)",
+              "path": "sessions/15a-vaccine-laws-pophive/slides/session_15a_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "Session 15a study guide (PDF)",
+              "path": "sessions/15a-vaccine-laws-pophive/guide/session_15a_guide.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Reproducible PopHIVE vaccine-law analysis (Rmd)",
+              "path": "sessions/15a-vaccine-laws-pophive/code/session_15a_vaccine_laws_pophive.Rmd"
+            },
+            {
+              "kind": "app",
+              "label": "Knitted PopHIVE vaccine-law companion (HTML)",
+              "path": "sessions/15a-vaccine-laws-pophive/code/session_15a_vaccine_laws_pophive.html"
+            },
+            {
+              "kind": "guide",
+              "label": "PopHIVE + Causal Navigator MCP Setup & Utah Flu Case Study",
+              "path": "sessions/15a-vaccine-laws-pophive/mcp-guide/POPHIVE_MCP_SETUP_AND_NOTES.md"
+            }
+          ],
+          "video": "planned"
+        },
+        {
+          "code": "15b",
+          "folder": "sessions/15b-synthesis-and-design-studio",
+          "title": "Course Synthesis: Matching Unit of Analysis, Design, and Estimator",
+          "keyMessage": "Every estimator in your toolkit answers a causal question honestly only after the unit of analysis, data provenance, and identification assumptions earn the right.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "unitOfAnalysis": "Full-semester cross-regime architecture",
+          "objectives": [
+            "Compare all five course regimes side by side: i.i.d. point treatment, within-person case-only, longitudinal patient trajectory, individualized causal recourse, and jurisdiction panel policy",
+            "Audit completed 8-step Causal Navigator records ahead of final IMRAD presentations",
+            "Translate Checkpoints 1 to 6 into transparent Methods, Sensitivity, and Limitations sections"
+          ],
+          "materials": [
+            {
+              "kind": "guide",
+              "label": "Semester Regime & Estimator Decision Matrix (Markdown)",
+              "path": "sessions/15b-synthesis-and-design-studio/README.md"
+            },
+            {
+              "kind": "guide",
+              "label": "8-Step Living Study Record template (Markdown)",
+              "path": "course/navigator-checkpoints/causal_roadmap_study_record.md"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "theme": "Communicating Causal Inference: IMRAD Briefings and Reproducible Kits",
+      "sessions": [
+        {
+          "code": "16a",
+          "folder": "sessions/16-imrad-presentations",
+          "title": "Structuring Causal Studies with IMRAD and Student Presentations",
+          "keyMessage": "Every credible causal analysis tells an honest story: IMRAD maps directly onto the 8-step Causal Roadmap.",
+          "format": "workshop",
+          "qdm": [
+            "Q",
+            "D",
+            "M"
+          ],
+          "roadmapSteps": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "unitOfAnalysis": "Student capstone causal study",
+          "objectives": [
+            "Map the 8-step Causal Roadmap onto Introduction (Steps 1-2), Methods (Steps 3-7), Results, and Discussion (Step 8)",
+            "Walk a complete synthetic anemia-to-CHD causal briefing template in R",
+            "Present and peer-review empirical or simulation-backed causal analyses with explicit causal-gap accounting"
+          ],
+          "materials": [
+            {
+              "kind": "slides",
+              "label": "Session 16 IMRAD briefing slides (PDF)",
+              "path": "sessions/16-imrad-presentations/slides/session_16_slides.pdf"
+            },
+            {
+              "kind": "guide",
+              "label": "IMRAD causal write-up template (PDF)",
+              "path": "sessions/16-imrad-presentations/guide/writeup_template.pdf"
+            },
+            {
+              "kind": "notebook",
+              "label": "Worked synthetic anemia/CHD briefing demo (Rmd)",
+              "path": "sessions/16-imrad-presentations/code/anemia_demo.Rmd"
+            },
+            {
+              "kind": "notebook",
+              "label": "Student briefing starter kit (Rmd)",
+              "path": "sessions/16-imrad-presentations/code/anemia_kit.Rmd"
+            }
+          ],
+          "video": "planned"
+        }
+      ]
+    }
+  ]
+}
+    </script>
+  <script type="module" src="site/app.mjs"></script>
+  <script>
+    if (window.location.protocol === "file:") {
+      const s = document.createElement("script");
+      s.src = "site/app.mjs";
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+  </script>
+</body>
+</html>

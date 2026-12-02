@@ -1,0 +1,250 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{verbatim}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+
+\title{Study Guide: Session 11a \\ Target Trial Emulation, Immortal Time Bias, and CCW vs.\ LTMLE}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+%% ---------------------------------------------------------------
+\section{Introduction}
+%% ---------------------------------------------------------------
+
+This session connects the longitudinal \texttt{LTMLE} and \texttt{LMTP} framework from
+Session~8a to two widely used epidemiological tools: Target Trial Emulation (TTE)
+and Clone-Censor-Weighting (CCW). In the 8-step Causal Roadmap
+(\url{https://navigator.tao-rwd.com}), TTE formalizes \textbf{Step~1} (Define
+Causal Question), while \texttt{LTMLE} subsumes CCW in \textbf{Steps~5--6} by
+targeting the identical G-formula functional with double robustness and
+semiparametric efficiency.
+
+%% ---------------------------------------------------------------
+\section{Key Concepts}
+%% ---------------------------------------------------------------
+
+\subsection{Target Trial Emulation (TTE)}
+
+\begin{itemize}[nosep]
+  \item A \emph{protocol specification framework} rather than an estimator (Hern\'{a}n \& Robins, 2016; Dang \& Balzer, 2023).
+  \item Every observational causal analysis implicitly emulates a hypothetical trial; TTE writes that protocol down before touching outcomes.
+  \item Seven protocol elements:
+    \begin{enumerate}[nosep]
+      \item Eligibility criteria
+      \item Treatment strategies (including grace windows)
+      \item Assignment procedure
+      \item Follow-up start (time zero $t_0$)
+      \item Outcome definition
+      \item Causal contrast (intention-to-treat vs.\ per-protocol)
+      \item Analysis plan
+    \end{enumerate}
+  \item Elements 1--6 specify the clinical causal question (Roadmap Step~1); Element~7 belongs to Roadmap Steps~5--6.
+\end{itemize}
+
+\subsection{Immortal Time Bias: Two Structural Mechanisms}
+
+Hern\'{a}n et~al.\ (2024) demonstrate that immortal time bias arises from two
+distinct structural mechanisms (selection bias and misclassification bias)
+depending on how pre-treatment person-time is handled:
+
+\begin{quote}
+``The source of bias is not the immortal time itself; it is the selection or
+misclassification that generates it.''
+\end{quote}
+
+\paragraph{Panel~A: Selection bias.}
+\begin{itemize}[nosep]
+  \item Treatment $A_0$ is assigned at time~0, and the analyst restricts the
+    analytic cohort to patients who survived to time~3 ($Y_3 = 0$).
+  \item Conditioning on collider $Y_3 = 0$ opens the non-causal path:
+    \[
+      A_0 \;\longrightarrow\; Y_3 \;\longleftarrow\; U
+        \;\longrightarrow\; Y_{12}
+    \]
+    where $U$ denotes unmeasured frailty or disease progression.
+\end{itemize}
+
+\paragraph{Panel~B: Misclassification bias.}
+\begin{itemize}[nosep]
+  \item The analyst constructs a retrospective strategy label $Z^{*}$ from
+    post-baseline treatment $A_{0\text{--}2}$ and intermediate survival
+    $Y_{1\text{--}2}$.
+  \item Because $Z^{*} = f(A_{0\text{--}2}, Y_{1\text{--}2})$ is caused by both
+    post-baseline treatment and survival, $Z^{*}$ is a collider:
+    \[
+      A_{0\text{--}2} \;\longrightarrow\; Z^{*}
+        \;\longleftarrow\; Y_{1\text{--}2}
+    \]
+  \item Conditioning on $Z^{*}$ opens non-causal paths through $U$ and credits
+    risk-free waiting time to the treated group.
+\end{itemize}
+
+\paragraph{Panel~C: Aligning time zero via Target Trial Emulation.}
+\begin{itemize}[nosep]
+  \item Eligibility, strategy assignment $Z$, and start of follow-up coincide at
+    $t_0$, blocking future-looking collider conditioning.
+\end{itemize}
+
+\paragraph{Panel~D: Operationalizing grace periods via CCW.}
+\begin{itemize}[nosep]
+  \item Four stages: \textbf{Clone} $\to$ \textbf{Assign} $\to$
+    \textbf{Censor on deviation} $\to$ \textbf{Weight} (IPCW).
+  \item Follow-up starts at $t_0$ for every clone; strategy labels never look
+    into the future; IPCW adjusts for informative artificial censoring.
+\end{itemize}
+
+\subsection{Clone-Censor-Weight (CCW) vs.\ LTMLE}
+
+\begin{itemize}[nosep]
+  \item \textbf{CCW:} Duplicates every eligible patient into each strategy arm at
+    $t_0$, censors a clone at the first deviation from its assigned grace-period
+    rule, and reweights uncensored person-time with IPCW. Relies solely on the
+    censoring model (singly robust) and requires patient-level bootstrap CIs.
+  \item \textbf{LTMLE:} Iterates outcome regressions ($\bar{Q}_t$) backward from
+    the horizon, fluctuating each step with a longitudinal clever covariate built
+    from cumulative treatment/censoring probabilities ($g_t$). Doubly robust,
+    semiparametrically efficient, and equipped with analytic EIF inference.
+\end{itemize}
+
+%% ---------------------------------------------------------------
+\section{Identification Assumptions (Roadmap Step 4)}
+%% ---------------------------------------------------------------
+
+Both CCW and LTMLE rely on the same three sequential conditions to identify the
+per-protocol survival contrast via the longitudinal G-formula:
+
+\begin{enumerate}[nosep]
+  \item \textbf{Consistency:}
+    $\bar{A} = \bar{a} \;\Rightarrow\; Y = Y^{\bar{a}}$
+  \item \textbf{Sequential exchangeability:}
+    $Y^{\bar{a}} \perp\!\!\!\perp A_t \mid \bar{L}_t,\, \bar{A}_{t-1}$
+    for all $t$
+  \item \textbf{Positivity:}
+    $P(A_t = a_t \mid \bar{L}_t,\, \bar{A}_{t-1}) > 0$
+    for all $t$ and all relevant covariate histories
+\end{enumerate}
+
+%% ---------------------------------------------------------------
+\section{Algorithmic Comparison}
+%% ---------------------------------------------------------------
+
+\noindent\fbox{\parbox{\dimexpr\textwidth-2\fboxsep-2\fboxrule}{%
+\textbf{LTMLE Backward Iteration:} Given $(L_1, A_1, \ldots, L_K, A_K, Y)$ and
+regime $\bar{a}$, initialize $\bar{Q}_{K+1}^{*} \leftarrow Y$. For $t = K$ down to $1$:
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[(a)] \emph{Outcome regression:} Fit $\hat{\bar{Q}}_t = \hat{E}[\bar{Q}_{t+1}^{*} \mid \bar{L}_t, \bar{A}_t]$
+  \item[(b)] \emph{Treatment/censoring mechanism:} Fit $\hat{g}_t = \hat{P}(A_t = a_t \mid \bar{L}_t, \bar{A}_{t-1})$
+  \item[(c)] \emph{Clever covariate:} $H_t = \mathbb{I}(\bar{A}_t = \bar{a}_t) / \prod_{s=1}^{t} \hat{g}_s$
+  \item[(d)] \emph{Targeted fluctuation:} $\operatorname{logit}(\bar{Q}_t^{*}) = \operatorname{logit}(\hat{\bar{Q}}_t) + \hat{\epsilon}_t H_t$
+\end{itemize}
+\textbf{Plug-in estimate:} $\hat{\psi}(\bar{a}) = \frac{1}{n}\sum_{i=1}^{n} \bar{Q}_1^{*}(L_{1,i}, a_1)$.
+}}
+
+\begin{table}[h]
+\centering
+\caption{CCW vs.\ LTMLE on grace-period treatment strategies}
+\smallskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+Property & CCW & LTMLE \\
+\midrule
+Target estimand   & Per-protocol G-formula contrast & Per-protocol G-formula contrast \\
+Nuisance models   & Censoring hazard ($g$) only     & Iterated $\bar{Q}_t$ and $g_t$ \\
+Robustness        & Single ($g$ must be right)      & Double ($\bar{Q}$ or $g$ right) \\
+Efficiency        & Inefficient IPW estimator       & Semiparametric efficiency bound \\
+Standard errors   & Patient-level bootstrap         & Closed-form EIF variance \\
+ML integration    & Parametric / ad-hoc smoothing   & Native \texttt{SuperLearner} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ---------------------------------------------------------------
+\section{R Workflow Reference}
+%% ---------------------------------------------------------------
+
+\subsection*{CCW with \texttt{survivalCCW} and R 4.5 \texttt{survSplit}}
+
+\begin{verbatim}
+library(survival)
+library(survivalCCW)
+
+d <- readRDS("maringe_lung.rds")
+clones <- create_clones(
+  df = d, id = "id", event = "death",
+  time_to_event = "fup_obs", exposure = "surgery",
+  time_to_exposure = "timetosurgery",
+  ced_window = 182.625
+)
+clones_long <- cast_clones_to_long(clones)
+clones_w <- generate_ccw(
+  clones_long,
+  predvars = c("age", "sex", "perf", "stage",
+               "deprivation", "charlson", "emergency")
+)
+coxph(Surv(t_start, t_stop, outcome) ~ clone,
+      data = clones_w, weights = weight_cox, cluster = id)
+
+# Note: For manual counting-process splits in survival >= 3.8 (R 4.5+),
+# always use the formula interface:
+# survSplit(Surv(fup_obs, death) ~ ., data = d, cut = cuts,
+#           start = "Tstart", end = "fup_obs")
+\end{verbatim}
+
+\subsection*{Discretized \texttt{ltmle} on the Same Cohort}
+
+\begin{verbatim}
+library(ltmle)
+
+cuts <- c(0, 90, 180, 270, 365)
+n_int <- length(cuts) - 1
+wide_data <- d[, c("age", "sex", "charlson", "perf", "stage")]
+
+for (t in 0:(n_int - 1)) {
+  t_end <- cuts[t + 2]
+  trt_time <- ifelse(is.na(d$timetosurgery), Inf, d$timetosurgery)
+  wide_data[[paste0("A_", t)]] <- as.integer(trt_time <= t_end)
+  wide_data[[paste0("Y_", t)]] <- as.integer(d$death == 1 & d$fup_obs <= t_end)
+}
+for (t in 1:(n_int - 1)) {
+  died <- which(wide_data[[paste0("Y_", t - 1)]] == 1)
+  if (length(died) > 0) wide_data[died, paste0("A_", t)] <- NA
+}
+
+fit <- ltmle(
+  data = wide_data,
+  Anodes = paste0("A_", 0:3),
+  Ynodes = paste0("Y_", 0:3),
+  survivalOutcome = TRUE,
+  abar = list(treatment = rep(1, 4), control = rep(0, 4)),
+  gbounds = c(0.01, 0.99)
+)
+summary(fit)
+\end{verbatim}
+
+%% ---------------------------------------------------------------
+\section{Looking Ahead}
+%% ---------------------------------------------------------------
+
+Complete the worked R notebooks in \texttt{Session\_11a\_Example.Rmd} and
+\texttt{session\_11a\_ltmle\_vs\_ccw.Rmd}, along with Homework~11
+(\texttt{HW11.pdf}). In \textbf{Session~11b (Clinical Arc I: Crude
+Effects and the Causal Roadmap on ICU Repositioning)}, we launch a three-part
+longitudinal clinical case study examining bedside turning, electronic charting
+distortion, \texttt{TMLE}/\texttt{LTMLE}/\texttt{LMTP}, and heterogeneous treatment effects in the ICU.
+
+\end{document}

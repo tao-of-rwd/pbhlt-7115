@@ -1,0 +1,442 @@
+% Session 3b: Causal Navigator Workshop and Peer Protocol Critique (Checkpoint 1)
+% Adapted for PBHLT 7115: Causal Methods in Public Health
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usefonttheme{professionalfonts}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+\definecolor{accent}{HTML}{0891B2}
+\definecolor{slate}{HTML}{23373B}
+\definecolor{navorange}{HTML}{E07020}
+\definecolor{resultgreen}{HTML}{008F5D}
+\definecolor{resultred}{HTML}{950606}
+\definecolor{softgray}{HTML}{F4EDE0}
+
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{progress bar}{fg=accent,bg=accent}
+\setbeamerfont{frametitle}{series=\bfseries}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamertemplate{itemize item}{\color{navorange}\raise0.15ex\hbox{\scriptsize$\blacksquare$}}
+\setbeamertemplate{itemize subitem}{\color{navorange}\raise0.15ex\hbox{\tiny$\blacksquare$}}
+
+\newcommand{\frametag}[1]{%
+  \begin{textblock*}{3.2cm}(12.6cm,0.31cm)
+    \raggedleft\color{white!90}\scriptsize #1
+  \end{textblock*}}
+
+\newcommand{\stepbadge}[1]{%
+  \tikz[baseline=(n.base)]\node[
+    circle,fill=navorange,text=white,font=\bfseries\large,
+    minimum size=0.72cm,inner sep=0pt
+  ] (n) {#1};}
+
+\newcommand{\decisionbox}[2]{%
+  \begin{tikzpicture}
+    \node[
+      draw=navorange!75,fill=navorange!7,rounded corners=2pt,
+      text width=0.92\linewidth,align=left,inner sep=7pt
+    ] {\textcolor{navorange}{\bfseries #1}\\[-1pt]#2};
+  \end{tikzpicture}}
+
+\newcommand{\evidencebox}[2]{%
+  \begin{tikzpicture}
+    \node[
+      draw=black!16,fill=softgray,rounded corners=2pt,
+      text width=0.92\linewidth,align=left,inner sep=7pt
+    ] {\textcolor{navorange}{\bfseries #1}\\[-1pt]#2};
+  \end{tikzpicture}}
+
+\newcommand{\screensnap}[2][0.60]{%
+  \IfFileExists{#2}{%
+    \includegraphics[height=#1\textheight,keepaspectratio]{#2}%
+  }{%
+    \begin{tikzpicture}
+      \node[
+        draw=accent,dashed,very thick,rounded corners,fill=accent!6,
+        minimum width=0.88\linewidth,minimum height=#1\textheight,
+        align=center,text width=0.78\linewidth
+      ] {{\color{accent}\bfseries SCREENSHOT}\\[3pt]\texttt{#2}};
+    \end{tikzpicture}}}
+
+\newcommand{\syntheticnote}{%
+  {\scriptsize\itshape\color{black!55}Synthetic teaching cohort (N = 5,000); illustrative methodological values only.}}
+
+\newcommand{\riskbars}{%
+  \begin{tikzpicture}[x=1.65cm,y=0.72cm]
+    \foreach \y in {-4,-3,-2,-1,0,1} {
+      \draw[black!10] (-0.55,\y) -- (4.55,\y);
+      \node[anchor=east,text=black!55,font=\scriptsize] at (-0.62,\y) {\y.0};
+    }
+    \draw[black!35] (-0.55,0) -- (4.55,0);
+    \fill[resultred]   (-0.35,0) rectangle (0.35,0.76);
+    \fill[resultgreen] (0.65,0) rectangle (1.35,-3.28);
+    \fill[resultgreen] (1.65,0) rectangle (2.35,-2.94);
+    \fill[resultgreen] (2.65,0) rectangle (3.35,-3.05);
+    \node[font=\scriptsize\bfseries,text=slate] at (0,1.04) {$+0.76$};
+    \node[font=\scriptsize\bfseries,text=slate] at (1,-3.58) {$-3.28$};
+    \node[font=\scriptsize\bfseries,text=slate] at (2,-3.24) {$-2.94$};
+    \node[font=\scriptsize\bfseries,text=slate] at (3,-3.34) {$-3.0$};
+    \node[font=\scriptsize,align=center] at (0,-4.48) {Crude};
+    \node[font=\scriptsize,align=center] at (1,-4.48) {G-comp};
+    \node[font=\scriptsize,align=center] at (2,-4.48) {Hajek\\IPW};
+    \node[font=\scriptsize,align=center] at (3,-4.48) {TMLE};
+    \node[anchor=west,text=black!55,font=\scriptsize] at (-0.55,1.55)
+      {12-month risk difference (percentage points)};
+  \end{tikzpicture}}
+
+\title[Causal Navigator Workshop]{PBHLT 7115: Causal Methods in Public Health}
+\subtitle{Session 3b: Live Causal Navigator Workshop \& Checkpoint 1 (\texttt{CP1})}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027 \(\cdot\) Week 3, Session 3b}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+  \begin{textblock*}{2.6cm}(0.84\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2.1cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+\begin{frame}{The Roadmap Becomes a Living Study Record}
+  \frametag{Session 3b}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      {\footnotesize\bfseries\color{navorange}SESSION 3A \(\rightarrow\) SESSION 3B}
+
+      \vspace{0.28cm}
+      {\large\bfseries
+        Same 8-step causal logic. Every decision is now visible, revisable, and exportable.}
+
+      \vspace{0.4cm}
+      {\footnotesize
+        \decisionbox{Workshop stance}{
+          Causal Navigator serves as transparent documentation infrastructure; your scientific reasoning supplies the validity.}}
+    \end{column}
+    \begin{column}{0.64\textwidth}
+      \centering
+      \IfFileExists{images/navigator-home.png}{\includegraphics[width=\linewidth]{images/navigator-home.png}}{}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Eight Steps, Zero Login Required, One Markdown Export}
+  \frametag{Orientation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \IfFileExists{images/navigator-overview.png}{\includegraphics[width=\linewidth]{images/navigator-overview.png}}{}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Start at Step 1.} Use the manual zero-login route.
+        \item \textbf{Work in sequence.} Lock identification before estimation.
+        \item \textbf{Log Checkpoint 1 (\texttt{CP1}).} Complete Steps 1--4 for your semester study.
+      \end{itemize}
+
+      \vspace{0.28cm}
+      {\footnotesize\bfseries\color{accent}
+        \url{https://navigator.tao-rwd.com}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Worked Case Study: Confounding by Indication}
+  \frametag{Worked Study}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      {\large\color{black!55}Observed 12-month pneumonia risk (synthetic cohort)}
+
+      \vspace{0.25cm}
+      \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+          {\fontsize{31}{34}\selectfont\bfseries\color{resultred}7.19\%}\\[-2pt]
+          {\normalsize\color{black!55}vaccinated}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+          {\fontsize{31}{34}\selectfont\bfseries\color{slate}6.43\%}\\[-2pt]
+          {\normalsize\color{black!55}unvaccinated}
+        \end{column}
+      \end{columns}
+
+      \vspace{0.25cm}
+      \hrule
+      \vspace{0.15cm}
+      {\normalsize\bfseries\color{black!55}Crude RD}\\[-2pt]
+      {\fontsize{23}{26}\selectfont\bfseries\color{resultred}
+        \(+0.76\) percentage points}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      {\footnotesize
+        \decisionbox{Individual prediction \(\rightarrow\) pair check}{
+          Before seeing any adjusted estimate, specify the population, time zero, outcome horizon, and counterfactual contrast needed to interpret this difference.}}
+
+      \vspace{0.25cm}
+      {\small\bfseries
+        Higher-risk adults are preferentially vaccinated. The crude difference mixes baseline risk with vaccine protection.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Lock the Target Trial Protocol Before Seeing Results}
+  \frametag{Step 1 (\texttt{Q})}
+  \small
+  \begin{tabular}{>{\bfseries\color{navorange}}p{0.18\textwidth}p{0.72\textwidth}}
+    Population & Synthetic adult cohort, \(N=5{,}000\); age centered at 65 years \\[0.26cm]
+    \hline\\[-0.24cm]
+    Treatment & Pneumococcal vaccination at baseline (\(A=1\)) \\[0.26cm]
+    \hline\\[-0.24cm]
+    Comparator & No vaccination at baseline (\(A=0\)) \\[0.26cm]
+    \hline\\[-0.24cm]
+    Outcome & Pneumonia hospitalization within 12 months (\(Y \in \{0,1\}\)) \\[0.26cm]
+    \hline\\[-0.24cm]
+    Contrast & Average 12-month risk difference \(\psi^* = E[Y^1] - E[Y^0]\)
+  \end{tabular}
+
+  \vspace{0.32cm}
+  {\footnotesize
+    \decisionbox{Time-zero alignment rule}{
+      Eligibility assessment, treatment assignment, and start of follow-up coincide at time zero.}}
+\end{frame}
+
+\begin{frame}{Step 1 in Causal Navigator: Question + Contrast}
+  \frametag{Navigator}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.30\textwidth}
+      {\normalsize\stepbadge{1}\quad\bfseries Define Causal Question}
+
+      \vspace{0.25cm}
+      \footnotesize
+      \begin{itemize}
+        \item intervention, comparator, and time zero
+        \item target population and eligibility
+        \item outcome horizon
+        \item counterfactual summary contrast
+      \end{itemize}
+
+      \vspace{0.1cm}
+      {\scriptsize
+        \decisionbox{Peer check}{
+          Which single phrase in your Step 1 entry would most alter the estimand?}}
+    \end{column}
+    \begin{column}{0.66\textwidth}
+      \centering
+      \screensnap[0.58]{images/navigator-step1-question.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Step 2: Specify the Causal Model (\texttt{dagitty} DAG)}
+  \frametag{Step 2 (\texttt{Q})}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.42\textwidth}
+      {\footnotesize\bfseries\color{navorange}STRUCTURAL ASSUMPTIONS}
+
+      \vspace{0.15cm}
+      {\large\bfseries
+        The DAG names the backdoor adjustment set and flags unmeasured threats.}
+
+      \vspace{0.18cm}
+      \footnotesize
+      \begin{itemize}
+        \item Measured baseline set \(W\): age, prior pneumonia, and prior vaccination.
+        \item Exclude post-baseline mediators and selection colliders.
+        \item Record plausible unmeasured frailty \(U\) explicitly in Step 2.
+      \end{itemize}
+
+      {\scriptsize
+        \decisionbox{Peer critique question}{
+          Does your proposed adjustment set follow from the DAG you are willing to defend?}}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering
+      \begin{tikzpicture}[>=Stealth,thick]
+        \node[
+          draw=navorange,fill=navorange!8,rounded corners,
+          minimum width=4.3cm,minimum height=1.1cm,align=center
+        ] (W) at (0,2.35)
+          {\Large\bfseries\color{navorange}W\\[-2pt]
+           \scriptsize\color{slate}age \(\cdot\) prior pneumonia \(\cdot\) prior vaccine};
+        \node[
+          draw=resultgreen,fill=resultgreen!9,rounded corners,
+          minimum width=2.7cm,minimum height=1.0cm,align=center
+        ] (A) at (-2.2,0)
+          {\Large\bfseries\color{resultgreen}A\\[-2pt]\scriptsize\color{slate}vaccination};
+        \node[
+          draw=resultred,fill=resultred!9,rounded corners,
+          minimum width=2.7cm,minimum height=1.0cm,align=center
+        ] (Y) at (2.2,0)
+          {\Large\bfseries\color{resultred}Y\\[-2pt]\scriptsize\color{slate}pneumonia};
+        \draw[->] (W) -- (A);
+        \draw[->] (W) -- (Y);
+        \draw[->] (A) -- (Y);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Step 3: Consider Observed Data \& Unit of Analysis}
+  \frametag{Step 3 (\texttt{D})}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.26\textwidth}
+      {\normalsize\stepbadge{3}\quad\bfseries Audit Data}
+
+      \vspace{0.28cm}
+      {\fontsize{25}{28}\selectfont\bfseries\color{slate}5,000}
+      {\small\color{black!55}\ adults}
+
+      \vspace{0.18cm}
+      {\fontsize{23}{26}\selectfont\bfseries\color{navorange}1,627}
+      {\small\color{black!55}\ vaccinated}
+
+      \vspace{0.18cm}
+      {\fontsize{23}{26}\selectfont\bfseries\color{resultred}334}
+      {\small\color{black!55}\ events}
+
+      \vspace{0.22cm}
+      {\footnotesize
+        Unit of analysis: one i.i.d.\ row per eligible adult with complete 12-month follow-up.}
+    \end{column}
+    \begin{column}{0.70\textwidth}
+      \small
+      \begin{tabular}{>{\bfseries\color{navorange}}p{0.22\textwidth}p{0.65\textwidth}}
+        Protocol element & Observed-data mapping\\
+        \midrule
+        Unit of analysis & Independent patient baseline record\\[0.30cm]
+        Treatment & Binary baseline vaccination indicator \(A\)\\[0.30cm]
+        Outcome & Binary 12-month pneumonia hospitalization \(Y\)\\[0.30cm]
+        Baseline \(W\) & Age, prior pneumonia, prior vaccination\\[0.30cm]
+        Time zero & Eligibility, assignment, and follow-up aligned
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Step 4: Assess Identifiability \& Name the Causal Gap}
+  \frametag{Step 4 (\texttt{D})}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      {\large\bfseries
+        Can the observed data identify \(\psi^*\)?}
+
+      \vspace{0.20cm}
+      \footnotesize
+      \begin{itemize}
+        \item conditional exchangeability given \(W\)
+        \item practical positivity
+        \item consistency
+        \item no interference (SUTVA)
+      \end{itemize}
+
+      {\scriptsize
+        \decisionbox{Checkpoint 1 (\texttt{CP1}) stop}{
+          Steps 1--4 form your Semester Checkpoint 1 audit! Name your primary causal gap threat honestly.}}
+    \end{column}
+    \begin{column}{0.64\textwidth}
+      \footnotesize
+      \begin{tabular}{>{\bfseries}p{0.25\textwidth}p{0.29\textwidth}p{0.31\textwidth}}
+        Assumption & Data diagnostics & Requires domain judgment\\
+        \midrule
+        Exchangeability & Covariate balance (SMDs) & Whether key common causes \(U\) are unmeasured\\[0.34cm]
+        Positivity & Propensity overlap \([0.08, 0.91]\) & Whether both arms are clinically possible in all strata\\[0.34cm]
+        Consistency & Recorded vaccine formulation & Whether \(A=1\) represents a well-defined action\\[0.34cm]
+        No interference & Household/clinic clustering & Whether herd immunity alters unexposed risk
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Steps 5--7 Preview: Estimand, Estimator, and Sensitivity Plan}
+  \frametag{Steps 5--7 (\texttt{M})}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.38\textwidth}
+      {\footnotesize\bfseries\color{navorange}STEP 5 STATISTICAL ESTIMAND}
+      \[
+        \psi(P_0) = E_W\big[E(Y\mid A=1,W) - E(Y\mid A=0,W)\big]
+      \]
+
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Step 6 Estimator:} Doubly robust \texttt{TMLE} pairing \(\bar{Q}(A,W)\) and \(g(W)\) (Weeks 4--6).
+        \item \textbf{Step 7 Sensitivity:} E-value and partial-\(R^2\) bounds for latent frailty \(U\) (Week 9b).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \centering
+      \screensnap[0.56]{images/navigator-step5-estimand.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Step 8 Reveal: Adjustment Reverses the Sign on the Synthetic Cohort}
+  \frametag{Step 8 Synthesis}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.68\textwidth}
+      \centering
+      \riskbars
+
+      \vspace{0.05cm}
+      \syntheticnote
+    \end{column}
+    \begin{column}{0.28\textwidth}
+      {\small\bfseries\color{resultred}Crude Association}\\[-2pt]
+      {\fontsize{24}{27}\selectfont\bfseries\color{resultred}\(+0.76\) pp}
+
+      \vspace{0.32cm}
+      {\small\bfseries\color{resultgreen}Adjusted TMLE}\\[-2pt]
+      {\fontsize{24}{27}\selectfont\bfseries\color{resultgreen}\(-3.0\) pp}
+
+      {\small\color{black!55}95\% CI: \(-4.6\) to \(-1.5\) pp}
+
+      \vspace{0.28cm}
+      {\footnotesize
+        \decisionbox{Strength-matched claim}{
+          Under the stipulated Step 2 DAG, adjustment reverses the crude sign; clinical claims in real EHRs still require Step 7 sensitivity checks.}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Workshop Studio: Log Checkpoint 1 (\texttt{CP1}) \& Peer Critique}
+  \frametag{Checkpoint 1}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      {\small\bfseries\color{navorange}PART A: INITIALIZE YOUR RECORD (25 MIN)}
+      \footnotesize
+      \begin{enumerate}
+        \item Open \url{https://navigator.tao-rwd.com} (manual route) or \texttt{causal\_roadmap\_study\_record.md}.
+        \item Complete \textbf{Step 1 (\texttt{Q}):} Target Trial protocol, time zero, and contrast.
+        \item Complete \textbf{Step 2 (\texttt{Q}):} Attach your \texttt{dagitty} graph including at least one plausible unmeasured threat \(U\).
+        \item Complete \textbf{Steps 3--4 (\texttt{D}):} Unit of analysis, data audit, and initial identifiability verdict.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      {\small\bfseries\color{navorange}PART B: PEER CRITIQUE PAIR CHECK (15 MIN)}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Time-zero check:} Do eligibility, assignment, and follow-up start simultaneously?
+        \item \textbf{Collider/mediator check:} Does the proposed adjustment set accidentally include a post-treatment variable or selection node?
+        \item \textbf{Positivity check:} Which patient subgroup has near-zero probability of receiving one arm?
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

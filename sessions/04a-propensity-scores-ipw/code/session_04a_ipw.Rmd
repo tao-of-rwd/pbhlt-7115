@@ -1,0 +1,200 @@
+---
+title: "Inverse Probability Weighting & SuperLearner on Cattaneo Birthweight Data"
+subtitle: "PBHLT 7115: Session 04a"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 7.8, fig.height = 4.6)
+
+library(dplyr)
+library(tibble)
+library(ggplot2)
+library(survey)
+library(SuperLearner)
+library(knitr)
+
+theme_set(theme_minimal(base_size = 12))
+set.seed(12345)
+```
+
+# Study Question and Empirical Dataset
+
+We analyze the empirical Cattaneo (2010) singleton birth cohort (`cattaneo2.csv`, $N = 4{,}642$ live births in Pennsylvania) to estimate the effect of maternal smoking during pregnancy (`mbsmoke`) on low infant birthweight (`lbweight`, $<2{,}500$ grams) and continuous birthweight (`bweight`, grams).
+
+- **Exposure ($A$):** `mbsmoke_num` ($1 =$ maternal smoker during pregnancy, $0 =$ non-smoker)
+- **Outcomes ($Y$):** `lbweight` ($0/1$ low birthweight indicator) and `bweight` (birthweight in grams)
+- **Baseline confounders ($W$):** Maternal age (`mage`), education (`medu`), first-baby indicator (`fbaby`), marital status (`mmarried`), and first-trimester prenatal care (`prenatal1`)
+
+```{r load-cattaneo}
+data <- read.csv("cattaneo2.csv", stringsAsFactors = FALSE) %>%
+  mutate(mbsmoke_num = ifelse(mbsmoke == "Smoker", 1L, 0L))
+
+data %>%
+  group_by(Group = mbsmoke) %>%
+  summarise(
+    N = n(),
+    Mean_Age = mean(mage),
+    Mean_Education = mean(medu),
+    Pct_Low_BW = 100 * mean(lbweight),
+    Mean_Birthweight_g = mean(bweight),
+    .groups = "drop"
+  ) %>%
+  kable(digits = 2, caption = "Empirical Cattaneo Cohort Summary by Maternal Smoking Status")
+```
+
+# Step 1: Parametric Propensity Model and Positivity Audit (Roadmap Step 4)
+
+```{r glm-ps, fig.width=7.6, fig.height=4.3}
+ps_glm <- glm(
+  mbsmoke_num ~ mage + I(mage^2) + medu + factor(fbaby) + factor(mmarried) + factor(prenatal1),
+  family = binomial(),
+  data = data
+)
+
+data$ps_glm <- predict(ps_glm, type = "response")
+p_marg <- mean(data$mbsmoke_num)
+
+# Unstabilized vs. stabilized IPW weights
+data$w_unstab <- ifelse(data$mbsmoke_num == 1L, 1 / data$ps_glm, 1 / (1 - data$ps_glm))
+data$w_stab <- ifelse(data$mbsmoke_num == 1L, p_marg / data$ps_glm, (1 - p_marg) / (1 - data$ps_glm))
+
+tibble(
+  Diagnostic = c(
+    "Min propensity score",
+    "Max propensity score",
+    "% extreme PS (<0.05 or >0.95)",
+    "Mean unstabilized weight (theoretical = 2.0)",
+    "Max unstabilized weight",
+    "Mean stabilized weight (theoretical = 1.0)",
+    "Max stabilized weight"
+  ),
+  Value = c(
+    min(data$ps_glm),
+    max(data$ps_glm),
+    100 * mean(data$ps_glm < 0.05 | data$ps_glm > 0.95),
+    mean(data$w_unstab),
+    max(data$w_unstab),
+    mean(data$w_stab),
+    max(data$w_stab)
+  )
+) %>%
+  kable(digits = 3, caption = "Propensity Score Positivity and Weight Stability Diagnostics (GLM)")
+
+ggplot(data, aes(x = ps_glm, fill = mbsmoke)) +
+  geom_density(alpha = 0.45) +
+  scale_fill_manual(values = c("Nonsmoker" = "#0891b2", "Smoker" = "#950606")) +
+  labs(
+    title = "Propensity Score Overlap Across Maternal Smoking Arms",
+    subtitle = "Parametric logistic propensity model on Cattaneo cohort (N = 4,642)",
+    x = "Estimated Propensity Score P(A = 1 | W)",
+    y = "Density",
+    fill = "Arm"
+  )
+```
+
+# Step 2: Horvitz-Thompson vs. Stabilized Hajek IPW & Survey-Robust Variance (Roadmap Step 6)
+
+For continuous birthweight (`bweight`) and binary low birthweight (`lbweight`), compare:
+
+1. **Horvitz-Thompson IPW:** Divides weighted outcome totals by total sample size $n$:
+   $$\hat{\psi}_{\text{HT}} = \frac{1}{n}\sum_{i=1}^n \frac{A_i Y_i}{\hat{e}(W_i)} - \frac{1}{n}\sum_{i=1}^n \frac{(1 - A_i) Y_i}{1 - \hat{e}(W_i)}$$
+2. **Hajek (Ratio / Weighted-Regression) IPW:** Normalizes each arm by the sum of its weights (equivalent to weighted OLS / `svyglm`), dramatically reducing finite-sample variance when weights fluctuate:
+   $$\hat{\psi}_{\text{Hajek}} = \frac{\sum_i w_i A_i Y_i}{\sum_i w_i A_i} - \frac{\sum_i w_i (1 - A_i) Y_i}{\sum_i w_i (1 - A_i)}$$
+
+Passing IPW weights to `survey::svydesign(ids = ~1, weights = ~w_stab)` supplies sandwich variance estimation that respects weight variability.
+
+```{r ht-vs-hajek}
+n_obs <- nrow(data)
+
+# Continuous birthweight (grams) ATE
+crude_bw <- with(data, mean(bweight[mbsmoke_num == 1L]) - mean(bweight[mbsmoke_num == 0L]))
+ht_bw <- with(data, mean(mbsmoke_num * bweight / ps_glm) - mean((1 - mbsmoke_num) * bweight / (1 - ps_glm)))
+
+des_stab <- svydesign(ids = ~1, weights = ~w_stab, data = data)
+hajek_bw_fit <- svyglm(bweight ~ mbsmoke_num, design = des_stab)
+hajek_bw <- coef(hajek_bw_fit)[["mbsmoke_num"]]
+hajek_bw_ci <- confint(hajek_bw_fit)["mbsmoke_num", ]
+
+# Binary low birthweight RD and OR via survey-weighted GLM
+crude_or <- exp(coef(glm(lbweight ~ mbsmoke_num, family = binomial(), data = data))[["mbsmoke_num"]])
+hajek_rd_fit <- svyglm(lbweight ~ mbsmoke_num, design = des_stab, family = gaussian())
+hajek_or_fit <- svyglm(lbweight ~ mbsmoke_num, design = des_stab, family = quasibinomial())
+
+tibble(
+  Estimator = c(
+    "Crude difference in birthweight (grams)",
+    "Unstabilized Horvitz-Thompson IPW (grams)",
+    "Stabilized Hajek IPW via svyglm (grams)",
+    "Crude low-birthweight Odds Ratio",
+    "Stabilized Hajek IPW low-birthweight Risk Difference",
+    "Stabilized Hajek IPW low-birthweight Odds Ratio"
+  ),
+  Estimate = c(
+    crude_bw,
+    ht_bw,
+    hajek_bw,
+    crude_or,
+    coef(hajek_rd_fit)[["mbsmoke_num"]],
+    exp(coef(hajek_or_fit)[["mbsmoke_num"]])
+  ),
+  Robust_95_CI = c(
+    "Unadjusted",
+    "Sensitive to weight sum != n",
+    sprintf("[%.1f, %.1f]", hajek_bw_ci[1], hajek_bw_ci[2]),
+    "Unadjusted",
+    sprintf("[%.4f, %.4f]", confint(hajek_rd_fit)["mbsmoke_num", 1], confint(hajek_rd_fit)["mbsmoke_num", 2]),
+    sprintf("[%.2f, %.2f]", exp(confint(hajek_or_fit)["mbsmoke_num", 1]), exp(confint(hajek_or_fit)["mbsmoke_num", 2]))
+  )
+) %>%
+  kable(digits = 3, caption = "Empirical Cattaneo IPW Estimates with Survey-Robust Confidence Intervals")
+```
+
+# Step 3: Flexible Propensity Estimation with `SuperLearner`
+
+Parametric logistic regression can miss nonlinearities and interactions in $e(W) = P(A = 1 \mid W)$. Ensemble `SuperLearner` (van der Laan, Polley, and Hubbard, 2007) combines multiple candidate algorithms via cross-validation.
+
+```{r superlearner-ps, fig.width=7.4, fig.height=4.3}
+X_sl <- model.matrix(~ mage + medu + factor(fbaby) + factor(mmarried) + factor(prenatal1), data = data)[, -1]
+X_sl <- as.data.frame(X_sl)
+
+sl_libs <- c("SL.mean", "SL.glm", "SL.glmnet")
+sl_ps <- SuperLearner(
+  Y = data$mbsmoke_num,
+  X = X_sl,
+  family = binomial(),
+  SL.library = sl_libs,
+  cvControl = list(V = 5L)
+)
+
+data$ps_sl <- pmin(pmax(as.numeric(sl_ps$SL.predict), 0.01), 0.99)
+data$w_sl_stab <- ifelse(data$mbsmoke_num == 1L, p_marg / data$ps_sl, (1 - p_marg) / (1 - data$ps_sl))
+
+des_sl <- svydesign(ids = ~1, weights = ~w_sl_stab, data = data)
+sl_or_fit <- svyglm(lbweight ~ mbsmoke_num, design = des_sl, family = quasibinomial())
+sl_bw_fit <- svyglm(bweight ~ mbsmoke_num, design = des_sl)
+
+tibble(
+  Method = c("Crude Unadjusted", "GLM Propensity Hajek IPW", "SuperLearner Propensity Hajek IPW"),
+  Birthweight_ATE_g = c(crude_bw, hajek_bw, coef(sl_bw_fit)[["mbsmoke_num"]]),
+  LowBW_Odds_Ratio = c(crude_or, exp(coef(hajek_or_fit)[["mbsmoke_num"]]), exp(coef(sl_or_fit)[["mbsmoke_num"]]))
+) %>%
+  kable(digits = 3, caption = "Comparison of Crude, Parametric IPW, and SuperLearner IPW on Cattaneo Data")
+
+ggplot(data, aes(x = ps_glm, y = ps_sl, color = mbsmoke)) +
+  geom_point(alpha = 0.35, size = 1.3) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "#1a1814") +
+  scale_color_manual(values = c("Nonsmoker" = "#0891b2", "Smoker" = "#e07020")) +
+  labs(
+    title = "Parametric Logistic vs. Ensemble SuperLearner Propensity Scores",
+    x = "Parametric GLM Propensity Score",
+    y = "SuperLearner Propensity Score",
+    color = "Arm"
+  )
+```

@@ -1,0 +1,103 @@
+\documentclass[11pt]{amsart}
+\usepackage{geometry}
+\geometry{letterpaper, margin=1in}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\title{PBHLT 7115: Causal Methods in Public Health}
+\author{Homework 14: Interrupted Time Series, RDD, and Difference-in-Differences}
+\date{Spring 2027}
+
+\begin{document}
+\maketitle
+
+\section{Part 1: Interrupted Time Series (ITS)}
+
+A county health department evaluates a municipal indoor air-filtration mandate enacted at month $t^* = 25$ using monthly pediatric asthma emergency visits per $10{,}000$ children ($t = 1, \dots, 48$). Fitting a segmented AR(1) GLS model
+\[
+Y_t = \beta_0 + \beta_1 t + \beta_2 D_t + \beta_3 (t - 25) D_t + \varepsilon_t, \qquad D_t = \mathbf{1}[t \ge 25]
+\]
+yields $\hat{\beta}_0 = 42.0$, $\hat{\beta}_1 = -0.15$ ($\mathrm{SE} = 0.06$), $\hat{\beta}_2 = -4.80$ ($\mathrm{SE} = 1.40$), $\hat{\beta}_3 = -0.25$ ($\mathrm{SE} = 0.09$), and AR(1) parameter $\hat{\phi} = 0.44$.
+
+\medskip
+
+\textbf{1.1.} Interpret $\hat{\beta}_2 = -4.80$ and $\hat{\beta}_3 = -0.25$ in plain public-health terms, and compute the model-implied total policy reduction $10$ months after enactment ($t = 35$) relative to the extrapolated pre-policy counterfactual.
+
+\vspace{2.0cm}
+
+\textbf{1.2.} State one concrete concurrent-history threat to Step 4 Identifiability in this single-series ITS and explain why fitting AR(1) GLS was preferred over unadjusted OLS standard errors.
+
+\vspace{2.0cm}
+
+\section{Part 2: Regression Discontinuity Design (RDD)}
+
+A researcher uses \texttt{rdrobust} to estimate the local effect of age-65 eligibility on hospitalization probability. The bias-corrected robust output row is:
+
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Coef.} & \textbf{Std.\ Err.} & \textbf{z} & \textbf{P$>|$z$|$} & \multicolumn{2}{c}{\textbf{95\% CI}} \\
+\midrule
+$-$0.0398 & 0.0156 & $-$2.551 & 0.011 & $-$0.0704 & $-$0.0092 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The MSE-optimal bandwidth selected was $h = 4.83$ years on each side of $c = 65$.
+
+\medskip
+
+\textbf{2.1.} Interpret the point estimate ($-0.0398$) and 95\% confidence interval in one sentence.
+
+\vspace{2.0cm}
+
+\textbf{2.2.} Explain why this estimand is \emph{local} to age 65, what happens to bias and variance as bandwidth $h$ widens from $4.8$ to $18$ years, and what compound-treatment threat must be audited at age 65 in U.S. health data.
+
+\vspace{2.0cm}
+
+\section{Part 3: Difference-in-Differences and Staggered Rollouts}
+
+A researcher studying state Medicaid expansion collects mean adult uninsured percentages across 2014 expansion states and non-expansion states:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+& \textbf{Before (2013)} & \textbf{After (2015)} \\
+\midrule
+Expansion states & 18.2\% & 11.2\% \\
+Non-expansion states & 15.6\% & 13.8\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{3.1.} Compute the $2 \times 2$ DiD estimate by hand:
+\begin{align*}
+\Delta_{\text{Expansion}} &= \underline{\hspace{2.5cm}} - \underline{\hspace{2.5cm}} = \underline{\hspace{2.5cm}} \\[4pt]
+\Delta_{\text{Non-expansion}} &= \underline{\hspace{2.5cm}} - \underline{\hspace{2.5cm}} = \underline{\hspace{2.5cm}} \\[4pt]
+\hat{\tau}_{\text{DiD}} &= \Delta_{\text{Expansion}} - \Delta_{\text{Non-expansion}} = \underline{\hspace{2.5cm}}
+\end{align*}
+
+\textbf{3.2.} Fitting $Y_{st} = \alpha + \beta_1 \mathrm{Post}_t + \beta_2 \mathrm{Expansion}_s + \beta_3 (\mathrm{Post}_t \times \mathrm{Expansion}_s) + \varepsilon_{st}$ produces:
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Term} & \textbf{Estimate} & \textbf{Clustered SE} & \textbf{p value} \\
+\midrule
+(Intercept) & 15.60 & 0.41 & $<$0.001 \\
+Post & $-$1.80 & 0.58 & 0.003 \\
+Expansion & 2.60 & 0.58 & $<$0.001 \\
+Post $\times$ Expansion & $-$5.20 & 0.82 & $<$0.001 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Identify which regression coefficient corresponds to the DiD ATT, verify that it matches Question 3.1, and state why standard errors are clustered by state.
+
+\vspace{2.0cm}
+
+\textbf{3.3.} Suppose seven additional states expand Medicaid between 2015 and 2019 and treatment effects deepen over time. Using Goodman-Bacon's decomposition, explain why a single static TWFE regression across all 50 states introduces a forbidden comparison and name an estimator in \texttt{fixest} that resolves it.
+
+\vspace{2.0cm}
+
+\end{document}

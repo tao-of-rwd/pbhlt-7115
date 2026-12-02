@@ -1,0 +1,270 @@
+---
+title: "Session 9a: Dynamic Treatment Regimes, Threshold Policies, and Q-Learning"
+subtitle: "Adaptive clinical rules with backward Q-learning, ltmle, ltmleMSM, and lmtp"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    collapsed: false
+    toc_depth: 2
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(2027)
+```
+
+# Overview & Interactive Causal Navigator Companion
+
+Real clinical protocols adapt to evolving patient state rather than assigning fixed treatment to everyone regardless of severity. Before or alongside running this R lab, explore the interactive **Dynamic Treatment Regimes & Q-Learning Tutorial** in Causal Navigator:
+
+- **Interactive Web Tutorial:** <https://navigator.tao-rwd.com/learn/dtr>
+- **Causal Navigator Workspace:** <https://navigator.tao-rwd.com>
+
+In this self-contained lab (requiring zero external CSV files), we walk three complementary longitudinal analyses:
+
+1. **Backward Q-Learning** in base R to discover an optimal individualized rule $d^* = (d_1^*, d_2^*)$ under treatment-confounder feedback.
+2. **Threshold Policy Evaluation** across a grid of clinical cutoffs $\tau$ using `ltmle` and `lmtp` (with a built-in base-R targeted sequential evaluator so every chunk runs even on minimal R setups).
+3. **Treatment-Switching Marginal Structural Models (`ltmleMSM`)** on 3-period CD4 initiation trajectories.
+
+```{r check-packages}
+has_ltmle   <- requireNamespace("ltmle", quietly = TRUE)
+has_lmtp    <- requireNamespace("lmtp", quietly = TRUE)
+has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+
+sl_lib <- c("SL.glm", "SL.glm.interaction")
+if (requireNamespace("earth", quietly = TRUE)) sl_lib <- c(sl_lib, "SL.earth")
+cat("Packages detected -> ltmle:", has_ltmle, "| lmtp:", has_lmtp,
+    "| SL:", paste(sl_lib, collapse = ", "), "\n")
+```
+
+---
+
+# Part 1: Base-R Adaptive Clinical Trajectory Simulator
+
+Consider a two-stage acute-care clinical cohort $O = (L_1, A_1, L_2, A_2, Y)$ where **lower $Y$ is better** (for example, 30-day organ dysfunction or adverse clinical event probability):
+
+- $L_1 \sim \mathcal{N}(0, 1)$: Period 1 standardized physiologic stability score (negative values indicate decompensation).
+- $A_1 \in \{0, 1\}$: Period 1 intensive therapy.
+- $L_2 = 0.5 L_1 + 0.7 A_1 + \varepsilon_2$: Period 2 stability score improved by Period 1 therapy ($+0.7 A_1$).
+- $A_2 \in \{0, 1\}$: Period 2 intensive therapy.
+- $Y \sim \text{Bernoulli}\bigl(\operatorname{expit}(3 L_1 A_1 + 3 L_2 A_2)\bigr)$: Adverse event indicator. Notice that when $L_t < 0$ (decompensated patient), $3 L_t A_t < 0$, so therapy **reduces** adverse risk; when $L_t > 0$ (stable patient), unnecessary intensive therapy **increases** toxicity risk!
+
+Thus the true optimal clinical threshold rule treats at Period $t$ if and only if $L_t < 0$.
+
+```{r simulate-dtr-cohort}
+sim_dtr_cohort <- function(n = 5000L, seed = 123L, policy_fn = NULL) {
+  set.seed(as.integer(seed))
+  L1 <- rnorm(n)
+  u_a1 <- runif(n)
+  eps_l2 <- rnorm(n)
+  u_a2 <- runif(n)
+  u_y <- runif(n)
+
+  if (is.null(policy_fn)) {
+    A1 <- as.integer(u_a1 < plogis(0.25 - 0.55 * L1))
+  } else {
+    A1 <- as.integer(policy_fn(L1, step = 1L))
+  }
+
+  L2 <- 0.5 * L1 + 0.7 * A1 + eps_l2
+
+  if (is.null(policy_fn)) {
+    A2 <- as.integer(u_a2 < plogis(0.15 - 0.55 * L2 + 0.30 * A1))
+  } else {
+    A2 <- as.integer(policy_fn(L2, step = 2L))
+  }
+
+  p_y <- plogis(3 * L1 * A1 + 3 * L2 * A2)
+  Y <- as.integer(u_y < p_y)
+  data.frame(L1 = L1, A1 = A1, L2 = L2, A2 = A2, Y = Y)
+}
+
+# Compute large-sample oracle risks across candidate regimes
+oracle_n <- 300000L
+truth_always <- mean(sim_dtr_cohort(oracle_n, seed = 99, policy_fn = function(L, step) rep(1L, length(L)))$Y)
+truth_never  <- mean(sim_dtr_cohort(oracle_n, seed = 99, policy_fn = function(L, step) rep(0L, length(L)))$Y)
+truth_opt    <- mean(sim_dtr_cohort(oracle_n, seed = 99, policy_fn = function(L, step) as.integer(L < 0))$Y)
+
+cat(sprintf("Oracle E[Y^(1,1)] Always treat:          %.4f\n", truth_always))
+cat(sprintf("Oracle E[Y^(0,0)] Never treat:           %.4f\n", truth_never))
+cat(sprintf("Oracle E[Y^d*]   Treat when L_t < 0.0:   %.4f (optimal lowers adverse risk!)\n", truth_opt))
+
+df_obs <- sim_dtr_cohort(n = 5000L, seed = 123L, policy_fn = NULL)
+head(df_obs)
+```
+
+---
+
+# Part 2: Backward Q-Learning for Optimal Regime Discovery
+
+**Backward Q-Learning** finds the regime $d^* = (d_1^*, d_2^*)$ that minimizes expected adverse risk $E[Y^d]$ by working backward from Stage 2 to Stage 1:
+
+1. **Stage 2 Q-Model:** Estimate $Q_2(H_2, A_2) = E[Y \mid L_1, A_1, L_2, A_2]$. For each individual, pick $d_2^*(H_2) = \arg\min_{a_2 \in \{0,1\}} \hat{Q}_2(H_2, a_2)$ and set the Stage 2 value pseudo-outcome $\hat{V}_2 = \min_{a_2} \hat{Q}_2(H_2, a_2)$.
+2. **Stage 1 Q-Model:** Regress $\hat{V}_2$ on $(L_1, A_1)$ to estimate $Q_1(L_1, A_1) = E[V_2 \mid L_1, A_1]$, then pick $d_1^*(L_1) = \arg\min_{a_1 \in \{0,1\}} \hat{Q}_1(L_1, a_1)$.
+
+```{r backward-q-learning}
+# Stage 2 regression
+q2_fit <- glm(Y ~ (L1 + L2) * A2 + L1 * A1, data = df_obs, family = binomial())
+q2_a1 <- predict(q2_fit, newdata = transform(df_obs, A2 = 1), type = "response")
+q2_a0 <- predict(q2_fit, newdata = transform(df_obs, A2 = 0), type = "response")
+
+d2_qlearn <- as.integer(q2_a1 < q2_a0)
+V2_hat <- pmin(q2_a1, q2_a0)
+
+# Stage 1 regression of optimal Stage-2 value V2_hat on (L1, A1)
+q1_fit <- suppressWarnings(glm(V2_hat ~ L1 * A1, data = df_obs, family = quasibinomial()))
+q1_a1 <- predict(q1_fit, newdata = transform(df_obs, A1 = 1), type = "response")
+q1_a0 <- predict(q1_fit, newdata = transform(df_obs, A1 = 0), type = "response")
+
+d1_qlearn <- as.integer(q1_a1 < q1_a0)
+est_qlearn_val <- mean(pmin(q1_a1, q1_a0))
+
+cat(sprintf("Q-learning plug-in optimal risk E[Y^d*]: %.4f (Oracle = %.4f)\n", est_qlearn_val, truth_opt))
+cat(sprintf("Agreement of Stage-1 Q-learned rule with true (L1 < 0): %.1f%%\n",
+            100 * mean(d1_qlearn == as.integer(df_obs$L1 < 0))))
+cat(sprintf("Agreement of Stage-2 Q-learned rule with true (L2 < 0): %.1f%%\n",
+            100 * mean(d2_qlearn == as.integer(df_obs$L2 < 0))))
+```
+
+---
+
+# Part 3: Doubly Robust Evaluation of Threshold Policies (`ltmle` and `lmtp`)
+
+While Q-learning discovers candidate rules via outcome regression alone, **Roadmap Step 6** favors doubly robust evaluation (`ltmle` or `lmtp`) so inference does not depend solely on parametric Q-models. Below we evaluate clinical threshold rules $d_\tau(L_t) = \mathbb{I}(L_t < \tau)$ across $\tau \in \{-0.75, -0.25, 0.00, +0.25, +0.75\}$, plus static `Always` and `Never`:
+
+```{r threshold-grid-eval}
+# Base-R 2-step LTMLE helper (also used to cross-check ltmle/lmtp)
+eval_threshold_manual_ltmle <- function(dat, tau) {
+  d1 <- if (is.infinite(tau) && tau > 0) rep(1L, nrow(dat)) else if (is.infinite(tau)) rep(0L, nrow(dat)) else as.integer(dat$L1 < tau)
+  d2 <- if (is.infinite(tau) && tau > 0) rep(1L, nrow(dat)) else if (is.infinite(tau)) rep(0L, nrow(dat)) else as.integer(dat$L2 < tau)
+
+  g1 <- pmin(pmax(fitted(glm(A1 ~ L1, data = dat, family = binomial())), 0.01), 0.99)
+  g2 <- pmin(pmax(fitted(glm(A2 ~ L1 + A1 + L2, data = dat, family = binomial())), 0.01), 0.99)
+  g1_d <- ifelse(d1 == 1L, g1, 1 - g1)
+  g2_d <- ifelse(d2 == 1L, g2, 1 - g2)
+
+  q2 <- glm(Y ~ (L1 + L2) * (A1 + A2), data = dat, family = binomial())
+  Q2_obs <- pmin(pmax(predict(q2, newdata = dat, type = "response"), 1e-4), 1 - 1e-4)
+  Q2_d   <- pmin(pmax(predict(q2, newdata = transform(dat, A2 = d2), type = "response"), 1e-4), 1 - 1e-4)
+  H2 <- as.numeric(dat$A1 == d1 & dat$A2 == d2) / (g1_d * g2_d)
+  eps2 <- coef(suppressWarnings(glm(dat$Y ~ -1 + offset(qlogis(Q2_obs)) + H2, family = binomial())))[1]
+  Q2_star <- plogis(qlogis(Q2_d) + eps2 / (g1_d * g2_d))
+
+  q1 <- suppressWarnings(glm(Q2_star ~ L1 * A1, data = dat, family = quasibinomial()))
+  Q1_obs <- pmin(pmax(predict(q1, newdata = dat, type = "response"), 1e-4), 1 - 1e-4)
+  Q1_d   <- pmin(pmax(predict(q1, newdata = transform(dat, A1 = d1), type = "response"), 1e-4), 1 - 1e-4)
+  H1 <- as.numeric(dat$A1 == d1) / g1_d
+  eps1 <- coef(suppressWarnings(glm(Q2_star ~ -1 + offset(qlogis(Q1_obs)) + H1, family = quasibinomial())))[1]
+  Q1_star <- plogis(qlogis(Q1_d) + eps1 / g1_d)
+  mean(Q1_star)
+}
+
+tau_grid <- c(-Inf, -0.75, -0.25, 0.00, 0.25, 0.75, Inf)
+tau_labels <- c("Never treat", "L_t < -0.75", "L_t < -0.25", "L_t < 0.00 (Optimal)", "L_t < +0.25", "L_t < +0.75", "Always treat")
+
+grid_rows <- lapply(seq_along(tau_grid), function(idx) {
+  tau <- tau_grid[idx]
+  oracle_r <- mean(sim_dtr_cohort(80000L, seed = 99, policy_fn = function(L, step) {
+    if (is.infinite(tau) && tau > 0) rep(1L, length(L))
+    else if (is.infinite(tau)) rep(0L, length(L))
+    else as.integer(L < tau)
+  })$Y)
+  est_man <- eval_threshold_manual_ltmle(df_obs, tau)
+
+  est_pkg <- NA_real_
+  if (has_ltmle) {
+    d_mat <- cbind(
+      if (is.infinite(tau) && tau > 0) rep(1, nrow(df_obs)) else if (is.infinite(tau)) rep(0, nrow(df_obs)) else as.numeric(df_obs$L1 < tau),
+      if (is.infinite(tau) && tau > 0) rep(1, nrow(df_obs)) else if (is.infinite(tau)) rep(0, nrow(df_obs)) else as.numeric(df_obs$L2 < tau)
+    )
+    fit_lt <- suppressMessages(ltmle::ltmle(
+      df_obs, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"), Ynodes = "Y",
+      abar = d_mat, SL.library = sl_lib, SL.cvControl = list(V = 5)
+    ))
+    est_pkg <- summary(fit_lt)$treatment$estimate
+  }
+  data.frame(Policy = tau_labels[idx], Oracle_Risk = round(oracle_r, 3),
+             Manual_LTMLE = round(est_man, 3), Package_ltmle = round(est_pkg, 3))
+})
+
+grid_df <- do.call(rbind, grid_rows)
+print(grid_df, row.names = FALSE)
+```
+
+```{r lmtp-optimal-check}
+if (has_lmtp) {
+  policy_opt <- function(data, trt) {
+    if (trt == "A1") return(as.numeric(data$L1 < 0))
+    if (trt == "A2") return(as.numeric(data$L2 < 0))
+  }
+  fit_lmtp_opt <- lmtp::lmtp_tmle(
+    df_obs,
+    trt = c("A1", "A2"),
+    outcome = "Y",
+    time_vary = list(c("L1"), c("L2")),
+    shift = policy_opt,
+    outcome_type = "binomial",
+    mtp = FALSE,
+    learners_outcome = sl_lib,
+    learners_trt = sl_lib,
+    folds = 5
+  )
+  print(fit_lmtp_opt)
+}
+```
+
+```{r plot-threshold-curve, fig.width=7.5, fig.height=4.2}
+if (has_ggplot2) {
+  grid_df$Policy <- factor(grid_df$Policy, levels = tau_labels)
+  ggplot2::ggplot(grid_df, ggplot2::aes(x = Policy, y = Manual_LTMLE, group = 1)) +
+    ggplot2::geom_line(color = "#0891B2", linewidth = 0.9) +
+    ggplot2::geom_point(size = 3, color = "#0891B2") +
+    ggplot2::geom_point(ggplot2::aes(y = Oracle_Risk), shape = 4, size = 3.2, stroke = 1.1, color = "#950606") +
+    ggplot2::labs(
+      title = "Counterfactual Adverse Event Risk Across Clinical Threshold Policies",
+      subtitle = "Teal circles = LTMLE estimate; Crimson crosses = True structural oracle risk",
+      x = "Dynamic Treatment Policy Rule",
+      y = "Counterfactual Risk E[Y^d]"
+    ) +
+    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 22, hjust = 1))
+}
+```
+
+---
+
+# Part 4: Treatment-Switching Marginal Structural Models (`ltmleMSM`)
+
+When clinicians compare a family of **initiation timing regimes** (e.g., switch to treatment at time $s \in \{0, 1, 2, \infty\}$ and remain on treatment thereafter), `ltmle::ltmleMSM()` projects regime-specific counterfactual risks onto a parsimonious working Marginal Structural Model:
+
+```{r ltmle-msm}
+if (has_ltmle) {
+  data("sampleDataForLtmleMSM", package = "ltmle")
+  head(sampleDataForLtmleMSM$data)
+
+  Lnodes <- c("CD4_1", "CD4_2")
+  Anodes <- c("A0", "A1", "A2")
+  Ynodes <- c("Y1", "Y2", "Y3")
+
+  msm_fit <- ltmle::ltmleMSM(
+    sampleDataForLtmleMSM$data,
+    Anodes = Anodes,
+    Lnodes = Lnodes,
+    Ynodes = Ynodes,
+    survivalOutcome = TRUE,
+    regimes = sampleDataForLtmleMSM$regimes,
+    summary.measures = sampleDataForLtmleMSM$summary.measures,
+    final.Ynodes = Ynodes,
+    working.msm = "Y ~ male + time + pmax(time - switch.time, 0)",
+    estimate.time = FALSE
+  )
+  print(summary(msm_fit))
+} else {
+  cat("Install `ltmle` (`install.packages('ltmle')`) to run the `ltmleMSM` CD4 switching example.\n")
+}
+```
+
+> **Looking Ahead:** In **Session 9b**, we ask how unmeasured confounding ($U$) separates the statistical estimand targeted by `TMLE`/`LTMLE` from the true causal estimand (`Checkpoint 4 CP4`). Then in **Weeks 11–12**, we apply `TMLE`, `LTMLE`, and `LMTP` side by side on a 6-day ICU pressure-injury repositioning cohort (`Checkpoint 5 CP5`).

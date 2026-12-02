@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Causal Discovery &amp; Markov Equivalence Sandbox | PBHLT 7115 Session 02b</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    :root {
+      --paper: #fbf7ef;
+      --surface: #ffffff;
+      --bone: #f4ede0;
+      --hairline: #d6cdba;
+      --hairline-soft: #e6dfcf;
+      --ink: #1a1814;
+      --ink-secondary: #3a342c;
+      --ink-muted: #6b6258;
+      --accent: #e07020;
+      --accent-hover: #c96018;
+      --navy: #0a1628;
+      --qdm-q: #950606;
+      --qdm-d: #0891b2;
+      --qdm-m: #008f5d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .serif {
+      font-family: 'Newsreader', Georgia, serif;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    code, pre, .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    details > summary {
+      cursor: pointer;
+      list-style: none;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary::after {
+      content: "+";
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+      font-size: 1rem;
+    }
+    details[open] > summary::after { content: "-"; }
+    .btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 4px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+    .btn-active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-accent:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
+    }
+    .badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 3px;
+      letter-spacing: 0.03em;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 18px 20px;
+    }
+    .bone-panel {
+      background: var(--bone);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    table.ed-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    table.ed-table th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--ink-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    table.ed-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--hairline-soft);
+      color: var(--ink-secondary);
+    }
+    @media (max-width: 860px) {
+      .two-col { grid-template-columns: 1fr !important; }
+      .three-col { grid-template-columns: 1fr !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect, useRef } = React;
+
+    // Seeded deterministic PRNG (Mulberry32) + Box-Muller normal generator
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randn(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // Basic linear algebra & OLS utilities for live discovery & partial correlations
+    function mean(arr) {
+      let s = 0;
+      for (let i = 0; i < arr.length; i++) s += arr[i];
+      return s / Math.max(1, arr.length);
+    }
+
+    function corr(x, y) {
+      const mx = mean(x), my = mean(y);
+      let num = 0, dx = 0, dy = 0;
+      for (let i = 0; i < x.length; i++) {
+        const a = x[i] - mx, b = y[i] - my;
+        num += a * b;
+        dx += a * a;
+        dy += b * b;
+      }
+      const den = Math.sqrt(dx * dy);
+      return den > 1e-12 ? num / den : 0;
+    }
+
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let piv = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+        }
+        [M[col], M[piv]] = [M[piv], M[col]];
+        const diag = M[col][col];
+        if (Math.abs(diag) < 1e-10) continue;
+        for (let j = col; j <= n; j++) M[col][j] /= diag;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const factor = M[r][col];
+          for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+        }
+      }
+      return M.map(row => row[n]);
+    }
+
+    // Fit OLS y ~ 1 + cols, returning beta (excluding intercept at index 0 -> beta[1..p]), rss, and residuals
+    function fitOLS(y, Xcols) {
+      const n = y.length;
+      const p = Xcols.length + 1;
+      const X = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const row = [1.0];
+        for (let j = 0; j < Xcols.length; j++) row.push(Xcols[j][i]);
+        X[i] = row;
+      }
+      const XtX = Array.from({ length: p }, () => new Array(p).fill(0));
+      const Xty = new Array(p).fill(0);
+      for (let i = 0; i < n; i++) {
+        for (let a = 0; a < p; a++) {
+          Xty[a] += X[i][a] * y[i];
+          for (let b = a; b < p; b++) {
+            XtX[a][b] += X[i][a] * X[i][b];
+          }
+        }
+      }
+      for (let a = 0; a < p; a++) {
+        for (let b = 0; b < a; b++) XtX[a][b] = XtX[b][a];
+        if (a > 0) XtX[a][a] += 1e-8;
+      }
+      const beta = solveLinearSystem(XtX, Xty);
+      const resid = new Array(n);
+      let rss = 0;
+      for (let i = 0; i < n; i++) {
+        let yhat = 0;
+        for (let j = 0; j < p; j++) yhat += X[i][j] * beta[j];
+        resid[i] = y[i] - yhat;
+        rss += resid[i] * resid[i];
+      }
+      return { beta, rss, resid };
+    }
+
+    function partialCorr(x, y, condCols) {
+      if (!condCols || condCols.length === 0) return corr(x, y);
+      const rx = fitOLS(x, condCols).resid;
+      const ry = fitOLS(y, condCols).resid;
+      return corr(rx, ry);
+    }
+
+    // Normal two-sided p-value approximation for Fisher-z statistic
+    function normalTwoSidedP(zAbs) {
+      const t = 1 / (1 + 0.2316419 * zAbs);
+      const d = 0.3989422804 * Math.exp(-0.5 * zAbs * zAbs);
+      const prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+      return Math.min(1, Math.max(0, 2 * prob));
+    }
+
+    function fisherZPValue(r, n, kCond) {
+      const rc = Math.max(-0.9999, Math.min(0.9999, r));
+      const z = 0.5 * Math.log((1 + rc) / (1 - rc)) * Math.sqrt(Math.max(1, n - kCond - 3));
+      return normalTwoSidedP(Math.abs(z));
+    }
+
+    const Tex = ({ math, display = false }) => {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.katex) {
+          window.katex.render(math, ref.current, { throwOnError: false, displayMode: display });
+        }
+      }, [math, display]);
+      return display ? <div ref={ref} style={{ margin: '6px 0', overflowX: 'auto' }} /> : <span ref={ref} />;
+    };
+
+    // =========================================================================
+    // TAB 1: TRIPLETS & MARKOV EQUIVALENCE EXPLORER
+    // =========================================================================
+    const TRIPLET_CONFIGS = {
+      fork: {
+        label: "Confounding Fork",
+        formula: "X \\leftarrow Z \\rightarrow Y",
+        trueATE: () => 0,
+        roleOfZ: "Confounder (common cause)",
+        adjustRule: "MUST condition on Z to block X <- Z -> Y",
+        ruleColor: "#008f5d",
+        eqClassMembers: ["X <- Z -> Y (Fork)", "X -> Z -> Y (Forward Chain)", "X <- Z <- Y (Reverse Chain)"],
+        cpdagOriented: false,
+        edges: [["Z", "X"], ["Z", "Y"]],
+      },
+      chain_fwd: {
+        label: "Forward Chain (Mediator)",
+        formula: "X \\rightarrow Z \\rightarrow Y",
+        trueATE: (a, b) => a * b,
+        roleOfZ: "Causal Mediator on X -> Z -> Y",
+        adjustRule: "DO NOT condition on Z when targeting total effect",
+        ruleColor: "#e07020",
+        eqClassMembers: ["X <- Z -> Y (Fork)", "X -> Z -> Y (Forward Chain)", "X <- Z <- Y (Reverse Chain)"],
+        cpdagOriented: false,
+        edges: [["X", "Z"], ["Z", "Y"]],
+      },
+      chain_rev: {
+        label: "Reverse Chain",
+        formula: "X \\leftarrow Z \\leftarrow Y",
+        trueATE: () => 0,
+        roleOfZ: "Intermediate node from Y to X",
+        adjustRule: "True effect of X on Y is 0; reverse temporal order",
+        ruleColor: "#0891b2",
+        eqClassMembers: ["X <- Z -> Y (Fork)", "X -> Z -> Y (Forward Chain)", "X <- Z <- Y (Reverse Chain)"],
+        cpdagOriented: false,
+        edges: [["Y", "Z"], ["Z", "X"]],
+      },
+      collider: {
+        label: "Collider (Immorality)",
+        formula: "X \\rightarrow Z \\leftarrow Y",
+        trueATE: () => 0,
+        roleOfZ: "Collider (common effect / selection)",
+        adjustRule: "NEVER condition on Z (opens spurious Berkson path!)",
+        ruleColor: "#950606",
+        eqClassMembers: ["X -> Z <- Y (Unique unshielded v-structure!)"],
+        cpdagOriented: true,
+        edges: [["X", "Z"], ["Y", "Z"]],
+      },
+    };
+
+    function TripletTab() {
+      const [structure, setStructure] = useState("fork");
+      const [strengthA, setStrengthA] = useState(0.95);
+      const [strengthB, setStrengthB] = useState(0.95);
+      const [sampleN, setSampleN] = useState(800);
+      const [conditionZ, setConditionZ] = useState(false);
+
+      const cfg = TRIPLET_CONFIGS[structure];
+
+      const sim = useMemo(() => {
+        const rng = mulberry32(7115 + sampleN);
+        const X = new Array(sampleN);
+        const Y = new Array(sampleN);
+        const Z = new Array(sampleN);
+
+        for (let i = 0; i < sampleN; i++) {
+          const e1 = randn(rng), e2 = randn(rng), e3 = randn(rng);
+          if (structure === "fork") {
+            Z[i] = e1;
+            X[i] = strengthA * Z[i] + e2;
+            Y[i] = strengthB * Z[i] + e3;
+          } else if (structure === "chain_fwd") {
+            X[i] = e1;
+            Z[i] = strengthA * X[i] + e2;
+            Y[i] = strengthB * Z[i] + e3;
+          } else if (structure === "chain_rev") {
+            Y[i] = e1;
+            Z[i] = strengthB * Y[i] + e2;
+            X[i] = strengthA * Z[i] + e3;
+          } else {
+            X[i] = e1;
+            Y[i] = e2;
+            Z[i] = strengthA * X[i] + strengthB * Y[i] + 0.75 * e3;
+          }
+        }
+
+        const rXY = corr(X, Y);
+        const rXY_Z = partialCorr(X, Y, [Z]);
+        const pMarg = fisherZPValue(rXY, sampleN, 0);
+        const pCond = fisherZPValue(rXY_Z, sampleN, 1);
+        const naiveSlope = fitOLS(Y, [X]).beta[1];
+        const condFit = fitOLS(Y, [X, Z]);
+        const condSlope = condFit.beta[1];
+        const rx = fitOLS(X, [Z]).resid;
+        const ry = fitOLS(Y, [Z]).resid;
+
+        return {
+          X, Y, Z, rx, ry,
+          rXY, rXY_Z, pMarg, pCond,
+          naiveSlope, condSlope,
+          trueATE: cfg.trueATE(strengthA, strengthB),
+        };
+      }, [structure, strengthA, strengthB, sampleN]);
+
+      const activeEstimate = conditionZ ? sim.condSlope : sim.naiveSlope;
+      const activeBias = activeEstimate - sim.trueATE;
+
+      // Render 3-node SVG graph
+      const renderTripletSVG = (mode) => {
+        const coords = {
+          X: { x: 68, y: 128, label: "X", sub: "Exposure", color: "#0891b2" },
+          Z: { x: 185, y: 46, label: "Z", sub: mode === "cpdag" ? "Middle" : structure === "collider" ? "Collider" : "Node Z", color: conditionZ && mode === "true" ? "#e07020" : "#3a342c" },
+          Y: { x: 302, y: 128, label: "Y", sub: "Outcome", color: "#950606" },
+        };
+        const rNode = 23;
+
+        const drawEdge = (u, v, directed, key) => {
+          const p1 = coords[u], p2 = coords[v];
+          const dx = p2.x - p1.x, dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          const x1 = p1.x + (dx / len) * (rNode + 3);
+          const y1 = p1.y + (dy / len) * (rNode + 3);
+          const x2 = p2.x - (dx / len) * (rNode + (directed ? 8 : 3));
+          const y2 = p2.y - (dy / len) * (rNode + (directed ? 8 : 3));
+          return (
+            <line
+              key={key}
+              x1={x1} y1={y1} x2={x2} y2={y2}
+              stroke={directed ? "#1a1814" : "#e07020"}
+              strokeWidth={directed ? "2.3" : "2.8"}
+              strokeDasharray={directed ? "none" : "6,4"}
+              markerEnd={directed ? "url(#arrow-ink)" : undefined}
+            />
+          );
+        };
+
+        return (
+          <svg viewBox="0 0 370 175" style={{ width: "100%", height: "auto", display: "block" }}>
+            <defs>
+              <marker id="arrow-ink" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#1a1814" />
+              </marker>
+            </defs>
+            {mode === "true"
+              ? cfg.edges.map(([u, v], idx) => drawEdge(u, v, true, idx))
+              : cfg.cpdagOriented
+                ? cfg.edges.map(([u, v], idx) => drawEdge(u, v, true, idx))
+                : [drawEdge("X", "Z", false, "xz"), drawEdge("Z", "Y", false, "zy")]
+            }
+            {Object.entries(coords).map(([k, n]) => (
+              <g key={k}>
+                {k === "Z" && conditionZ && mode === "true" && (
+                  <circle cx={n.x} cy={n.y} r={rNode + 5} fill="none" stroke="#e07020" strokeWidth="2" strokeDasharray="3,3" />
+                )}
+                <circle cx={n.x} cy={n.y} r={rNode} fill="#ffffff" stroke={n.color} strokeWidth="2.4" />
+                <text x={n.x} y={n.y + 5} textAnchor="middle" fontSize="14" fontWeight="700" fill={n.color}>{n.label}</text>
+                <text x={n.x} y={n.y + 39} textAnchor="middle" fontSize="11" fill="#6b6258">{n.sub}</text>
+              </g>
+            ))}
+          </svg>
+        );
+      };
+
+      // Scatter plot SVG
+      const renderScatter = () => {
+        const ptsX = conditionZ ? sim.rx : sim.X;
+        const ptsY = conditionZ ? sim.ry : sim.Y;
+        const maxDisplay = Math.min(260, ptsX.length);
+        const w = 360, h = 210, pad = 34;
+        const lim = 3.4;
+        const sx = v => pad + ((Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (w - 2 * pad);
+        const sy = v => h - pad - ((Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * (h - 2 * pad);
+        const slope = conditionZ ? sim.condSlope : sim.naiveSlope;
+
+        return (
+          <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto", display: "block" }}>
+            <rect x={pad} y={pad / 2} width={w - 2 * pad} height={h - 1.5 * pad} fill="#fbf7ef" stroke="#d6cdba" />
+            <line x1={pad} y1={sy(0)} x2={w - pad} y2={sy(0)} stroke="#e6dfcf" strokeWidth="1" />
+            <line x1={sx(0)} y1={pad / 2} x2={sx(0)} y2={h - pad} stroke="#e6dfcf" strokeWidth="1" />
+            {Array.from({ length: maxDisplay }, (_, i) => (
+              <circle
+                key={i}
+                cx={sx(ptsX[i])}
+                cy={sy(ptsY[i])}
+                r="2.4"
+                fill={conditionZ ? "#e07020" : "#0891b2"}
+                fillOpacity="0.48"
+              />
+            ))}
+            <line
+              x1={sx(-2.8)}
+              y1={sy(-2.8 * slope)}
+              x2={sx(2.8)}
+              y2={sy(2.8 * slope)}
+              stroke="#950606"
+              strokeWidth="2.4"
+            />
+            <text x={w / 2} y={h - 8} textAnchor="middle" fontSize="11" fill="#3a342c">
+              {conditionZ ? "Residualized X | Z (Conditioned on Z)" : "Observed Exposure X (Unconditioned)"}
+            </text>
+            <text x={13} y={h / 2} textAnchor="middle" fontSize="11" fill="#3a342c" transform={`rotate(-90, 13, ${h / 2})`}>
+              {conditionZ ? "Residualized Y | Z" : "Outcome Y"}
+            </text>
+          </svg>
+        );
+      };
+
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div className="bone-panel" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {Object.entries(TRIPLET_CONFIGS).map(([k, v]) => (
+                <button
+                  key={k}
+                  className={`btn ${structure === k ? "btn-active" : ""}`}
+                  onClick={() => setStructure(k)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.86rem", fontWeight: 600, cursor: "pointer", padding: "6px 12px", background: conditionZ ? "#e07020" : "#ffffff", color: conditionZ ? "#ffffff" : "#1a1814", border: "1px solid #d6cdba", borderRadius: 4 }}>
+              <input
+                type="checkbox"
+                checked={conditionZ}
+                onChange={e => setConditionZ(e.target.checked)}
+              />
+              Condition / Adjust for Z
+            </label>
+          </div>
+
+          <div className="three-col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.08fr", gap: 16 }}>
+            <div className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <span className="badge" style={{ background: "rgba(149,6,6,0.1)", color: "#950606" }}>Q · TRUE STRUCTURAL GRAPH</span>
+                <Tex math={cfg.formula} />
+              </div>
+              {renderTripletSVG("true")}
+              <div style={{ marginTop: 8, paddingTop: 10, borderTop: "1px solid #e6dfcf", fontSize: "0.82rem" }}>
+                <div><strong>Role of Z:</strong> {cfg.roleOfZ}</div>
+                <div style={{ color: cfg.ruleColor, fontWeight: 600, marginTop: 4 }}>{cfg.adjustRule}</div>
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                <span className="badge" style={{ background: "rgba(8,145,178,0.12)", color: "#0891b2" }}>D · MARKOV EQUIVALENCE (CPDAG)</span>
+                <span className="mono" style={{ fontSize: "0.75rem", color: "#6b6258" }}>
+                  {cfg.cpdagOriented ? "1 DAG in class" : "3 DAGs in class"}
+                </span>
+              </div>
+              {renderTripletSVG("cpdag")}
+              <div style={{ marginTop: 8, paddingTop: 10, borderTop: "1px solid #e6dfcf", fontSize: "0.81rem" }}>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>Indistinguishable from independence tests alone:</div>
+                {cfg.eqClassMembers.map((m, idx) => (
+                  <div key={idx} className="mono" style={{ fontSize: "0.75rem", color: "#3a342c" }}>• {m}</div>
+                ))}
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <span className="badge" style={{ background: "rgba(0,143,93,0.12)", color: "#008f5d" }}>M · SIMULATED SAMPLE (n = {sampleN})</span>
+                <span className="mono" style={{ fontSize: "0.76rem", color: Math.abs(activeBias) < 0.12 ? "#008f5d" : "#950606", fontWeight: 600 }}>
+                  Bias: {activeBias >= 0 ? "+" : ""}{activeBias.toFixed(2)}
+                </span>
+              </div>
+              {renderScatter()}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8, fontSize: "0.79rem" }}>
+                <div className="bone-panel" style={{ padding: "8px 10px" }}>
+                  <div style={{ color: "#6b6258", fontSize: "0.72rem" }}>Oracle Total ATE</div>
+                  <div className="mono" style={{ fontWeight: 700, fontSize: "0.95rem" }}>{sim.trueATE.toFixed(2)}</div>
+                </div>
+                <div className="bone-panel" style={{ padding: "8px 10px" }}>
+                  <div style={{ color: "#6b6258", fontSize: "0.72rem" }}>{conditionZ ? "Slope (Adjusted Z)" : "Slope (Unadjusted)"}</div>
+                  <div className="mono" style={{ fontWeight: 700, fontSize: "0.95rem", color: Math.abs(activeBias) < 0.12 ? "#008f5d" : "#950606" }}>
+                    {activeEstimate.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="card two-col" style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: 20, alignItems: "center" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14 }}>
+              <div>
+                <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#3a342c" }}>
+                  First-leg coefficient (<span className="mono">{strengthA.toFixed(2)}</span>)
+                </label>
+                <input type="range" min="0.25" max="1.40" step="0.05" value={strengthA} onChange={e => setStrengthA(parseFloat(e.target.value))} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#3a342c" }}>
+                  Second-leg coefficient (<span className="mono">{strengthB.toFixed(2)}</span>)
+                </label>
+                <input type="range" min="0.25" max="1.40" step="0.05" value={strengthB} onChange={e => setStrengthB(parseFloat(e.target.value))} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.78rem", fontWeight: 600, color: "#3a342c" }}>
+                  Sample size n (<span className="mono">{sampleN}</span>)
+                </label>
+                <input type="range" min="200" max="2400" step="200" value={sampleN} onChange={e => setSampleN(parseInt(e.target.value, 10))} />
+              </div>
+            </div>
+
+            <div style={{ fontSize: "0.83rem", borderLeft: "3px solid #e07020", paddingLeft: 14 }}>
+              <div>
+                <strong>Fisher-z d-separation readout:</strong> Marginal <span className="mono">r(X,Y) = {sim.rXY.toFixed(3)}</span> (p = {sim.pMarg < 0.001 ? "<0.001" : sim.pMarg.toFixed(3)});
+                Partial <span className="mono">r(X,Y | Z) = {sim.rXY_Z.toFixed(3)}</span> (p = {sim.pCond < 0.001 ? "<0.001" : sim.pCond.toFixed(3)}).
+              </div>
+              <div style={{ color: "#6b6258", marginTop: 4 }}>
+                {cfg.cpdagOriented
+                  ? "Unshielded collider signature: X and Y are marginally independent (p > 0.05) yet strongly negatively correlated once conditioned on Z!"
+                  : "Notice how Fork, Forward Chain, and Reverse Chain all share X associated with Y marginally and independent given Z: data alone cannot decide whether adjusting for Z cures bias or creates overadjustment."}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TAB 2: LATENT CONFOUNDING U VS. DISCOVERY ALGORITHMS
+    // =========================================================================
+    // Observed variables: 0: W (Age/Risk), 1: A (Vaccine), 2: M (Inflammation), 3: Y (Recovery)
+    // Plus hidden latent variable U!
+    const OBS_NAMES = ["W", "A", "M", "Y"];
+    const OBS_LABELS = {
+      W: { title: "W", desc: "Baseline Risk", x: 75, y: 52 },
+      A: { title: "A", desc: "Treatment", x: 75, y: 178 },
+      M: { title: "M", desc: "Inflammation", x: 225, y: 215 },
+      Y: { title: "Y", desc: "Recovery", x: 335, y: 120 },
+      U: { title: "U", desc: "Hidden Acuity", x: 225, y: 38 },
+    };
+
+    function runPC4Nodes(cols, alpha, tierConstraints) {
+      // 4 observed nodes: 0=W, 1=A, 2=M, 3=Y
+      const k = 4;
+      const n = cols[0].length;
+      const adj = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (__, j) => i !== j));
+      const sepSet = {};
+
+      const keyPair = (i, j) => (i < j ? `${i}-${j}` : `${j}-${i}`);
+
+      // Depth 0: marginal independence
+      for (let i = 0; i < k; i++) {
+        for (let j = i + 1; j < k; j++) {
+          const p = fisherZPValue(corr(cols[i], cols[j]), n, 0);
+          if (p > alpha) {
+            adj[i][j] = adj[j][i] = false;
+            sepSet[keyPair(i, j)] = [];
+          }
+        }
+      }
+      // Depth 1: condition on single neighbors
+      for (let i = 0; i < k; i++) {
+        for (let j = i + 1; j < k; j++) {
+          if (!adj[i][j]) continue;
+          for (let z = 0; z < k; z++) {
+            if (z === i || z === j) continue;
+            if (!adj[i][z] && !adj[j][z]) continue;
+            const p = fisherZPValue(partialCorr(cols[i], cols[j], [cols[z]]), n, 1);
+            if (p > alpha) {
+              adj[i][j] = adj[j][i] = false;
+              sepSet[keyPair(i, j)] = [z];
+              break;
+            }
+          }
+        }
+      }
+      // Depth 2: condition on pairs of other variables
+      for (let i = 0; i < k; i++) {
+        for (let j = i + 1; j < k; j++) {
+          if (!adj[i][j]) continue;
+          const others = [0, 1, 2, 3].filter(z => z !== i && z !== j);
+          const p = fisherZPValue(partialCorr(cols[i], cols[j], [cols[others[0]], cols[others[1]]]), n, 2);
+          if (p > alpha) {
+            adj[i][j] = adj[j][i] = false;
+            sepSet[keyPair(i, j)] = others;
+          }
+        }
+      }
+
+      // Directed matrix: dir[i][j] = true means i -> j; if both dir[i][j] and dir[j][i], undirected in CPDAG
+      const dir = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (__, j) => adj[i][j]));
+
+      // Apply optional domain temporal tiers FIRST if enabled
+      // Tier order: W (0) < A (1) < M (2) < Y (3)
+      if (tierConstraints.wFirst) {
+        for (let j = 1; j < k; j++) {
+          if (dir[j][0]) dir[j][0] = false; // forbid X -> W
+        }
+      }
+      if (tierConstraints.aBeforeMY) {
+        if (dir[2][1]) dir[2][1] = false; // forbid M -> A
+        if (dir[3][1]) dir[3][1] = false; // forbid Y -> A
+      }
+
+      // Orient unshielded colliders i -> z <- j
+      for (let z = 0; z < k; z++) {
+        for (let i = 0; i < k; i++) {
+          for (let j = i + 1; j < k; j++) {
+            if (i === z || j === z) continue;
+            if (adj[i][z] && adj[j][z] && !adj[i][j]) {
+              const sep = sepSet[keyPair(i, j)] || [];
+              if (!sep.includes(z)) {
+                if (dir[i][z]) dir[z][i] = false;
+                if (dir[j][z]) dir[z][j] = false;
+              }
+            }
+          }
+        }
+      }
+
+      // Meek Rule 1: if i -> z - j and i not adjacent to j, orient z -> j
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < k; i++) {
+          for (let z = 0; z < k; z++) {
+            if (i === z || !(dir[i][z] && !dir[z][i])) continue;
+            for (let j = 0; j < k; j++) {
+              if (j === i || j === z) continue;
+              if (dir[z][j] && dir[j][z] && !adj[i][j]) {
+                dir[j][z] = false;
+              }
+            }
+          }
+        }
+      }
+
+      return dir;
+    }
+
+    // Score-based greedy DAG search (exact BIC / varsortability-sensitive MSE score)
+    function runScoreSearch4Nodes(cols, rawScaleMode, tierConstraints) {
+      const k = 4;
+      const n = cols[0].length;
+      const scaledCols = cols.map((col, idx) => {
+        if (!rawScaleMode) {
+          const m = mean(col);
+          let v = 0;
+          for (let i = 0; i < n; i++) v += (col[i] - m) ** 2;
+          const sd = Math.sqrt(v / n) || 1;
+          return col.map(x => (x - m) / sd);
+        }
+        // Raw clinical units: Recovery Y on 0-100 scale has ~15x larger variance than binary A!
+        if (idx === 3) return col.map(x => x * 4.5);
+        return col;
+      });
+
+      const dir = Array.from({ length: k }, () => new Array(k).fill(false));
+
+      const hasCycle = (mat) => {
+        const state = new Array(k).fill(0);
+        const dfs = (u) => {
+          state[u] = 1;
+          for (let v = 0; v < k; v++) {
+            if (!mat[u][v]) continue;
+            if (state[v] === 1) return true;
+            if (state[v] === 0 && dfs(v)) return true;
+          }
+          state[u] = 2;
+          return false;
+        };
+        for (let i = 0; i < k; i++) if (state[i] === 0 && dfs(i)) return true;
+        return false;
+      };
+
+      const forbiddenByTier = (u, v) => {
+        if (tierConstraints.wFirst && v === 0) return true;
+        if (tierConstraints.aBeforeMY && v === 1 && (u === 2 || u === 3)) return true;
+        return false;
+      };
+
+      const nodeScore = (target, parents) => {
+        const pCols = parents.map(p => scaledCols[p]);
+        const rss = fitOLS(scaledCols[target], pCols).rss;
+        if (rawScaleMode) {
+          // Unnormalized continuous optimization (NOTEARS-style L2 + sparsity penalty)
+          return rss / n + 0.18 * parents.length;
+        }
+        // Gaussian BIC: n * log(rss/n) + (|pa| + 1) * log(n)
+        return n * Math.log(Math.max(1e-9, rss / n)) + (parents.length + 1) * Math.log(n) * 1.35;
+      };
+
+      const totalScore = (mat) => {
+        let s = 0;
+        for (let v = 0; v < k; v++) {
+          const pa = [];
+          for (let u = 0; u < k; u++) if (mat[u][v]) pa.push(u);
+          s += nodeScore(v, pa);
+        }
+        return s;
+      };
+
+      let bestScore = totalScore(dir);
+      for (let step = 0; step < 16; step++) {
+        let improved = false;
+        let bestMove = null;
+        for (let u = 0; u < k; u++) {
+          for (let v = 0; v < k; v++) {
+            if (u === v) continue;
+            // Candidate: toggle or reverse
+            if (!dir[u][v] && !forbiddenByTier(u, v)) {
+              dir[u][v] = true;
+              if (!hasCycle(dir)) {
+                const sc = totalScore(dir);
+                if (sc < bestScore - 1e-6) {
+                  bestScore = sc;
+                  bestMove = { type: "add", u, v };
+                }
+              }
+              dir[u][v] = false;
+            }
+            if (dir[u][v] && !dir[v][u] && !forbiddenByTier(v, u)) {
+              dir[u][v] = false;
+              dir[v][u] = true;
+              if (!hasCycle(dir)) {
+                const sc = totalScore(dir);
+                if (sc < bestScore - 1e-6) {
+                  bestScore = sc;
+                  bestMove = { type: "rev", u, v };
+                }
+              }
+              dir[v][u] = false;
+              dir[u][v] = true;
+            }
+          }
+        }
+        if (bestMove) {
+          improved = true;
+          if (bestMove.type === "add") dir[bestMove.u][bestMove.v] = true;
+          if (bestMove.type === "rev") {
+            dir[bestMove.u][bestMove.v] = false;
+            dir[bestMove.v][bestMove.u] = true;
+          }
+        }
+        if (!improved) break;
+      }
+      return dir;
+    }
+
+    function DiscoveryStressTab() {
+      const [tauDirect, setTauDirect] = useState(0.0);
+      const [includeMed, setIncludeMed] = useState(true);
+      const [lambdaW, setLambdaW] = useState(1.1);
+      const [rhoU, setRhoU] = useState(1.25);
+      const [algo, setAlgo] = useState("pc"); // pc | bic | notears_raw | domain
+      const [alphaPC, setAlphaPC] = useState(0.03);
+      const [wFirst, setWFirst] = useState(false);
+      const [aBeforeMY, setABeforeMY] = useState(false);
+
+      const applyPreset = (name) => {
+        if (name === "latent_trap") {
+          setTauDirect(0.0);
+          setIncludeMed(false);
+          setLambdaW(0.9);
+          setRhoU(1.4);
+          setAlgo("pc");
+          setWFirst(false);
+          setABeforeMY(false);
+        } else if (name === "pneumonia_paradox") {
+          setTauDirect(3.0);
+          setIncludeMed(true);
+          setLambdaW(1.3);
+          setRhoU(0.8);
+          setAlgo("bic");
+          setWFirst(false);
+          setABeforeMY(false);
+        } else if (name === "clean_world") {
+          setTauDirect(3.0);
+          setIncludeMed(true);
+          setLambdaW(1.2);
+          setRhoU(0.0);
+          setAlgo("pc");
+          setWFirst(false);
+          setABeforeMY(false);
+        } else if (name === "domain_rescue") {
+          setWFirst(true);
+          setABeforeMY(true);
+          setAlgo("domain");
+        }
+      };
+
+      const simResult = useMemo(() => {
+        const n = 1200;
+        const rng = mulberry32(202702);
+        const W = new Array(n);
+        const U = new Array(n);
+        const A = new Array(n);
+        const M = new Array(n);
+        const Y = new Array(n);
+
+        const medA = includeMed ? -1.4 : 0.0;
+        const medY = includeMed ? -1.5 : 0.0; // -1.4 * -1.5 = +2.10 indirect benefit
+        const trueTotalATE = tauDirect + medA * medY;
+
+        for (let i = 0; i < n; i++) {
+          W[i] = randn(rng);
+          U[i] = randn(rng);
+          // Continuous/propensity-driven treatment intensity + binary draw
+          const pA = 1 / (1 + Math.exp(-(lambdaW * W[i] + rhoU * U[i])));
+          A[i] = rng() < pA ? 1 : 0;
+          M[i] = 0.8 * W[i] + medA * A[i] + randn(rng) * 0.85;
+          Y[i] = -1.6 * W[i] - 2.1 * rhoU * U[i] + tauDirect * A[i] + medY * M[i] + randn(rng) * 1.1;
+        }
+
+        // Ground-truth observed edges among (0:W, 1:A, 2:M, 3:Y)
+        const trueDir = Array.from({ length: 4 }, () => new Array(4).fill(false));
+        if (lambdaW > 0.01) trueDir[0][1] = true; // W -> A
+        trueDir[0][2] = true; // W -> M
+        trueDir[0][3] = true; // W -> Y
+        if (includeMed) {
+          trueDir[1][2] = true; // A -> M
+          trueDir[2][3] = true; // M -> Y
+        }
+        if (Math.abs(tauDirect) > 0.01) {
+          trueDir[1][3] = true; // A -> Y
+        }
+
+        const tiers = { wFirst, aBeforeMY };
+        let discDir;
+        if (algo === "pc") {
+          discDir = runPC4Nodes([W, A, M, Y], alphaPC, tiers);
+        } else if (algo === "bic") {
+          discDir = runScoreSearch4Nodes([W, A, M, Y], false, tiers);
+        } else if (algo === "notears_raw") {
+          discDir = runScoreSearch4Nodes([W, A, M, Y], true, tiers);
+        } else {
+          // Domain-informed DAG
+          discDir = trueDir.map(r => [...r]);
+          discDir[1][3] = true; // Target query arrow A -> Y included for evaluation
+        }
+
+        // Score discovered edges against ground-truth observed DAG
+        let correct = 0, reversed = 0, spurious = 0, missed = 0, undirected = 0;
+        const edgeRows = [];
+        for (let i = 0; i < 4; i++) {
+          for (let j = i + 1; j < 4; j++) {
+            const t_ij = trueDir[i][j], t_ji = trueDir[j][i];
+            const d_ij = discDir[i][j], d_ji = discDir[j][i];
+            const uName = OBS_NAMES[i], vName = OBS_NAMES[j];
+            if (t_ij || t_ji) {
+              const tFrom = t_ij ? uName : vName;
+              const tTo = t_ij ? vName : uName;
+              if (d_ij && d_ji) {
+                undirected++;
+                edgeRows.push({ pair: `${tFrom} -> ${tTo}`, found: `${uName} - ${vName} (undirected)`, status: "Ambiguous (Equiv. Class)", color: "#e07020" });
+              } else if ((t_ij && d_ij && !d_ji) || (t_ji && d_ji && !d_ij)) {
+                correct++;
+                edgeRows.push({ pair: `${tFrom} -> ${tTo}`, found: `${tFrom} -> ${tTo}`, status: "Correct", color: "#008f5d" });
+              } else if ((t_ij && d_ji && !d_ij) || (t_ji && d_ij && !d_ji)) {
+                reversed++;
+                edgeRows.push({ pair: `${tFrom} -> ${tTo}`, found: `${tTo} -> ${tFrom}`, status: "Reversed!", color: "#e07020" });
+              } else {
+                missed++;
+                edgeRows.push({ pair: `${tFrom} -> ${tTo}`, found: "None", status: "Missed", color: "#6b6258" });
+              }
+            } else if (d_ij || d_ji) {
+              spurious++;
+              const lbl = d_ij && d_ji ? `${uName} - ${vName}` : d_ij ? `${uName} -> ${vName}` : `${vName} -> ${uName}`;
+              edgeRows.push({ pair: `No direct ${uName}, ${vName} edge`, found: lbl, status: "Spurious Hallucination!", color: "#950606" });
+            }
+          }
+        }
+
+        const totalDiscovered = correct + reversed + spurious + undirected;
+        const totalTrue = correct + reversed + missed + undirected;
+        const precision = totalDiscovered > 0 ? correct / totalDiscovered : 1;
+        const recall = totalTrue > 0 ? correct / totalTrue : 1;
+
+        // Downstream causal effect estimates:
+        // 1. Naive: Y ~ A
+        const estNaive = fitOLS(Y, [A]).beta[1];
+        // 2. Domain backdoor set {W}: Y ~ A + W
+        const estBackdoorW = fitOLS(Y, [A, W]).beta[1];
+        // 3. Discovery-implied adjustment: parents of A in discDir (or 0 if discDir says Y -> A!)
+        let estDiscovery = 0;
+        let discImpliedNote = "";
+        if (discDir[3][1] && !discDir[1][3]) {
+          // Reversed Y -> A! Discovery claims A has zero downstream path to Y
+          estDiscovery = 0.0;
+          discImpliedNote = "Graph oriented Y -> A (claims ATE = 0!)";
+        } else {
+          // Adjust for parents of A and any variable discovered as confounder, plus check if M wrongly treated as parent/confounder
+          const adjustCols = [];
+          const adjustNames = [];
+          if (discDir[0][1]) { adjustCols.push(W); adjustNames.push("W"); }
+          if (discDir[2][1]) { adjustCols.push(M); adjustNames.push("M (mediator!)"); }
+          estDiscovery = fitOLS(Y, [A, ...adjustCols]).beta[1];
+          discImpliedNote = adjustNames.length ? `Adjusted for {${adjustNames.join(", ")}}` : "Adjusted for {} (empty)";
+        }
+        // 4. Oracle check {W, U}: Y ~ A + W + U
+        const estOracleWU = fitOLS(Y, [A, W, U]).beta[1];
+
+        return {
+          trueDir, discDir, edgeRows,
+          correct, reversed, spurious, missed, undirected,
+          precision, recall,
+          trueTotalATE, estNaive, estDiscovery, discImpliedNote, estBackdoorW, estOracleWU,
+        };
+      }, [tauDirect, includeMed, lambdaW, rhoU, algo, alphaPC, wFirst, aBeforeMY]);
+
+      const renderFiveNodeSVG = (isOracleView) => {
+        const r = 21;
+        const renderLine = (fromKey, toKey, color, dashed = false, undirected = false, keyStr = "") => {
+          const p1 = OBS_LABELS[fromKey], p2 = OBS_LABELS[toKey];
+          const dx = p2.x - p1.x, dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          const x1 = p1.x + (dx / len) * (r + 3);
+          const y1 = p1.y + (dy / len) * (r + 3);
+          const x2 = p2.x - (dx / len) * (r + (undirected ? 3 : 8));
+          const y2 = p2.y - (dy / len) * (r + (undirected ? 3 : 8));
+          const markerId = color === "#950606" ? "arr-red" : color === "#008f5d" ? "arr-green" : color === "#e07020" ? "arr-orange" : "arr-dark";
+          return (
+            <line
+              key={keyStr}
+              x1={x1} y1={y1} x2={x2} y2={y2}
+              stroke={color}
+              strokeWidth="2.3"
+              strokeDasharray={dashed ? "5,4" : "none"}
+              markerEnd={undirected ? undefined : `url(#${markerId})`}
+            />
+          );
+        };
+
+        const lines = [];
+        if (isOracleView) {
+          for (let i = 0; i < 4; i++) {
+            for (let j = 0; j < 4; j++) {
+              if (simResult.trueDir[i][j]) {
+                lines.push(renderLine(OBS_NAMES[i], OBS_NAMES[j], "#1a1814", false, false, `t-${i}-${j}`));
+              }
+            }
+          }
+          if (rhoU > 0.01) {
+            lines.push(renderLine("U", "A", "#950606", true, false, "u-a"));
+            lines.push(renderLine("U", "Y", "#950606", true, false, "u-y"));
+          }
+        } else {
+          for (let i = 0; i < 4; i++) {
+            for (let j = i + 1; j < 4; j++) {
+              const dij = simResult.discDir[i][j], dji = simResult.discDir[j][i];
+              const tij = simResult.trueDir[i][j], tji = simResult.trueDir[j][i];
+              if (!dij && !dji) continue;
+              if (dij && dji) {
+                lines.push(renderLine(OBS_NAMES[i], OBS_NAMES[j], "#e07020", true, true, `d-${i}-${j}`));
+              } else {
+                const fromIdx = dij ? i : j;
+                const toIdx = dij ? j : i;
+                let col = "#950606"; // spurious default
+                if (simResult.trueDir[fromIdx][toIdx]) col = "#008f5d";
+                else if (tij || tji) col = "#e07020"; // reversed
+                lines.push(renderLine(OBS_NAMES[fromIdx], OBS_NAMES[toIdx], col, false, false, `d-${i}-${j}`));
+              }
+            }
+          }
+        }
+
+        const keysToShow = isOracleView ? ["W", "A", "M", "Y", "U"] : ["W", "A", "M", "Y"];
+
+        return (
+          <svg viewBox="0 0 410 255" style={{ width: "100%", height: "auto", display: "block" }}>
+            <defs>
+              <marker id="arr-dark" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#1a1814" />
+              </marker>
+              <marker id="arr-green" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#008f5d" />
+              </marker>
+              <marker id="arr-red" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#950606" />
+              </marker>
+              <marker id="arr-orange" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M0,0 L8,4 L0,8 Z" fill="#e07020" />
+              </marker>
+            </defs>
+            {!isOracleView && rhoU > 0.01 && (
+              <g opacity="0.45">
+                <circle cx={OBS_LABELS.U.x} cy={OBS_LABELS.U.y} r={r} fill="#fbf7ef" stroke="#950606" strokeDasharray="4,3" strokeWidth="1.5" />
+                <text x={OBS_LABELS.U.x} y={OBS_LABELS.U.y + 4} textAnchor="middle" fontSize="11" fill="#950606">U?</text>
+                <text x={OBS_LABELS.U.x} y={OBS_LABELS.U.y - 26} textAnchor="middle" fontSize="10" fill="#950606">Unobserved by algorithm</text>
+              </g>
+            )}
+            {lines}
+            {keysToShow.map(k => {
+              const nd = OBS_LABELS[k];
+              const isU = k === "U";
+              if (isU && rhoU <= 0.01) return null;
+              const strokeCol = isU ? "#950606" : k === "A" ? "#008f5d" : k === "Y" ? "#950606" : "#0891b2";
+              return (
+                <g key={k}>
+                  <circle
+                    cx={nd.x} cy={nd.y} r={r}
+                    fill={isU ? "#fbf7ef" : "#ffffff"}
+                    stroke={strokeCol}
+                    strokeWidth="2.3"
+                    strokeDasharray={isU ? "4,3" : "none"}
+                  />
+                  <text x={nd.x} y={nd.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={strokeCol}>{nd.title}</text>
+                  <text x={nd.x} y={nd.y + 35} textAnchor="middle" fontSize="10.5" fill="#6b6258">{nd.desc}</text>
+                </g>
+              );
+            })}
+          </svg>
+        );
+      };
+
+      const dagittyExport = useMemo(() => {
+        const lines = ["dag {", '  A [exposure]', '  Y [outcome]'];
+        if (rhoU > 0.01) lines.push('  U [latent]');
+        if (lambdaW > 0.01) lines.push('  W -> A');
+        lines.push('  W -> M', '  W -> Y');
+        if (includeMed) lines.push('  A -> M', '  M -> Y');
+        lines.push('  A -> Y');
+        if (rhoU > 0.01) lines.push('  U -> A', '  U -> Y');
+        lines.push("}");
+        return lines.join("\n");
+      }, [lambdaW, rhoU, includeMed]);
+
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div className="bone-panel" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#6b6258", marginRight: 4 }}>Presets:</span>
+              <button className="btn" onClick={() => applyPreset("latent_trap")}>1. Null Effect + Hidden U Trap</button>
+              <button className="btn" onClick={() => applyPreset("pneumonia_paradox")}>2. Confounded Vaccine + Mediator</button>
+              <button className="btn" onClick={() => applyPreset("clean_world")}>3. Measured Only (rho = 0)</button>
+              <button className="btn btn-accent" onClick={() => applyPreset("domain_rescue")}>4. Apply Domain DAG Rescue</button>
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {[
+                { id: "pc", label: "PC (Constraint)" },
+                { id: "bic", label: "GES / BIC (Score)" },
+                { id: "notears_raw", label: "Raw-Scale L2 (Varsortability)" },
+                { id: "domain", label: "Domain DAG + Roadmap" },
+              ].map(b => (
+                <button key={b.id} className={`btn ${algo === b.id ? "btn-active" : ""}`} onClick={() => setAlgo(b.id)}>
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="two-col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <div className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <span className="badge" style={{ background: "rgba(149,6,6,0.1)", color: "#950606" }}>Q · ORACLE DATA-GENERATING SCM</span>
+                <span className="mono" style={{ fontSize: "0.76rem" }}>
+                  True Total ATE = {simResult.trueTotalATE >= 0 ? "+" : ""}{simResult.trueTotalATE.toFixed(2)}
+                </span>
+              </div>
+              {renderFiveNodeSVG(true)}
+            </div>
+
+            <div className="card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <span className="badge" style={{ background: "rgba(8,145,178,0.12)", color: "#0891b2" }}>
+                  {algo === "domain" ? "Q + D · DOMAIN-CONSTRAINED GRAPH" : "D · ALGORITHM DISCOVERED GRAPH"}
+                </span>
+                <span className="mono" style={{ fontSize: "0.75rem", color: "#3a342c" }}>
+                  Directed Precision {(100 * simResult.precision).toFixed(0)}% | Recall {(100 * simResult.recall).toFixed(0)}%
+                </span>
+              </div>
+              {renderFiveNodeSVG(false)}
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: "0.74rem", marginTop: 4, color: "#6b6258" }}>
+                <span><strong style={{ color: "#008f5d" }}>Green:</strong> Correct</span>
+                <span><strong style={{ color: "#e07020" }}>Orange:</strong> Reversed / Undirected</span>
+                <span><strong style={{ color: "#950606" }}>Red:</strong> Spurious Hallucination</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="card two-col" style={{ display: "grid", gridTemplateColumns: "1fr 1.15fr", gap: 20 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <h3 style={{ fontSize: "1.05rem" }}>Structural &amp; Domain Controls (n = 1,200)</h3>
+              <div>
+                <label style={{ fontSize: "0.79rem", fontWeight: 600 }}>
+                  True direct effect <Tex math="\tau_{A \to Y}" />: <span className="mono">{tauDirect.toFixed(1)}</span>
+                </label>
+                <input type="range" min="-3.0" max="5.0" step="0.5" value={tauDirect} onChange={e => setTauDirect(parseFloat(e.target.value))} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.79rem", fontWeight: 600 }}>
+                  Measured confounding <Tex math="\lambda_W" /> (<span className="mono">W -&gt; A</span>): <span className="mono">{lambdaW.toFixed(2)}</span>
+                </label>
+                <input type="range" min="0.0" max="1.8" step="0.1" value={lambdaW} onChange={e => setLambdaW(parseFloat(e.target.value))} />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.79rem", fontWeight: 600, color: "#950606" }}>
+                  Unmeasured confounding <Tex math="\rho_U" /> (<span className="mono">U -&gt; A, Y</span>): <span className="mono">{rhoU.toFixed(2)}</span>
+                </label>
+                <input type="range" min="0.0" max="1.8" step="0.05" value={rhoU} onChange={e => setRhoU(parseFloat(e.target.value))} />
+              </div>
+              {algo === "pc" && (
+                <div>
+                  <label style={{ fontSize: "0.79rem", fontWeight: 600 }}>
+                    PC Fisher-z test significance <Tex math="\alpha" />: <span className="mono">{alphaPC.toFixed(3)}</span>
+                  </label>
+                  <input type="range" min="0.005" max="0.10" step="0.005" value={alphaPC} onChange={e => setAlphaPC(parseFloat(e.target.value))} />
+                </div>
+              )}
+
+              <div className="bone-panel" style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: "0.81rem" }}>
+                <div style={{ fontWeight: 600, color: "#1a1814" }}>Domain Knowledge Constraints:</div>
+                <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+                  <input type="checkbox" checked={includeMed} onChange={e => setIncludeMed(e.target.checked)} />
+                  Active mediator path <span className="mono">A -&gt; M -&gt; Y</span> (+2.10 indirect effect)
+                </label>
+                <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+                  <input type="checkbox" checked={wFirst} onChange={e => setWFirst(e.target.checked)} />
+                  Tier 1: Baseline W precedes A, M, Y (forbid arrows into W)
+                </label>
+                <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+                  <input type="checkbox" checked={aBeforeMY} onChange={e => setABeforeMY(e.target.checked)} />
+                  Tier 2: Treatment A precedes M, Y (forbid M -&gt; A and Y -&gt; A)
+                </label>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <h3 style={{ fontSize: "1.05rem" }}>Downstream Estimation &amp; Edge Audit</h3>
+              <table className="ed-table">
+                <thead>
+                  <tr>
+                    <th>Strategy</th>
+                    <th>Adjustment</th>
+                    <th>Est. ATE</th>
+                    <th>Bias vs. Oracle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1. Naive Unadjusted</td>
+                    <td className="mono">{"{}"}</td>
+                    <td className="mono">{simResult.estNaive.toFixed(2)}</td>
+                    <td className="mono" style={{ color: "#950606", fontWeight: 600 }}>
+                      {(simResult.estNaive - simResult.trueTotalATE >= 0 ? "+" : "") + (simResult.estNaive - simResult.trueTotalATE).toFixed(2)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>2. Discovery-Driven</td>
+                    <td style={{ fontSize: "0.77rem" }}>{simResult.discImpliedNote}</td>
+                    <td className="mono">{simResult.estDiscovery.toFixed(2)}</td>
+                    <td className="mono" style={{ color: Math.abs(simResult.estDiscovery - simResult.trueTotalATE) < 0.25 ? "#008f5d" : "#950606", fontWeight: 600 }}>
+                      {(simResult.estDiscovery - simResult.trueTotalATE >= 0 ? "+" : "") + (simResult.estDiscovery - simResult.trueTotalATE).toFixed(2)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>3. Domain Backdoor DAG</td>
+                    <td className="mono">{"{W}"} (blocks W; skips M)</td>
+                    <td className="mono">{simResult.estBackdoorW.toFixed(2)}</td>
+                    <td className="mono" style={{ color: Math.abs(simResult.estBackdoorW - simResult.trueTotalATE) < 0.25 ? "#008f5d" : "#e07020", fontWeight: 600 }}>
+                      {(simResult.estBackdoorW - simResult.trueTotalATE >= 0 ? "+" : "") + (simResult.estBackdoorW - simResult.trueTotalATE).toFixed(2)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>4. Sealed Oracle Check</td>
+                    <td className="mono">{"{W, U}"} (if U revealed)</td>
+                    <td className="mono">{simResult.estOracleWU.toFixed(2)}</td>
+                    <td className="mono" style={{ color: "#008f5d", fontWeight: 600 }}>
+                      {(simResult.estOracleWU - simResult.trueTotalATE >= 0 ? "+" : "") + (simResult.estOracleWU - simResult.trueTotalATE).toFixed(2)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div className="bone-panel" style={{ fontSize: "0.81rem" }}>
+                <strong>Why Discovery Fails Here:</strong>{" "}
+                {rhoU > 0.01 && Math.abs(tauDirect) < 0.01 && !includeMed
+                  ? "True effect of A on Y is 0.00, yet hidden acuity U drives both A and Y. Because U is absent from the data table, PC and score search hallucinate a direct A-Y edge!"
+                  : rhoU > 0.01
+                    ? "Hidden acuity U violates causal sufficiency: adjusting for measured W closes the observed backdoor path, while the remaining discrepancy is the Step 4 Causal Gap (quantified via sensitivity analysis in Step 7 rather than hidden inside an algorithm)."
+                    : algo === "notears_raw"
+                      ? "Varsortability trap: multiplying Y onto a larger clinical measurement scale inflates residual variance and tricks raw-scale L2 continuous search into reversing arrows toward high-variance nodes!"
+                      : "Even with zero unmeasured confounding (rho = 0), unconstrained discovery struggles to orient Markov-equivalent skeletons without temporal domain tiers."}
+              </div>
+
+              <details style={{ borderTop: "1px solid #d6cdba" }}>
+                <summary style={{ fontSize: "0.83rem" }}>Export DAGitty Specification (for Causal Navigator Step 2)</summary>
+                <pre style={{ background: "#0a1628", color: "#fbf7ef", padding: 12, borderRadius: 4, fontSize: "0.77rem", overflowX: "auto" }}>
+                  {dagittyExport}
+                </pre>
+              </details>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // MAIN APP SHELL
+    // =========================================================================
+    function App() {
+      const [activeTab, setActiveTab] = useState(0);
+
+      return (
+        <div style={{ maxWidth: 1140, margin: "0 auto", padding: "28px 20px 56px" }}>
+          <header style={{ borderBottom: "1px solid var(--hairline)", paddingBottom: 18, marginBottom: 22 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <span className="badge" style={{ background: "#0a1628", color: "#ffffff" }}>PBHLT 7115 · SESSION 02B</span>
+              <span className="badge" style={{ background: "rgba(149,6,6,0.1)", color: "#950606" }}>Q · CAUSAL MODEL</span>
+              <span className="badge" style={{ background: "rgba(8,145,178,0.12)", color: "#0891b2" }}>D · IDENTIFIABILITY</span>
+              <a
+                href="https://navigator.tao-rwd.com"
+                target="_blank"
+                rel="noreferrer"
+                style={{ marginLeft: "auto", fontSize: "0.8rem", color: "#e07020", textDecoration: "none", fontWeight: 600 }}
+              >
+                8-Step Causal Navigator &rarr;
+              </a>
+            </div>
+            <h1 style={{ fontSize: "1.95rem", color: "#1a1814", marginBottom: 6 }}>
+              Causal Discovery &amp; Markov Equivalence Sandbox
+            </h1>
+            <p className="serif" style={{ fontSize: "1.06rem", color: "#3a342c", maxWidth: 880 }}>
+              Test graphical d-separation, Markov equivalence classes, and structure-learning algorithms inside a controlled simulation laboratory where ground truth is known.
+            </p>
+          </header>
+
+          <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--hairline)", paddingBottom: 12, marginBottom: 20, flexWrap: "wrap" }}>
+            <button
+              className={`btn ${activeTab === 0 ? "btn-active" : ""}`}
+              onClick={() => setActiveTab(0)}
+            >
+              1. Forks, Chains, Colliders &amp; Markov Equivalence
+            </button>
+            <button
+              className={`btn ${activeTab === 1 ? "btn-active" : ""}`}
+              onClick={() => setActiveTab(1)}
+            >
+              2. Unmeasured Confounding (U) vs. Discovery Algorithms
+            </button>
+          </div>
+
+          {activeTab === 0 ? <TripletTab /> : <DiscoveryStressTab />}
+
+          <section style={{ marginTop: 26, borderTop: "1px solid var(--hairline)", paddingTop: 14 }}>
+            <details>
+              <summary>Methodological Notes: Markov Equivalence, Causal Sufficiency, and Varsortability</summary>
+              <div style={{ fontSize: "0.85rem", color: "#3a342c", display: "grid", gap: 10, paddingTop: 6 }}>
+                <p>
+                  <strong>1. Verma &amp; Pearl Equivalence Theorem:</strong> Two DAGs belong to the same Markov equivalence class if and only if they share the same undirected skeleton and the same unshielded v-structures (<Tex math="X \to Z \leftarrow Y" /> with no edge between <Tex math="X" /> and <Tex math="Y" />). Inside an equivalence class, observational conditional independencies are identical even when causal adjustment rules are opposites.
+                </p>
+                <p>
+                  <strong>2. Causal Sufficiency Failure under Latent U:</strong> Constraint-based PC and score-based GES/NOTEARS assume every common cause of two measured variables is itself measured in the table. When latent clinical acuity <Tex math="U" /> drives both treatment <Tex math="A" /> and outcome <Tex math="Y" />, no subset of observed variables renders <Tex math="A \perp\!\!\!\perp Y \mid S" />, forcing structure search to invent a direct edge between <Tex math="A" /> and <Tex math="Y" />.
+                </p>
+                <p>
+                  <strong>3. Varsortability in Continuous Optimization:</strong> Unnormalized least-squares DAG learners (such as raw-scale NOTEARS) preferentially orient arrows from lower-variance parents toward higher-variance children (Reisach et al., 2021), an artifact of measurement units rather than causal mechanism.
+                </p>
+              </div>
+            </details>
+          </section>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>

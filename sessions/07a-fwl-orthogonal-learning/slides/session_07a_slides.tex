@@ -1,0 +1,326 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+\definecolor{mlpurple}{RGB}{110, 30, 130}
+
+\setbeamertemplate{footline}{}
+
+\title{Partialling Out to Orthogonal ML}
+\subtitle{FWL (1933), DoubleML, TMLE, and the EIF}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+\begin{frame}{Local Arc Across Weeks 4 to 7}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/plan.png}
+\end{center}
+\end{frame}
+
+% ============================================================
+% PART 1: THE FWL THEOREM
+% ============================================================
+
+\section{The Frisch--Waugh--Lovell (FWL) Theorem}
+
+\begin{frame}{Our Point-Treatment Estimation Progression}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2.7cm, minimum height=0.9cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[box] (ipw) at (0,0) {IPW\\{\footnotesize Model $P(A\mid W)$}};
+\node[box] (gcomp) at (3.7,0) {G-comp\\{\footnotesize Model $E[Y\mid A,W]$}};
+\node[box] (aipw) at (7.4,0) {AIPW\\{\footnotesize Both models}};
+\node[box, fill=yellow!15] (tmle) at (11.1,0) {TMLE / DML\\{\footnotesize Orthogonal ML}};
+
+\draw[arrow, confoundergray] (ipw) -- (gcomp);
+\draw[arrow, confoundergray] (gcomp) -- (aipw);
+\draw[arrow, confoundergray] (aipw) -- (tmle);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.35cm}
+\textbf{Today (Roadmap Steps 5 \& 6):} Unpack the mathematical engine shared by \texttt{DoubleML} and \texttt{TMLE}, starting with a classic 1933 econometrics theorem.
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What does linear ``controlling for $W$'' do mechanically?}}
+
+\vspace{0.45cm}
+{\color{confoundergray} Decomposing multiple regression into explicit residualization steps.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Standard Multiple Regression Adjustment}
+
+Consider the linear regression of outcome $Y$ on binary treatment $A$ and measured confounders $W$:
+\[
+  Y_i = \beta_0 + \underbrace{\beta_1}_{\text{treatment slope}} A_i + \beta_2 W_{1i} + \beta_3 W_{2i} + \cdots + \varepsilon_i
+\]
+
+\vspace{0.35cm}
+In ordinary least squares (OLS), $\hat{\beta}_1$ is described as the association between $A$ and $Y$ ``holding $W$ constant.'' How does OLS isolate that variation?
+
+\end{frame}
+
+\begin{frame}{The Frisch--Waugh--Lovell Theorem (1933)}
+
+\textbf{Frisch \& Waugh (1933); Lovell (1963):} The OLS coefficient $\hat{\beta}_1$ from the full model is \textbf{algebraically identical} to the slope from three steps:
+
+\begin{enumerate}
+  \item \textbf{Residualize treatment $A$:} Regress $A$ on $W$ and save residuals $\tilde{A}_i = A_i - \hat{E}_{\text{OLS}}[A \mid W_i]$.
+  \item \textbf{Residualize outcome $Y$:} Regress $Y$ on $W$ and save residuals $\tilde{Y}_i = Y_i - \hat{E}_{\text{OLS}}[Y \mid W_i]$.
+  \item \textbf{Regress residuals on residuals:} Compute $\hat{\beta}_1 = \dfrac{\sum_{i=1}^n \tilde{A}_i \tilde{Y}_i}{\sum_{i=1}^n \tilde{A}_i^2}$.
+\end{enumerate}
+
+\vspace{0.3cm}
+\begin{center}
+\colorbox{yellow!20}{\parbox{0.84\textwidth}{\centering
+Partialling out strips the confounder-predictable component from both $A$ and $Y$, estimating the treatment effect from the remaining orthogonal variation.
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}[fragile]{Verifying Exact FWL Equivalence in R}
+
+\footnotesize
+\begin{verbatim}
+# Simulated statin SCM: true ATE = -20.0 mg/dL
+coef(lm(cholesterol ~ statin, data = obs))["statin"]                        # Biased crude
+
+# Full multiple regression
+coef(lm(cholesterol ~ statin + age + gender + priorchol, data = obs))["statin"]
+
+# Three-step FWL partialling out
+a_tilde <- resid(lm(statin ~ age + gender + priorchol, data = obs))
+y_tilde <- resid(lm(cholesterol ~ age + gender + priorchol, data = obs))
+coef(lm(y_tilde ~ -1 + a_tilde))["a_tilde"]                                 # Identical!
+\end{verbatim}
+\normalsize
+
+\vspace{0.2cm}
+The multiple-regression slope and the FWL residual-on-residual slope match to machine precision.
+
+\end{frame}
+
+\begin{frame}{Interactive Browser Companion (\texttt{viz/eif-visualization.html})}
+
+Open \texttt{viz/eif-visualization.html} to inspect six interactive panels:
+\begin{enumerate}
+  \item \textbf{Influence Function of a Sample Mean:} Drag observations to see unit-level pull on $\bar{X}$.
+  \item \textbf{Regression Leverage \& Residuals:} Influence equals surprise multiplied by leverage.
+  \item \textbf{FWL Step-by-Step:} Animate $A \sim W$, $Y \sim W$, and $\tilde{Y} \sim \tilde{A}$.
+  \item \textbf{TMLE Fluctuation Path:} Watch logistic tilting drive the empirical EIF mean to zero.
+  \item \textbf{DML Cross-Fitting:} Vary fold count $K$ and compare out-of-fold estimates.
+  \item \textbf{Method Synthesis:} Side-by-side summary of estimation properties.
+\end{enumerate}
+
+\end{frame}
+
+% ============================================================
+% PART 2: FROM FWL TO DML
+% ============================================================
+
+\section{From Linear FWL to Double Machine Learning}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What happens when we replace OLS with machine learning?}}
+
+\vspace{0.45cm}
+{\color{confoundergray} Overcoming regularization bias and overfitting bias.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Why Naive ML Substitution Fails: Regularization Bias}
+
+Suppose true confounding is nonlinear in $W$, and we plug random forests or LASSO directly into only an outcome regression $\hat{Q}(A,W)$:
+\begin{itemize}
+  \item Machine learning deliberately trades small bias for lower prediction variance (shrinkage, tree depth limits, $L_1/L_2$ penalties).
+  \item Nuisance estimation errors converge slower than parametric $\sqrt{n}$, typically at $O_P(n^{-1/4})$.
+  \item In a naive plug-in estimator, first-order nuisance error propagates linearly into $\hat{\psi}$, causing $\sqrt{n}(\hat{\psi} - \psi_0)$ to diverge and invalidating 95\% confidence intervals.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Double/Debiased Machine Learning (Chernozhukov et al., 2018)}
+
+\textbf{DML generalizes FWL to machine learning using two pillars:}
+
+\vspace{0.25cm}
+\begin{center}
+\colorbox{yellow!20}{\parbox{0.88\textwidth}{
+\textbf{1. Neyman Orthogonality:} Residualize \emph{both} $A$ and $Y$ so nuisance estimation errors multiply together: $O_P(n^{-1/4}) \times O_P(n^{-1/4}) = o_P(n^{-1/2})$.\\[6pt]
+\textbf{2. $K$-Fold Cross-Fitting:} Train ML nuisance learners on $K-1$ folds and compute residuals $\tilde{A}_i, \tilde{Y}_i$ strictly on held-out fold $k$ to eliminate own-observation overfitting bias.
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Visualizing FWL vs.\ DoubleML (Partially Linear Model)}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2.9cm, minimum height=0.88cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[font=\small\bfseries] at (-2.4, 1.45) {FWL (1933):};
+\node[box] (fwl1) at (1.0, 1.45) {OLS: $A \sim W$};
+\node[box] (fwl2) at (5.0, 1.45) {OLS: $Y \sim W$};
+\node[box] (fwl3) at (9.0, 1.45) {OLS: $\tilde{Y} \sim \tilde{A}$};
+\draw[arrow] (fwl1) -- (fwl2);
+\draw[arrow] (fwl2) -- (fwl3);
+
+\node[font=\small\bfseries, mlpurple] at (-2.4, 0) {DML (2018):};
+\node[box, fill=mlpurple!10] (dml1) at (1.0, 0) {Out-of-fold ML $\hat{m}(W)$};
+\node[box, fill=mlpurple!10] (dml2) at (5.0, 0) {Out-of-fold ML $\hat{\ell}(W)$};
+\node[box, fill=mlpurple!10] (dml3) at (9.0, 0) {Orthogonal $\tilde{Y} \sim \tilde{A}$};
+\draw[arrow, mlpurple] (dml1) -- (dml2);
+\draw[arrow, mlpurple] (dml2) -- (dml3);
+
+\node[font=\footnotesize, below=0.08cm of dml1] {$\hat{m}(W) \approx E[A\mid W]$};
+\node[font=\footnotesize, below=0.08cm of dml2] {$\hat{\ell}(W) \approx E[Y\mid W]$};
+\node[font=\footnotesize, below=0.08cm of dml3] {$\sqrt{n}$-normal slope $\hat{\theta}$};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+\footnotesize
+Note: Partially Linear Regression (\texttt{DoubleMLPLR}) assumes constant conditional effect $\theta_0$ across $W$; Interactive Regression (\texttt{DoubleMLIRM}) relaxes this to full heterogeneous ATE via the AIPW/EIF score!
+
+\end{frame}
+
+\begin{frame}{Neyman Orthogonality Stated Formally}
+
+Let $\theta_0$ denote the target causal parameter and $\eta_0$ denote the infinite-dimensional nuisance functions (such as $(g_0, Q_0)$ or $(m_0, \ell_0)$). A score $\varphi(O; \theta, \eta)$ is \textbf{Neyman orthogonal} if its Gateaux derivative with respect to $\eta$ vanishes at truth:
+\[
+  \left.\frac{\partial}{\partial r} E\bigl[\varphi\bigl(O;\, \theta_0,\, \eta_0 + r(\eta - \eta_0)\bigr)\bigr]\right|_{r=0} = 0.
+\]
+
+\vspace{0.25cm}
+\begin{itemize}
+  \item \textbf{Non-orthogonal plug-in:} Bias scales linearly with $\|\hat{\eta} - \eta_0\|$.
+  \item \textbf{Orthogonal score (DML \& TMLE):} First derivative is zero, leaving only quadratic product error $\|\hat{g} - g_0\| \cdot \|\hat{Q} - Q_0\|$.
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% PART 3: THE EFFICIENT INFLUENCE FUNCTION
+% ============================================================
+
+\section{The Efficient Influence Function (EIF)}
+
+\begin{frame}{One Formula Unifying Our Point-Treatment Toolkit}
+
+For the nonparametric ATE $\psi_0 = E_W[E(Y\mid A=1,W) - E(Y\mid A=0,W)]$, the \textbf{efficient influence function} is:
+\[
+  \text{EIF}(O_i; P) = \underbrace{\left[\frac{A_i}{g(W_i)} - \frac{1 - A_i}{1 - g(W_i)}\right]}_{\text{IPW clever weight}} \underbrace{\bigl(Y_i - \bar{Q}(A_i, W_i)\bigr)}_{\text{outcome residual}} + \underbrace{\bar{Q}(1, W_i) - \bar{Q}(0, W_i)}_{\text{G-computation contrast}} - \psi.
+\]
+
+\vspace{0.25cm}
+\begin{itemize}
+  \item \textbf{Semiparametric efficiency bound:} Smallest asymptotic variance $\operatorname{Var}(\text{EIF})/n$ achievable by any regular estimator.
+  \item \textbf{Neyman orthogonality \& double robustness:} Built directly into the product of weight and residual terms.
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% PART 4: DML VS TMLE
+% ============================================================
+
+\section{Comparing DoubleML and TMLE}
+
+\begin{frame}{DoubleML and TMLE: Two Paths Using the Same EIF}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.22\textwidth}p{0.36\textwidth}p{0.36\textwidth}@{}}
+\toprule
+\textbf{Dimension} & \textbf{DoubleML (\texttt{DoubleML})} & \textbf{TMLE (\texttt{tmle} / \texttt{CV-TMLE})} \\
+\midrule
+Disciplinary root & Econometrics (FWL + orthogonal moments) & Biostatistics (semiparametric substitution) \\
+How EIF is solved & Moment equation $\frac{1}{n}\sum \varphi(O_i;\hat{\psi},\hat{\eta}) = 0$ & Fluctuate $\hat{Q}^0 \mapsto \hat{Q}^*$ so score equals $0$ \\
+Estimator class & Estimating-equation / moment estimator & Plug-in substitution estimator \\
+Respects $[0,1]$ bounds? & Unconstrained linear score & Yes (logistic tilting on logit scale) \\
+Sample splitting & Mandatory ($K$-fold cross-fitting) & Recommended (\texttt{CV-TMLE}) for rich ML \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.2cm}
+\small
+Both achieve $\sqrt{n}$-asymptotic normality when positivity holds and nuisance learners converge fast enough.
+
+\end{frame}
+
+\begin{frame}{Companion R Notebook (\texttt{code/session\_07a\_worked\_example.Rmd})}
+
+Applies \textbf{seven estimators} to a single base-R statin--cholesterol SCM (true $\text{ATE} = -20.0$ mg/dL):
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Classical / Single-Nuisance:}
+\begin{enumerate}
+  \item Unadjusted crude difference
+  \item Propensity score matching (\texttt{MatchIt})
+  \item Propensity score IPW (\texttt{WeightIt} + \texttt{survey})
+  \item SuperLearner G-computation
+\end{enumerate}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Residualization \& Orthogonal ML:}
+\begin{enumerate}\setcounter{enumi}{4}
+  \item Exact OLS FWL partialling out
+  \item Point-treatment \texttt{TMLE} (manual + package)
+  \item Cross-fitted \texttt{DoubleML} (\texttt{mlr3} + \texttt{ranger})
+\end{enumerate}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Session 7a Takeaways \& Bridge to 7b}
+
+\begin{enumerate}
+  \item \textbf{FWL (1933)} shows linear covariate adjustment is residual-on-residual regression.
+  \item \textbf{Neyman orthogonality + cross-fitting} allow machine learning to partial out nonlinear confounding without first-order regularization bias.
+  \item \textbf{\texttt{DoubleML} and \texttt{TMLE}} operationalize the same efficient influence function from moment and substitution perspectives.
+  \item \textbf{Next (Session 7b):} Every method in Sessions 4a--7a requires conditional exchangeability ($Y^a \perp\!\!\!\perp A \mid W$). What if an unmeasured confounder $U$ blocks the back door? Enter \textbf{Instrumental Variables} and **Checkpoint 3 (`CP3`)**.
+\end{enumerate}
+
+\end{frame}
+
+\end{document}

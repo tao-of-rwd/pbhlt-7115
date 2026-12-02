@@ -1,0 +1,429 @@
+% PBHLT 7115 Clinical Arc C3 study guide: Who Responds? VTE and Causal Variable Importance
+% Build (from this directory):
+%   BIBINPUTS=../../shared: latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build L3_study_guide.tex
+% Real-data numbers are transcribed from the committed CSVs under
+% results/longitudinal/repositioning/heterogeneity/ (source commit in
+% clinical-arc-shared/images/repo/SOURCE_COMMIT.txt); simulated numbers come through the
+% L3 macros inside \simest{} and \simtruth{}.
+\documentclass[11pt,letterpaper]{article}
+\input{../../clinical-arc-shared/pbhlt_guide_preamble.tex}
+\rhead{Session 12b (Clinical Arc C3) Study Guide}
+\loadnumbers{../../clinical-arc-shared/numbers_defaults_L3.tex}{../figures/full/numbers_L3.tex}
+
+\title{\textbf{Session 12b (Clinical Arc III) Study Guide}\\[0.3em]
+\large Who Responds? VTE and Causal Variable Importance}
+\author{PBHLT 7115: Causal Methods in Public Health (Spring 2027)}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+\keymessage{Three questions hide in one: does the effect vary, who carries it, and can you rank by it. Answer them in that order, and say which one you answered. :)}
+
+%----------------------------------------------------------------------
+\section{Heterogeneity as an Estimand}
+%----------------------------------------------------------------------
+
+Every estimate in C1 and C2 was an average: a risk difference at the hour-48 landmark, a survival-scale contrast of a policy against observed care. The natural next question is whether the effect of a repositioning policy varies by patient, which variables carry that variation, and which daily states, if any, respond. Each of these is a different \emph{estimand}, with its own identification, its own estimator and its own honest test. Collapsing them into ``is there heterogeneity?'' is how subgroup analyses go wrong.
+
+\begin{center}
+\begin{tabular}{p{3.6cm}p{4.6cm}p{6cm}}
+\toprule
+\textbf{The question} & \textbf{The estimand} & \textbf{The honest test} \\
+\midrule
+Does the effect vary? & VTE $= \mathrm{Var}(\tau(V))$ \citep{levy2021vte} & Is the VTE bounded away from zero? \\[0.4em]
+Who carries it? & TE-VIM $\Psi_s$ \citep{hines2025tevim}; TEM-VIP \citep{boileau2025temvip} & Is any $\Psi_s$ positive, and is the share $\psi_s$ estimable? \\[0.4em]
+Can you rank by it? & RATE: AUTOC, Qini \citep{yadlowsky2025rate} & Does a prioritisation rule beat random on held-out stays? \\[0.4em]
+Which daily states respond? & excursion effect $\beta(s)$ \citep{qian2021excursion} & Are there enough unexposed events to identify it? \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Four sentences the deck and this guide hold to.}
+On the injury scale a larger CATE means more injuries, so ``prioritise by predicted benefit'' means ranking by $-$CATE.
+A significantly negative AUTOC means the supplied ordering runs the wrong way (which is itself a form of heterogeneity), not ``no heterogeneity''.
+A VTE of zero is compatible with a constant non-zero effect.
+Failing to detect heterogeneity does not establish its absence.
+
+\textbf{Where this sits in the course.} New throughout. The efficient influence function of Session 7a is the raw material for every estimator here; the LMTP contrasts of C2 (and Session 8a) are the objects asked to vary; SuperLearner (6a) supplies the cross-fitted nuisance models; Session 13a (XAI, SHAP, and CAPRE) is the individualized recourse framework that follows next week.
+
+%----------------------------------------------------------------------
+\section{Concepts}
+%----------------------------------------------------------------------
+
+\begin{description}[leftmargin=1.5em, itemsep=3pt]
+  \item[CATE.] $\tau(V) = E[Y(1) - Y(0) \mid V]$ for a chosen set of baseline variables $V \subseteq W$. The ATE is $\psi = E[\tau(V)]$. The CATE depends on $V$: it is a different function for every choice of conditioning set.
+  \item[VTE.] $\mathrm{Var}(\tau(V))$, the variance of the treatment effect over profiles. A population parameter; zero means $\tau(V)$ is constant on $V$, not that it is zero. Three estimators: the naive $\mathrm{Var}(\hat\tau_i)$ (biased upward); the noise-corrected forest version, the variance of the predictions minus the mean forest variance estimate; and the one-step, the mean of $\widehat{\mathrm{VTE}}_i = (\varphi_i - \bar\varphi)^2 - (\varphi_i - \hat\tau_i)^2$.
+  \item[Pseudo-outcome $\varphi$.] The doubly robust score of 7a, one number per patient, with $E[\varphi \mid V] = \tau(V)$ if either $\mu_a \equiv \bar Q(a, \cdot)$ or $g$ is correct. Every method in this lecture is a function of $\varphi$. On the injury scale its benefit-oriented form is $-\varphi$.
+  \item[Honesty.] A tree that splits on one subsample and estimates on another. A leaf's estimate never saw the outcomes that drew its boundary \citep{wager2018causalforest}.
+  \item[Local centering.] Regressing $Y - \hat m(W)$ on $A - \hat g(W)$ instead of $Y$ on $A$, so the forest looks for effect variation rather than outcome variation \citep{athey2019grf}.
+  \item[RATE, TOC, AUTOC, Qini.] The rank-weighted average treatment effect: how much better the top-ranked patients do than the average, integrated over the coverage $q$ \citep{yadlowsky2025rate}. Honest when the ranking is learned on one half and evaluated on the other.
+  \item[Benefit orientation.] On the injury scale a larger CATE means more injuries, so ``prioritise by predicted benefit'' means ranking by $-$CATE. In code, \texttt{priorities = -tau\_hat}.
+  \item[$D_i$, the longitudinal pseudo-outcome.] The uncentered LMTP pseudo-outcome (the EIF plus $\hat\theta$) of a policy world minus that of the natural course; $\bar D$ is the committed contrast. Survival scale: negative means more injuries, so $D$ is already benefit-oriented.
+  \item[Bite.] The decision days a policy would actually change for a stay. Post-baseline and partly outcome-dependent, so $E[D \mid \text{bite}]$ is descriptive, not a conditional effect.
+  \item[Supported shift.] A policy enforced only while a frozen propensity model's cumulative weight stays at or under a cap. A different, named estimand; not a bias correction.
+  \item[TE-VIM.] $\Psi_s = E[(\tau(V) - \tau_{-s}(V_{-s}))^2]$: what the CATE loses without covariate group $s$; $\psi_s = \Psi_s/\mathrm{VTE}$ is the share \citep{hines2025tevim}. The one-step estimate is written $\hat\theta_s \equiv \hat\Psi_s$ ($\theta_d$ is the LMTP estimand).
+  \item[The guard.] Report $\psi_s$ only when the one-step VTE's lower 95\% bound is above zero; otherwise ``not estimable''.
+  \item[TEM-VIP.] The slope of $\tau(V)$ on a single modifier $V_j$, read as an importance with direction \citep{boileau2025temvip}.
+  \item[Excursion effect.] A per-day contrast from observed practice: does adequate charting today change next-day injury, by the morning's state $S_t$ \citep{qian2021excursion, yuqian2024missing}.
+  \item[Negative-control outcome.] An outcome that shares the confounding structure of the real one and has no causal path from the exposure \citep{lipsitch2010negativecontrols}. Here, next-day death.
+  \item[Exploratory score regression.] What the real longitudinal analysis is called, because the LMTP nuisances were not fitted on folds nested inside the forest's folds. The point-treatment TE-VIM in the script is the published Algorithm SS-B; the longitudinal one is not.
+\end{description}
+
+\newpage
+%----------------------------------------------------------------------
+\section{Algorithm Boxes}
+%----------------------------------------------------------------------
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 1: DR-learner, causal forest and the honest RATE (point treatment)}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Cross-fit $\hat\mu_a(W)$ and $\hat g(W)$ (SuperLearner, Session 6a). Form the pseudo-outcome
+  $\varphi_i = \hat\mu_1 - \hat\mu_0 + \dfrac{A_i - \hat g}{\hat g(1 - \hat g)}(Y_i - \hat\mu_{A_i})$ \citep{kennedy2023drlearner}.
+  \item Fit an honest, locally centred causal forest of $Y$ on $(W, A)$ \citep{athey2019grf}; read \texttt{average\_treatment\_effect} (the AIPW mean of $\varphi$), \texttt{test\_calibration} (mean and differential forest prediction) and \texttt{best\_linear\_projection} on prespecified modifiers.
+  \item Split the stays into honest halves. Learn priorities $S = -\hat\tau$ on half A (the most protected first); evaluate $\mathrm{TOC}(q)$ on half B with the \emph{benefit-oriented} scores $-\varphi$ (\texttt{DR.scores = -get\_scores(f\_ev)}, or a forest on $1 - Y$); integrate to the AUTOC and Qini. Repeat with the halves swapped. The longitudinal $D$ is on the survival scale and is already benefit-oriented.
+  \item Read the ranking: AUTOC $> 0$, the ranking helps; $\approx 0$, no better than random; significantly $< 0$, the ordering runs the wrong way (which is itself a form of heterogeneity).
+  \item Only if the calibration and the RATE show signal, estimate the VTE and move to Algorithm 3.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 2: the EIF-regression recipe (longitudinal policy contrast)}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Fit the policy world and the natural course with \texttt{lmtp\_tmle} on the same stays and the same folds (C2).
+  \item Extract both per-stay uncentered pseudo-outcomes $\tilde\varphi^{d}_i = \mathrm{EIF}^{d}_i + \hat\theta_d$ (\texttt{fit\$estimate@eif}; the EIF itself has mean zero, as in 7a; $\hat\theta_d$ is \texttt{fit\$estimate@x}); assert the stay ids align.
+  \item \textbf{Parity check}: $D = \tilde\varphi^{d} - \tilde\varphi^{\text{nat}}$ must satisfy $|\bar D - (\hat\theta_d - \hat\theta_{\text{nat}})| < 2 \times 10^{-3}$. If it fails, the two fits are not the committed contrast.
+  \item Best linear projection of $D$ on prespecified modifiers with HC1 standard errors.
+  \item Honest regression forest of $D$ on baseline $V$; calibration slope of $D$ on the centred prediction.
+  \item RATE with $D$ as the doubly robust score (\texttt{rank\_average\_treatment\_effect.fit}) on honest halves.
+  \item Label the output \emph{exploratory score regression} unless the LMTP nuisances were fitted on nested folds \citep{rudolph2022harmful, gilbert2025mediationallmtp}.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 3: one-step TE-VIM with the guard (Algorithm SS-B of \citet{hines2025tevim})}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Split stays into $K$ folds. For each validation fold $k$, train $\hat\tau^{(-k)}$ by regressing $\varphi$ on $V$ strictly on folds $\ne k$, and score fold $k$ with it.
+  \item For each covariate group $s$, train the reduced $\hat\tau^{(-k)}_{-s}$ on $V_{-s}$, also strictly on folds $\ne k$, with targets from \textbf{inner} out-of-fold fits of $\varphi$ on $V$ inside folds $\ne k$; score fold $k$. This nesting is what makes it Algorithm SS-B: with plain $K$-fold cross-fitting the out-of-fold $\hat\tau$ of the other folds was trained on fold $k$, so fold $k$ would leak into the reduced model's targets.
+  \item Per unit, on its validation fold, $\hat\theta_{s,i} = (\varphi_i - \hat\tau_{-s,i})^2 - (\varphi_i - \hat\tau_i)^2$ and $\widehat{\mathrm{VTE}}_i = (\varphi_i - \bar\varphi)^2 - (\varphi_i - \hat\tau_i)^2$. Pool the folds; average ($\hat\theta_s \equiv \hat\Psi_s$); SEs are $\mathrm{sd}/\sqrt n$.
+  \item Keep negative estimates (do not clip). They say that dropping the group improved the fit.
+  \item \textbf{The guard}: if the lower 95\% bound of $\widehat{\mathrm{VTE}}$ is above zero, report $\hat\psi_s = \hat\theta_s / \widehat{\mathrm{VTE}}$ with the influence function $(\hat\theta_{s,i} - \hat\psi_s \widehat{\mathrm{VTE}}_i)/\widehat{\mathrm{VTE}}$; otherwise report $\hat\theta_s$ and the words ``not estimable''.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 4: the observational causal excursion effect (per stay-day)}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Write the protocol first: units (eligible stay-days), exposure, proximal outcome, moderators $S_t$, history $H_t$, working model, test, negative control and an identification floor. Freeze it.
+  \item Cross-fit by stay, with history $h_t = (S_t, A_{t-1}, t, W)$: propensity $\hat p_a(h_t) = \hat P(A_t = a \mid h_t)$, censoring $\hat\pi(h_t, a) = \hat P(C_t = 1 \mid h_t, A_t = a)$, outcome regressions $\hat\mu_a(h_t) = \hat E[Y_{t+1} \mid h_t, A_t = a, C_t = 1]$.
+  \item Pseudo-outcomes $\xi_{a,it} = \hat\mu_a(h_t) + \dfrac{\mathbb{1}\{A_t = a\}\,C_t}{\hat p_a(h_t)\,\hat\pi(h_t, a)}(Y_{t+1} - \hat\mu_a(h_t))$, censoring factor on the residual only ($\xi$, not $\psi$: $\psi$ is the ATE and $\psi_s$ the TE-VIM share).
+  \item With $\tilde f(s) = (1, f(s)^\top)^\top$, solve the orthogonal score $\sum_{i,t} I_{it} \tilde f(S_{it})(\xi_{1,it} - e^{\tilde f(S_{it})^\top\beta}\xi_{0,it}) = 0$ by damped Newton; stay-clustered sandwich SEs; one omnibus Wald test of $\beta_1 = 0$, then Holm intervals.
+  \item Run the same machinery on the negative control before reading the headline.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+\newpage
+%----------------------------------------------------------------------
+\section{Assumptions}
+%----------------------------------------------------------------------
+
+\begin{enumerate}[leftmargin=1.5em, itemsep=3pt]
+  \item \textbf{Exchangeability, positivity, consistency} for the point and longitudinal contrasts, exactly as in C2. Heterogeneity inherits every failure of the average: if the average is confounded by indication, so is every conditional version of it. Consistency fails here by construction: the chart records a documentation, not a turn.
+  \item \textbf{Nuisance convergence.} The DR-learner and the forest need the product of nuisance errors to vanish fast enough; the VTE's efficient estimator is \emph{not} doubly robust and needs both nuisances to converge.
+  \item \textbf{Honesty.} Without it, the forest's leaves fit the noise they were split on and every calibration test flatters itself.
+  \item \textbf{Nested folds.} TE-VIM's one-step estimator needs the reduced model's training targets to be out of fold with respect to its validation fold (Algorithm SS-B). The real longitudinal analysis could not nest the LMTP nuisances inside the forest's folds, which is why it is labelled an exploratory score regression.
+  \item \textbf{The working model.} The excursion effect is estimated under $\beta(s) = \beta_0 + \beta_1^\top f(s)$, linear in the moderators on the log relative-risk scale; the score is consistent for the working-model projection, not for an arbitrary $\beta(s)$.
+  \item \textbf{The identification floor.} A seven-parameter working model is formally solvable from sixteen unexposed events and the answer is meaningless. The floor of 50 unexposed, uncensored events was stated before the re-run.
+  \item \textbf{The negative control's own assumptions.} It must share the confounding structure of the real outcome and have no causal path from the exposure. Death satisfies the second by construction; the first is an argument, not a proof.
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Sign Conventions}
+%----------------------------------------------------------------------
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Two scales, never flipped.} The point TMLE risk difference is on the \textbf{injury} scale: positive means more injuries. The report's primary adjusted contrast is RR $1.12$ ($1.00$ to $1.26$). The LMTP contrasts are on the \textbf{survival} scale (injury-free by day 9): negative means more injuries; the committed per-100 values are $-0.83$ (always adequate), $-0.58$ (Braden-responsive) and $-0.55$ (adequate on immobile days). Both lean non-protective. The CATE, the pseudo-outcome $\varphi$ and the forest's $\hat\tau$ in the point analysis are on the injury scale, so ``benefit'' is $-\hat\tau$; the longitudinal $D$ is on the survival scale, so benefit is $+D$. Say which scale a number is on before reading its sign.
+\end{minipage}}
+\end{center}
+
+%----------------------------------------------------------------------
+\section{The Real Results, Section by Section}
+%----------------------------------------------------------------------
+
+\realcaveat
+
+\subsection*{Point treatment: nothing to find, read carefully}
+
+The hour-48 landmark, $A$ = no inter-charting gap over six hours, the 36 confounders of C2: 31,224 stays, 21,339 exposed, 1,562 injuries. The causal forest's doubly robust average is $+0.47$ per 100 (SE $0.27$), beside the TMLE's $+0.55$. The calibration test's mean-prediction coefficient is $1.00$ ($p = 0.063$) and its differential-prediction coefficient $-1.09$ ($p = 0.991$). The honest RATE is negative in both directions: AUTOC $-0.014$ ($z = -3.2$) with half A ranking half B and $-0.009$ ($z = -1.6$) the other way; Qini $-0.0035$ ($z = -2.7$) and $-0.0020$ ($z = -1.4$). Every best-linear-projection coefficient on eleven candidate modifiers has $|t| < 1.3$; the sixteen prespecified subgroup effects lie between $-0.15$ and $+0.86$ per 100 with standard errors of $0.3$ to $0.6$. The propensity ranges from $0.33$ (first percentile $0.43$) to $0.91$ (99th percentile $0.86$).
+
+\textbf{Reading.} Ranking by the forest's predicted effect does worse than random, and no prespecified subgroup departs from the average. Not proof of homogeneity: failing to detect heterogeneity does not establish its absence, and a significantly negative AUTOC is itself a form of heterogeneity, pointing the wrong way. The A$\to$B AUTOC ($z = -3.2$) is not confirmed by B$\to$A ($z = -1.6$) or by calibration ($p = 0.99$): split instability rather than a reproducible profile. No VTE was run: with no reproducible signal in calibration or the RATE, it would estimate a quantity its own interval would place at zero (and its naive plug-in would be biased upward). The decision not to estimate is a result.
+
+\subsection*{Bite before response}
+
+The contrast $D$ follows the policy's bite. Where always-adequate changes none of a stay's days, mean $D$ is $-0.20$ per 100 (SE $0.26$; 21,067 stays); where it changes over two thirds, $-2.90$ (SE $0.75$; 4,629 stays). For Braden-responsive, $-0.37$ (SE $0.11$) and $-1.34$ (SE $0.71$) in the none-changed and up-to-a-third strata; for immobile-days, $-0.42$ (SE $0.10$) and $-2.52$ (SE $0.96$). Cells under 11 injuries are masked. The slope of $D$ on the share of days changed, per 100 from none to all changed, is $-3.3$ (SE $0.7$) for always-adequate, $-2.3$ ($0.9$) for responsive and $-0.9$ ($0.7$) for immobile-days; on the hours 0--48 charting count, $+0.25$ ($0.07$), $+0.15$ ($0.04$) and $+0.14$ ($0.03$) per 100 per charting. Among the 131 stays with six available days of which three or more were changed, mean $D$ is $-166$ per 100: no probability contrast can take that value; it is the targeted estimator extrapolating a never-adequate history to an always-adequate one. The unfavorable averages of C2 are carried by a few hundred rarely charted stays.
+
+\subsection*{The supported-shift refit}
+
+A frozen support rule (a lasso propensity of daily adequate charting on a seeded half) and a cumulative-weight cap of 5. On all stays ($n = 30{,}907$): always-adequate $-0.79$ per 100 (95\% CI $-1.28$ to $-0.29$) against the committed $-0.83$ ($-1.34$ to $-0.33$); Braden-responsive $-0.59$ ($-0.81$ to $-0.37$) against $-0.58$ ($-0.81$ to $-0.35$); immobile-days $-0.55$ ($-0.75$ to $-0.35$) against $-0.55$ ($-0.76$ to $-0.35$), the last inconclusive by the prespecified 5\% ESS floor. In the persistently immobile tier ($n = 4{,}809$ in the longitudinal panel; C2's point-cohort tier E has 4,931 stays, both real, two panels): responsive $-0.44$ ($-1.16$ to $+0.27$) against $-0.51$ ($-1.22$ to $+0.20$); immobile-days $-0.45$ ($-1.16$ to $+0.26$) against $-0.57$ ($-1.28$ to $+0.15$); always $-0.46$ ($-1.24$ to $+0.31$) against $-0.52$ ($-1.31$ to $+0.26$): every estimate moves toward zero by $0.06$ to $0.12$ per 100 while every interval still includes zero. Smallest-node ESS: 1,835, 1,610 and 1,369 of 30,907 on all stays; 948, 1,011 and 1,001 of 4,809 in the tier. The heaviest fitted weight is 168 (immobile-days, all stays). The per-day floor of 0.05 binds nowhere: the lowest daily propensity is $0.11$ and the first percentile $0.39$. The cap keeps 93\% of the days always-adequate changes (0.35 of 0.38 days per stay), so the contrast barely moves: stability under one restriction, not independence from extrapolation.
+
+\subsection*{TE-VIM on the three contrasts}
+
+Five-fold cross-fitted forests, five fold seeds, seven covariate groups. The one-step VTE is not bounded away from zero for any policy: always-adequate $-1.02 \times 10^{-4}$ (SE $0.67$; 95\% CI $-2.33$ to $+0.29$), Braden-responsive $-0.09$ ($-0.31$ to $+0.13$), immobile-days $+0.03$ ($-0.21$ to $+0.28$). Every group's unscaled $\hat\theta_s$ is negative and of the same size as every other group's: for always-adequate, from $-2.25$ (measurement intensity, SE $0.58$) to $-3.27$ (Braden subscales, SE $0.70$), $\times 10^{-4}$; for responsive, $-0.42$ to $-0.75$; for immobile-days, $-0.27$ to $-0.57$. Dropping any group improves the out-of-fold fit, the signature of a forest fitting noise. The normalised share is not estimable for every policy. There is no ranking of modifiers to read, and that is the result.
+
+\subsection*{Excursion effects and the negative control}
+
+89,174 eligible stay-days, 11,649 of them inadequately charted; median daily propensity $0.92$, first percentile $0.37$, maximum $0.99$. Of 915 next-day injuries, 16 fell on unexposed days, below the floor of 50: the injury model is not estimable. Next-day death is identified (2,944 deaths, 536 unexposed): reference-state log RR $-1.47$ (SE $0.13$; 95\% CI $-1.73$ to $-1.22$), relative risks $0.11$ to $0.15$ in every state; moderator coefficients $-0.69$ (SE $0.14$) for immobile mornings, $-0.11$ ($0.02$) per Braden point, $-0.31$ ($0.09$) for ventilation, $-0.008$ ($0.003$) per mmHg of MAP, $+0.04$ ($0.10$) for vasopressors and $+0.01$ ($0.03$) for the laboratory count; omnibus 6-df Wald $70.9$ ($p = 2.7 \times 10^{-13}$). Charting cannot cause survival; dying patients are not charted. The same force acts on the injury outcome, and no day-level model with this exposure can separate it from turning. The reading rule, verbatim in every output: a non-zero moderator coefficient measures how the prognostic association between charting adequacy and next-day injury varies across morning states, and must not be interpreted as heterogeneous causal efficacy of physical turning.
+
+\newpage
+%----------------------------------------------------------------------
+\section{The Simulation}
+%----------------------------------------------------------------------
+
+The lecture's script runs the same machinery on the simulated ICU of C1 and C2 (the simulator is \texttt{clinical-arc-clinical-arc-shared/sim\_icu.R}; the script is \texttt{code/L3\_heterogeneity.R}). Teaching days 1--6 (outcomes $Y_2$ to $Y_7$) are the repo's decision days 3--8 ($Y_4$ to $Y_9$). Under the simulator's default effect mode, turning protects only on immobile days, so the heterogeneity is real in the simulation even though the real data found none. Two instructor flags exist: an effect mode of \texttt{none} switches every turning-to-injury pathway off, and \texttt{constant\_logit} puts a constant coefficient on the logit scale. Note that a constant logit coefficient is \emph{not} a constant risk-difference CATE: the risk difference is largest where the baseline risk is near one half, so the VTE on the risk-difference scale is positive even in the ``homogeneous'' world. Say which scale a VTE is on.
+
+\simtruth{the oracle VTE from \texttt{truth\_cate()} is $\LthreeVteTrue \times 10^{-4}$ (Monte Carlo SE \LthreeVteTrueSE) on $n = \LthreeN$ landmark stays.}
+
+\simest{the forest's doubly robust ATE is \LthreeAteForest\ per 100 (SE \LthreeAteForestSE); the calibration differential is \LthreeCalibDiff\ ($p = \LthreeCalibP$); the honest AUTOC is \LthreeAutocOne\ ($z = \LthreeAutocOneZ$) and \LthreeAutocTwo\ ($z = \LthreeAutocTwoZ$) on the two halves; the naive VTE is \LthreeVteNaive, the noise-corrected \LthreeVteCorr\ and the one-step \LthreeVteOnestep\ with 95\% CI \LthreeVteOnestepCI, all $\times 10^{-4}$; TE-VIM $\hat\theta$ is \LthreeTevimMobility\ for mobility, \LthreeTevimPhysiology\ for physiology and \LthreeTevimIntensity\ for measurement intensity ($\times 10^{-4}$), and the mobility share is \LthreePsiMobility; under \texttt{effect=none} the one-step VTE interval is \LthreeNoneVteCI\ and the status is \LthreeNoneStatus.}
+
+\textbf{Reading the simulation.} The three questions do not have equal power. At about the real cohort's size, the calibration test and the honest RATE detect the planted modifier, a direction, while the one-step VTE, a variance built from squared noisy pseudo-outcomes, still has an interval covering zero, so the normalised TE-VIM share is not estimable even though heterogeneity exists. That is why "failure to detect is not absence" belongs on the list, and why the real data's null RATE is the more informative of its results. At $n = 5{,}000$ (try it) none of the three finds the modifier.
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{fig_L3_vte}
+\end{center}
+{\small Figure: the naive, noise-corrected and one-step VTE against the oracle truth (simulated; the naive variance of the predictions is not the truth, and the one-step interval is wide).}
+
+\simest{in the longitudinal extension (\texttt{make r-extended}) the parity gap is \LthreeEifParity\ per 100 and the BLP slope of $D$ on mobility is \LthreeBlpMobility\ per 100 per unit; the HC1 slope of $D$ on the fraction of days changed is \LthreeBiteSlope\ per 100; the supported immobile-days contrast is \LthreeSupportedContrast\ per 100 with smallest-node ESS \LthreeSupportedEss; the death negative control's log RR is \LthreeNcLogRR\ at \texttt{u\_strength = 0} and \LthreeNcLogRRU\ at \texttt{u\_strength = 1}; the excursion log RR for injury in the reference state is \LthreeExcInjury\ on \LthreeUnexposedEvents\ unexposed events.}
+
+\begin{center}
+\includegraphics[width=0.48\textwidth]{fig_L3_bite_vs_response}\hfill
+\includegraphics[width=0.48\textwidth]{fig_L3_supported}
+\end{center}
+{\small Figures: left, the simulated contrast $D$ against the policy's bite (descriptive, as in the real analysis); right, the supported shift beside the original policy with the truth from the same frozen rule (simulated).}
+
+The direction of the misclassification run (charted $A$ against delivered $T$) is a property of the joint data-generating process, not a law; the script reports whatever it realises, and the guide does not predict it.
+
+%----------------------------------------------------------------------
+\section{Comparison Tables}
+%----------------------------------------------------------------------
+
+\begin{center}
+{\small
+\begin{tabular}{p{2.2cm}p{3.0cm}p{2.0cm}p{2.8cm}p{3.0cm}}
+\toprule
+\textbf{Tool} & \textbf{Object} & \textbf{Scale} & \textbf{Answers} & \textbf{Honest when} \\
+\midrule
+SHAP (13a) & attribution of a fitted $f$ & prediction & what the model used & never about causes \\
+Permutation VIM \citep{williamson2023vimp} & population predictiveness & prediction & what is lost without $V_j$ & features not extrapolated \citep{hooker2021permutation} \\
+Forest $+$ RATE & $\hat\tau(V)$ and a ranking & effect & can you rank by it & ranked on held-out stays \\
+VTE & $\mathrm{Var}(\tau(V))$ & effect$^2$ & does it vary & both nuisances converge \\
+TE-VIM & $\Psi_s$, $\psi_s$ & effect$^2$ & who carries it & VTE bounded away from 0 \\
+TEM-VIP & slope of $\tau$ on $V_j$ & effect per unit & which direction & linear projection meant \\
+Excursion & $\beta(s)$ per day & log RR & which daily states & enough unexposed events \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.6em}
+
+\begin{center}
+{\small
+\begin{tabular}{p{2.6cm}p{5.4cm}p{6cm}}
+\toprule
+ & \textbf{Interaction SHAP (13a)} \citep{lundberg2020treeshap} & \textbf{VTE / TE-VIM / TEM-VIP (today)} \\
+\midrule
+The pair & feature $\times$ feature & treatment $\times$ covariate \\
+The scale & a model's prediction & the causal contrast \\
+The object & a decomposition of a fitted function & a population parameter with an estimand \\
+Validation & none of the pair itself & cross-fitted, honest, with an interval \\
+The gate & none & ``does it vary'' before ``which variable'' \\
+What it claims & what the model attributes & what would change if something were changed \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+Interaction SHAP, grown up: it moved out and got an estimand :) \ \citet{rudin2019stop} asks for models that are interpretable by construction; an estimand is the causal form of that demand.
+
+\newpage
+%----------------------------------------------------------------------
+\section{R Workflow Summary}
+%----------------------------------------------------------------------
+
+\subsection*{Causal forest, calibration and the honest RATE (\texttt{grf})}
+
+{\small
+\begin{verbatim}
+library(grf)
+cf <- causal_forest(X = W, Y = Y, W = A, num.trees = 500,
+                    honesty = TRUE, seed = 7115, num.threads = 2)
+average_treatment_effect(cf)                  # AIPW mean of phi
+test_calibration(cf)                          # mean / differential prediction
+best_linear_projection(cf, W[, modifiers])    # robust SEs
+
+half <- sample(rep(1:2, length.out = n))
+f_tr <- causal_forest(W[half == 1, ], Y[half == 1], A[half == 1], seed = 7116)
+f_ev <- causal_forest(W[half == 2, ], Y[half == 2], A[half == 2], seed = 7117)
+prio <- -predict(f_tr, W[half == 2, ])$predictions   # benefit = -CATE (injury scale)
+rank_average_treatment_effect.fit(DR.scores = -get_scores(f_ev),   # benefit = -phi
+                                  priorities = prio, target = "AUTOC", R = 200)
+# equivalently: a causal forest on 1 - Y, then rank_average_treatment_effect()
+\end{verbatim}
+}
+
+\subsection*{EIF extraction from \texttt{lmtp} and the parity check}
+
+{\small
+\begin{verbatim}
+fit_imm <- lmtp_tmle(wide, trt = A_nodes, outcome = Y_nodes, cens = C_nodes,
+                     time_vary = L_nodes, baseline = W_cols,
+                     shift = lmtp_shift_immobile, mtp = TRUE,
+                     outcome_type = "survival", folds = 2)
+fit_nat <- lmtp_tmle(..., shift = NULL)
+D <- fit_imm$estimate@eif - fit_nat$estimate@eif   # uncentered: EIF + theta
+stopifnot(abs(mean(D) - (fit_imm$estimate@x - fit_nat$estimate@x)) < 2e-3)   # parity
+blp <- lm(D ~ mobility0 + braden0 + vent0, data = Wdf)
+sqrt(diag(sandwich::vcovHC(blp, type = "HC1")))
+rank_average_treatment_effect.fit(DR.scores = D[ev], priorities = prio,
+                                  target = "AUTOC")
+\end{verbatim}
+}
+
+\subsection*{One-step TE-VIM with the guard (Algorithm SS-B)}
+
+{\small
+\begin{verbatim}
+oof <- function(X, target, K_in) {        # inner cross-fitted regression forest
+  f_in <- sample(rep(1:K_in, length.out = nrow(X))); out <- numeric(nrow(X))
+  for (j in 1:K_in) {
+    f <- regression_forest(X[f_in != j, ], target[f_in != j])
+    out[f_in == j] <- predict(f, X[f_in == j, ])$predictions
+  }
+  out
+}
+fold <- sample(rep(1:K, length.out = n))
+tau_hat <- numeric(n); tau_m <- matrix(NA, n, length(groups))
+for (k in 1:K) {                           # outer: validation fold k
+  tr <- fold != k                          # everything below trains on folds != k
+  f_full <- regression_forest(V[tr, ], phi[tr])           # tau^(-k)
+  tau_hat[!tr] <- predict(f_full, V[!tr, ])$predictions
+  tau_in <- oof(V[tr, ], phi[tr], K_in)                   # inner OOF targets (nested)
+  for (s in seq_along(groups)) {
+    Vm <- V[, setdiff(colnames(V), groups[[s]])]
+    f_red <- regression_forest(Vm[tr, ], tau_in)          # tau_{-s}^(-k)
+    tau_m[!tr, s] <- predict(f_red, Vm[!tr, ])$predictions
+  }
+}
+full    <- (phi - tau_hat)^2                             # losses on validation folds
+theta_i <- (phi - tau_m)^2 - full                        # per group
+vte_i   <- (phi - mean(phi))^2 - full
+lo    <- mean(vte_i) - 1.96 * sd(vte_i) / sqrt(n)
+psi   <- if (lo > 0) colMeans(theta_i) / mean(vte_i) else "not estimable"
+\end{verbatim}
+}
+
+\subsection*{The excursion score}
+
+{\small
+\begin{verbatim}
+xi1 <- mu1 + A * Cu / (p * pi1) * (Y - mu1)               # cross-fitted by stay
+xi0 <- mu0 + (1 - A) * Cu / ((1 - p) * pi0) * (Y - mu0)
+F <- cbind(1, f_S)                                        # intercept + f(S_t)
+score <- function(b) {
+  e <- exp(as.numeric(F %*% b)); colSums(F * (xi1 - e * xi0))
+}
+beta <- newton(score, start = rep(0, ncol(F)))
+V_b  <- cluster_sandwich(score, beta, id = stay)
+# the negative control: the same call with Y = death by the end of the next day
+\end{verbatim}
+}
+
+\newpage
+%----------------------------------------------------------------------
+\section{Key Formulas}
+%----------------------------------------------------------------------
+
+\begin{align}
+\tau(V) &= E\!\left[Y(1) - Y(0) \mid V\right], \qquad \psi = E[\tau(V)] \\
+\mathrm{VTE} &= \mathrm{Var}\!\left(\tau(V)\right) = E\!\left[\left(\tau(V) - \psi\right)^2\right] \\
+\varphi &= \hat\mu_1(W) - \hat\mu_0(W) + \frac{A - \hat g(W)}{\hat g(W)\{1 - \hat g(W)\}}\bigl(Y - \hat\mu_A(W)\bigr), \qquad E[\varphi \mid V] = \tau(V) \\
+\mathrm{TOC}(q) &= E\!\left[-\varphi \mid S(V) \ge F_S^{-1}(1 - q)\right] - E[-\varphi], \qquad S(V) = -\hat\tau(V) \text{ on the injury scale} \\
+\mathrm{AUTOC} &= \int_0^1 \mathrm{TOC}(q)\,dq, \qquad \mathrm{Qini} = \int_0^1 q\,\mathrm{TOC}(q)\,dq \\
+D_i &= \tilde\varphi^{d}_i - \tilde\varphi^{\text{nat}}_i, \qquad \tilde\varphi^{d}_i = \mathrm{EIF}^{d}_i + \hat\theta_d, \qquad \bar D = \hat\theta_d - \hat\theta_{\text{nat}} \\
+\Psi_s &= E\!\left[\left(\tau(V) - \tau_{-s}(V_{-s})\right)^2\right] = \mathrm{Var}(\tau(V)) - \mathrm{Var}(\tau_{-s}(V_{-s})), \qquad \psi_s = \Psi_s / \mathrm{VTE} \\
+\hat\theta_{s,i} &= \bigl(\varphi_i - \hat\tau_{-s,i}\bigr)^2 - \bigl(\varphi_i - \hat\tau_i\bigr)^2, \qquad
+\widehat{\mathrm{VTE}}_i = \bigl(\varphi_i - \bar\varphi\bigr)^2 - \bigl(\varphi_i - \hat\tau_i\bigr)^2 \\
+\xi_{a,it} &= \hat\mu_a(h_t) + \frac{\mathbb{1}\{A_t = a\}\,C_t}{\hat p_a(h_t)\,\hat\pi(h_t, a)}\bigl(Y_{t+1} - \hat\mu_a(h_t)\bigr) \\
+\beta(s) &= \log E\!\left[Y_{t+1}(\bar a_{t-1}, 1, c_t{=}1) \mid S_t = s, I_t = 1\right] \notag \\
+&\qquad - \log E\!\left[Y_{t+1}(\bar a_{t-1}, 0, c_t{=}1) \mid S_t = s, I_t = 1\right] \\
+0 &= \sum_{i,t} I_{it}\, \tilde f(S_{it})\,\bigl(\xi_{1,it} - e^{\tilde f(S_{it})^\top \beta}\,\xi_{0,it}\bigr), \qquad \tilde f(s) = (1, f(s)^\top)^\top
+\end{align}
+
+%----------------------------------------------------------------------
+\section{Exercises}
+%----------------------------------------------------------------------
+
+\begin{exercise}
+Show that $E[\varphi \mid V] = \tau(V)$ when the nuisances $\mu_a$ and $g$ are correct, and say what replaces the equality when they are estimated.
+\end{exercise}
+
+\begin{exercise}
+In the point analysis the honest AUTOC is $-0.014$ ($z = -3.2$) with half A ranking half B and $-0.009$ ($z = -1.6$) the other way. Explain, on the injury scale, what a significantly negative AUTOC says about the forest's ranking, why it is not ``no heterogeneity'', and what else besides treatment-effect heterogeneity could produce it in observational data.
+\end{exercise}
+
+\begin{exercise}
+The one-step VTE for always-adequate is $-1.02 \times 10^{-4}$ with 95\% CI $-2.33$ to $+0.29$. Explain why the normalised share $\hat\psi_s = \hat\theta_s / \widehat{\mathrm{VTE}}$ is reported as not estimable rather than as a number, using the influence function $(\hat\theta_{s,i} - \hat\psi_s \widehat{\mathrm{VTE}}_i)/\widehat{\mathrm{VTE}}$.
+\end{exercise}
+
+\begin{exercise}
+Every unscaled $\hat\theta_s$ for always-adequate is negative and between $-2.25$ and $-3.27 \times 10^{-4}$, whichever covariate group is dropped. What does a negative $\hat\theta_s$ mean in terms of the two out-of-fold losses, and what does it mean that all seven are the same size?
+\end{exercise}
+
+\begin{exercise}
+Among the 131 stays with six available decision days of which three or more were changed, the mean of $D$ is $-166$ per 100. Explain why $D_i$ can take such a value, why its cell means are not conditional effects, and what the cell says about where the committed contrast $-0.83$ comes from.
+\end{exercise}
+
+\begin{exercise}
+Write the supported policy $d^{\text{sup}}$ in words and in a formula, and explain why it is a different estimand rather than a bias correction. Then read the two sets of refits: on all stays, always-adequate $-0.79$ against $-0.83$; in the persistently immobile tier, $-0.46$ against $-0.52$ with every interval including zero. What does each comparison show, and what does neither show?
+\end{exercise}
+
+\begin{exercise}
+The death negative control gives a reference-state log RR of $-1.47$ ($-1.73$ to $-1.22$). State what a negative-control outcome can establish about the injury analysis, what it cannot, and the two conditions it must satisfy to be informative \citep{lipsitch2010negativecontrols}.
+\end{exercise}
+
+\begin{exercise}
+Suppose a policy truly reduces injury by $0.5$ per 100 on the 35\% of stays that are immobile at baseline and does nothing on the rest. Compute the VTE on the risk-difference scale, compare it with the one-step VTE standard error of $0.67 \times 10^{-4}$ observed for always-adequate, and say what this implies about the power of the real analysis and about why the simulation plants a larger effect.
+\end{exercise}
+
+%----------------------------------------------------------------------
+\section{Looking Ahead}
+%----------------------------------------------------------------------
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{SuperLearner callback (Session 6a)}: flexible cross-fitted nuisance ensembles underpin $\varphi$, causal-forest local centering, and LMTP density ratios.
+  \item \textbf{Week 13 (Sessions 13a \& 13b, CAPRE v0.3.0)}: moves from subgroup heterogeneity to individualized bedside recourse for flagged ICU stays, diagnosing the Diagnostic-Proxy Goodhart Trap and pricing nursing bundles.
+  \item \textbf{The report's recommendations, in order}: heterogeneity is closed for this exposure; measure turning delivered; emulate ``escalate when flagged'' \citep{hernan2016targettrial}; keep the death negative control, bite and ESS as standing diagnostics; reuse the machinery where the record is closer to the act.
+\end{itemize}
+
+\noindent None of this says turning helps or harms anyone. It says the record cannot tell us who it helps, and what kind of data could.
+
+\bibliographystyle{plainnat}
+\bibliography{lectures}
+\end{document}

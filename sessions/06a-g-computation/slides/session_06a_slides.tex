@@ -1,0 +1,453 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Colors aligned with course editorial palette
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+% Title information
+\title{Introduction to Parametric and Flexible G-Computation}
+\subtitle{Causal Roadmap Steps 5 \& 6: Standardization and SuperLearner}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% Title slide
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% --- PART 1: REVIEW AND MOTIVATION ---
+
+\section{Roadmap Context: Steps 5 and 6}
+
+\begin{frame}{Where Are We on the 8-Step Causal Roadmap?}
+
+\textbf{Steps 1--4 (\texttt{Q} \& \texttt{D}):} Question, DAG, observed data audit, and identifiability check.
+
+\vspace{0.25cm}
+\textbf{Today (\texttt{M}: Steps 5 \& 6):}
+\begin{itemize}
+  \item \textbf{Step 5 (Statistical Estimand):} Under consistency, conditional exchangeability ($Y^a \perp\!\!\!\perp A \mid W$), and positivity, the average treatment effect equals the standardization functional:
+  \[
+    \psi(P_0) = E_W\bigl[E(Y \mid A=1, W) - E(Y \mid A=0, W)\bigr]
+  \]
+  \item \textbf{Step 6 (Estimator):} Estimate $Q_0(A,W) = E(Y \mid A, W)$ and plug counterfactual predictions into the sample average.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{The Fundamental Missing-Data Structure}
+
+\textbf{Causal target:} $\text{ATE} = E[Y^1 - Y^0]$
+
+\vspace{0.2cm}
+\textbf{Observed data reality:} Each participant reveals only one potential outcome ($Y_i = A_i Y_i^1 + (1-A_i)Y_i^0$).
+
+\begin{center}
+\includegraphics[width=0.33\textwidth]{images/po_table_observe.png}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Two Estimation Roads to the Same Identifiable Target}
+
+\textbf{How do we adjust for measured baseline confounders $W$?}
+
+\vspace{0.4cm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{1. Weighting (IPW, Session 4a)}
+\begin{itemize}
+  \item Model the \textbf{treatment} mechanism
+  \item $g(W) = P(A=1 \mid W)$
+  \item Reweight observed outcomes to form a balanced pseudo-population
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{2. Outcome Modeling (G-Computation)}
+\begin{itemize}
+  \item Model the \textbf{outcome} mechanism
+  \item $Q(A, W) = E[Y \mid A, W]$
+  \item Predict counterfactual outcomes under $A=1$ and $A=0$ for every unit
+\end{itemize}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Why ``G-Computation''?}
+
+\textbf{The ``G'' stands for ``Generalized''}
+
+\begin{itemize}
+  \item Introduced by James Robins (1986) as the \textbf{g-computation algorithm formula}
+  \item Equivalent in point-treatment settings to \textbf{epidemiologic standardization} or the \textbf{parametric g-formula}
+  \item Generalizes directly (Session 8a) to longitudinal regimes with:
+  \begin{itemize}
+    \item Time-varying treatments $(A_1, A_2, \dots, A_K)$
+    \item Treatment-confounder feedback $(A_1 \to L_2 \to A_2)$
+  \end{itemize}
+\end{itemize}
+
+\vspace{0.25cm}
+\textbf{Today:} Point-treatment G-computation ($K = 1$).
+
+\end{frame}
+
+% --- PART 2: THE G-COMPUTATION IDEA ---
+
+\section{The Four-Step G-Computation Algorithm}
+
+\begin{frame}{Core Intuition}
+
+\textbf{IPW intuition:}
+\begin{quote}
+``Reweight the sample so treatment is independent of $W$, then compare weighted means.''
+\end{quote}
+
+\vspace{0.35cm}
+\textbf{G-computation intuition:}
+\begin{quote}
+``Learn how outcomes depend on $(A, W)$, then predict what outcomes \textit{would have been} if everyone received $A=1$ versus if everyone received $A=0$.''
+\end{quote}
+
+\vspace{0.35cm}
+\begin{center}
+\colorbox{yellow!20}{\parbox{0.85\textwidth}{\centering
+G-computation imputes missing potential outcomes using a conditional outcome model $Q(A,W)$.
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Overview of the Four Steps}
+
+\begin{center}
+{\small
+\begin{tabular}{clp{6.8cm}}
+\toprule
+\textbf{Step} & \textbf{Action} & \textbf{Observed-Data Operation} \\
+\midrule
+1 & Fit $Q$-model & Estimate $\hat{Q}(A, W) = \hat{E}[Y \mid A, W]$ on observed sample $(W_i, A_i, Y_i)$ \\[4pt]
+2 & Impute $A = 1$ & Set $A_i \leftarrow 1$ for every individual and predict $\hat{Q}(1, W_i)$ \\[4pt]
+3 & Impute $A = 0$ & Set $A_i \leftarrow 0$ for every individual and predict $\hat{Q}(0, W_i)$ \\[4pt]
+4 & Marginalize & Average individual contrasts: $\hat{\psi}_{\text{G-comp}} = \frac{1}{n}\sum_{i=1}^n \bigl[\hat{Q}(1, W_i) - \hat{Q}(0, W_i)\bigr]$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.3cm}
+{\footnotesize\color{confoundergray} Confidence intervals require the nonparametric bootstrap (resampling individuals and refitting $\hat{Q}$) or an influence-curve targeting step (Session 6b).}
+
+\end{frame}
+
+\begin{frame}{Step 1: Fit the Conditional Outcome Model ($Q$-Model)}
+
+\textbf{Regress observed $Y$ on treatment $A$ and pre-treatment confounders $W$:}
+\[
+  Q(A, W) = E[Y \mid A, W]
+\]
+
+\vspace{0.35cm}
+\textbf{Candidate specifications:}
+\begin{itemize}
+  \item Additive parametric: $E[Y \mid A,W] = \beta_0 + \beta_1 A + \beta_2^\top W$
+  \item Interaction \& polynomial GLM: $E[Y \mid A,W] = \beta_0 + \beta_1 A + \beta_2^\top W + \beta_3^\top (A \cdot W) + \dots$
+  \item Data-adaptive ensemble: \texttt{SuperLearner} combining GLM, LASSO, and random forests
+\end{itemize}
+
+\vspace{0.2cm}
+\footnotesize
+Note: With treatment-covariate interactions ($A \cdot W$), the single coefficient $\beta_1$ no longer equals the population ATE; marginalization across $W$ is essential.
+
+\end{frame}
+
+\begin{frame}{Steps 2 and 3: Predict Potential Outcomes Under $A=1$ and $A=0$}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Step 2: Counterfactual $A = 1$}
+\begin{enumerate}
+  \item Retain each unit's observed $W_i$
+  \item Override treatment to $A_i = 1$ for all $i = 1,\dots,n$
+  \item Predict $\hat{Q}(1, W_i) = \hat{E}[Y \mid A=1, W_i]$
+\end{enumerate}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Step 3: Counterfactual $A = 0$}
+\begin{enumerate}
+  \item Retain each unit's observed $W_i$
+  \item Override treatment to $A_i = 0$ for all $i = 1,\dots,n$
+  \item Predict $\hat{Q}(0, W_i) = \hat{E}[Y \mid A=0, W_i]$
+\end{enumerate}
+\end{column}
+\end{columns}
+
+\vspace{0.4cm}
+Every participant now has paired model-based predictions $\bigl(\hat{Q}(1, W_i),\, \hat{Q}(0, W_i)\bigr)$.
+
+\end{frame}
+
+\begin{frame}{Step 4: Standardize Over the Empirical Distribution of $W$}
+
+\textbf{Average the unit-level contrasts across the sample:}
+\[
+  \hat{\psi}_{\text{G-comp}} = \frac{1}{n} \sum_{i=1}^{n} \bigl[\hat{Q}(1, W_i) - \hat{Q}(0, W_i)\bigr]
+\]
+
+\vspace{0.25cm}
+\textbf{Targeting other estimands with the exact same fitted $Q$-model:}
+\begin{itemize}
+  \item \textbf{ATE:} Average over all $n$ participants
+  \item \textbf{ATT:} Average over treated participants ($i : A_i = 1$)
+  \item \textbf{ATC / ATU:} Average over untreated participants ($i : A_i = 0$)
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Identification + Estimation Conditions}
+
+\textbf{When does $\hat{\psi}_{\text{G-comp}}$ consistently recover $E[Y^1 - Y^0]$?}
+
+\begin{enumerate}
+  \item \textbf{Consistency:} $Y = Y^a$ when $A = a$
+  \item \textbf{Conditional Exchangeability:} $Y^a \perp\!\!\!\perp A \mid W$
+  \item \textbf{Positivity:} $0 < P(A=1 \mid W=w) < 1$ across the support of $W$
+  \item \textbf{Consistent $Q$-Model Specification:} $\hat{Q}(a, w) \xrightarrow{p} E[Y \mid A=a, W=w]$
+\end{enumerate}
+
+\vspace{0.25cm}
+By iterated expectation:
+\[
+  E_W\bigl[E(Y \mid A=a, W)\bigr] = E_W\bigl[E(Y^a \mid A=a, W)\bigr] = E_W\bigl[E(Y^a \mid W)\bigr] = E[Y^a]
+\]
+
+\end{frame}
+
+% --- PART 3: WORKED EXAMPLE ---
+
+\section{Empirical Example: NHEFS Smoking Cessation}
+
+\begin{frame}{The NHEFS Cohort (Hern\'{a}n \& Robins Chapter 13)}
+
+\textbf{National Health and Nutrition Examination Survey Epidemiologic Follow-up Study}
+
+\begin{itemize}
+  \item \textbf{Exposure ($A = \texttt{qsmk}$):} Quit smoking between 1971 baseline and 1982 follow-up ($1$ = quit, $0$ = continued smoking)
+  \item \textbf{Outcome ($Y = \texttt{wt82\_71}$):} Weight change in kilograms from 1971 to 1982
+  \item \textbf{Baseline confounders ($W$):} Sex, race, age, education, smoking intensity, years smoked, recreational exercise, daily activity, and 1971 weight
+\end{itemize}
+
+\vspace{0.25cm}
+\textbf{Causal question:} What is the average effect of smoking cessation on 11-year weight change across the cohort?
+
+\end{frame}
+
+\begin{frame}{Unadjusted Association vs.\ Confounding Structure}
+
+\textbf{Empirical sample means in \texttt{nhefs.imputed.csv} ($n = 1{,}566$):}
+\begin{itemize}
+  \item Mean weight change among quitters ($A=1$): $+4.53$ kg
+  \item Mean weight change among continuing smokers ($A=0$): $+1.98$ kg
+  \item Unadjusted difference $E[Y \mid A=1] - E[Y \mid A=0]$: $+2.54$ kg
+\end{itemize}
+
+\vspace{0.3cm}
+\textbf{Why unadjusted comparison is biased:} Quitters in NHEFS tend to be older, heavier at baseline, and differ in prior smoking intensity, all of which independently predict weight trajectory.
+
+\end{frame}
+
+\begin{frame}[fragile]{Step 1 in R: Fit Parametric $Q(A, W)$}
+
+\small
+\begin{verbatim}
+fit_q <- glm(
+  wt82_71 ~ qsmk + sex + race + age + I(age^2) +
+    as.factor(education) + smokeintensity + I(smokeintensity^2) +
+    smokeyrs + I(smokeyrs^2) + as.factor(exercise) +
+    as.factor(active) + wt71 + I(wt71^2) + I(qsmk * smokeintensity),
+  data = nhefs
+)
+\end{verbatim}
+\normalsize
+
+\vspace{0.25cm}
+Quadratic terms and the \texttt{qsmk * smokeintensity} interaction allow the effect of quitting to vary with baseline smoking intensity.
+
+\end{frame}
+
+\begin{frame}[fragile]{Steps 2--4 in R: Predict Counterfactuals and Standardize}
+
+\small
+\begin{verbatim}
+# Steps 2 & 3: Predict under A = 1 and A = 0 for every participant
+q1_hat <- predict(fit_q, newdata = transform(nhefs, qsmk = 1))
+q0_hat <- predict(fit_q, newdata = transform(nhefs, qsmk = 0))
+
+# Step 4: Standardize over empirical W
+ate_gcomp <- mean(q1_hat - q0_hat)
+\end{verbatim}
+\normalsize
+
+\vspace{0.3cm}
+\textbf{Empirical NHEFS result:} $\hat{\psi}_{\text{G-comp}} = +3.52$ kg (compared with $+2.54$ kg unadjusted). Adjusting for baseline age and smoking history reveals roughly $1.0$ kg of downward confounding in the crude contrast.
+
+\end{frame}
+
+% --- PART 4: INFERENCE ---
+
+\section{Valid Inference for Standardization}
+
+\begin{frame}{Why Naive \texttt{predict()} Standard Errors Fall Short}
+
+\textbf{Two sources of sampling variability enter $\hat{\psi}_{\text{G-comp}}$:}
+\begin{enumerate}
+  \item Estimation uncertainty in $\hat{\beta}$ from fitting $Q(A, W)$
+  \item Sampling variability in the empirical covariate distribution $\hat{P}_n(W)$
+\end{enumerate}
+
+\vspace{0.35cm}
+\textbf{Two standard remedies for parametric G-computation:}
+\begin{itemize}
+  \item \textbf{Non-parametric bootstrap (\texttt{boot}):} Resample rows with replacement, refit $Q(A,W)$ inside each replicate, recompute $\hat{\psi}$, and take percentile or normal CIs
+  \item \textbf{Delta-method sandwich SE (\texttt{marginaleffects::avg\_comparisons()}):} Analytic Jacobian propagation for parametric GLMs
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}[fragile]{Bootstrap Implementation in R}
+
+\small
+\begin{verbatim}
+gcomp_boot <- function(data, indices) {
+  d <- data[indices, ]               # resample participants
+  fit <- glm(q_formula, data = d)    # refit Q-model on resample d
+  y1 <- predict(fit, newdata = transform(d, qsmk = 1))
+  y0 <- predict(fit, newdata = transform(d, qsmk = 0))
+  mean(y1 - y0)
+}
+
+boot_out <- boot::boot(data = nhefs, statistic = gcomp_boot, R = 1000)
+boot::boot.ci(boot_out, type = c("norm", "perc"))
+\end{verbatim}
+\normalsize
+
+\vspace{0.2cm}
+\textbf{Empirical NHEFS 95\% CI:} $+3.52$ kg (SE $\approx 0.48$ kg; 95\% CI $\approx [2.58,\, 4.46]$ kg).
+
+\end{frame}
+
+% --- PART 5: SUPERLEARNER ---
+
+\section{Flexible Outcome Modeling with SuperLearner}
+
+\begin{frame}{Mitigating Parametric Misspecification Risk}
+
+\textbf{Parametric G-computation leans entirely on specifying $Q(A,W)$ accurately.}
+
+\vspace{0.25cm}
+When nonlinearities or higher-order interactions are omitted, parametric standardization extrapolates smoothly and can retain substantial bias.
+
+\vspace{0.3cm}
+\textbf{\texttt{SuperLearner} (van der Laan, Polley \& Hubbard, 2007):}
+\begin{enumerate}
+  \item Define a diverse library of parametric and machine learning learners (\texttt{SL.glm}, \texttt{SL.glmnet}, \texttt{SL.ranger}, \texttt{SL.gam})
+  \item Evaluate out-of-fold cross-validated risk for every candidate
+  \item Compute non-negative convex weights minimizing cross-validated loss
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}[fragile]{SuperLearner G-Computation in R}
+
+\small
+\begin{verbatim}
+library(SuperLearner)
+sl_libs <- c("SL.glm", "SL.glmnet", "SL.ranger")
+
+Q_sl <- SuperLearner(Y = Y, X = X_aw, SL.library = sl_libs)
+
+q1_sl <- as.vector(predict(Q_sl, newdata = transform(X_aw, qsmk = 1))$pred)
+q0_sl <- as.vector(predict(Q_sl, newdata = transform(X_aw, qsmk = 0))$pred)
+ate_sl_gcomp <- mean(q1_sl - q0_sl)
+\end{verbatim}
+\normalsize
+
+\vspace{0.25cm}
+\textbf{Important caution (setting up Session 6b):} Machine learning tunes bias--variance trade-offs for whole-surface prediction $E[Y \mid A,W]$ rather than the scalar target $\psi$, so naive ML plug-in G-computation lacks $\sqrt{n}$-valid confidence intervals without targeting (\texttt{TMLE}) or Neyman orthogonality (\texttt{DoubleML}).
+
+\end{frame}
+
+% --- PART 6: COMPARISON ---
+
+\section{Comparing IPW and G-Computation}
+
+\begin{frame}{IPW vs.\ Parametric G-Computation}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{0.26\textwidth}p{0.33\textwidth}p{0.35\textwidth}@{}}
+\toprule
+\textbf{Feature} & \textbf{IPW (Session 4a)} & \textbf{G-Computation (Session 6a)} \\
+\midrule
+Nuisance model estimated & Propensity $g(W) = P(A=1 \mid W)$ & Outcome $Q(A,W) = E[Y \mid A, W]$ \\
+Consistency relies on & Accurate $g(W)$ specification & Accurate $Q(A,W)$ specification \\
+Behavior under weak overlap & Extreme weights inflate variance & Extrapolates across sparse cells \\
+Standard inference & Robust sandwich / survey SE & Bootstrap or delta-method SE \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.25cm}
+\textbf{Practical takeaway:} Computing both IPW and G-computation offers an immediate diagnostic check before moving to doubly robust estimators in Session 6b.
+
+\end{frame}
+
+\begin{frame}{Session 6a Takeaways}
+
+\begin{enumerate}
+  \item \textbf{G-computation} implements Roadmap Steps 5 and 6 by modeling $Q(A,W) = E[Y \mid A,W]$ and standardizing counterfactual predictions across $W$.
+  \item Always refit the entire $Q$-model inside each bootstrap draw (\texttt{data = d}) when estimating bootstrap standard errors.
+  \item \textbf{\texttt{SuperLearner}} reduces parametric misspecification risk via cross-validated ensemble stacking.
+  \item \textbf{Next (Session 6b):} Combine $\hat{Q}(A,W)$ and $\hat{g}(W)$ via \textbf{AIPW} and \textbf{TMLE} to achieve double robustness and valid semiparametric inference with machine learning.
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{References \& Further Reading}
+
+\footnotesize
+\begin{itemize}
+  \item Hern\'{a}n MA, Robins JM (2024). \textit{Causal Inference: What If}, Chapter 13 (Standardization and the Parametric G-Formula). \href{https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/}{hsph.harvard.edu/miguel-hernan/causal-inference-book/}
+  \item Robins JM (1986). A new approach to causal inference in mortality studies with a sustained exposure period: application to control of the healthy worker survivor effect. \textit{Mathematical Modelling}, 7, 1393--1512.
+  \item Chatton A et al.\ (2020). G-computation, propensity score-based methods, and targeted maximum likelihood estimator for causal inference with different covariates sets: a comparative simulation study. \textit{Scientific Reports}, 10, 9219. \href{https://doi.org/10.1038/s41598-020-65917-x}{doi:10.1038/s41598-020-65917-x}
+  \item van der Laan MJ, Polley EC, Hubbard AE (2007). Super Learner. \textit{Statistical Applications in Genetics and Molecular Biology}, 6(1), Article 25.
+\end{itemize}
+
+\end{frame}
+
+\end{document}

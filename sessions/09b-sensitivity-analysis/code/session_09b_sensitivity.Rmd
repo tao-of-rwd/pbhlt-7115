@@ -1,0 +1,198 @@
+---
+title: "Session 9b: Sensitivity Analysis and Quantifying the Causal Gap"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: cosmo
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+set.seed(42)
+```
+
+# Overview: Statistical Error vs. the Causal Gap
+
+In **Session 9b** (Causal Roadmap Steps 4, 7, and 8; **Checkpoint 4 `CP4`**), we separate total error into two distinct components:
+
+$$
+\underbrace{\hat\psi - \psi^{\text{causal}}}_{\text{total error}}
+= \underbrace{(\hat\psi - \psi^{\text{stat}})}_{\text{statistical error}}
++ \underbrace{(\psi^{\text{stat}} - \psi^{\text{causal}})}_{\text{identification error (causal gap)}}.
+$$
+
+Estimators (`IPW`, `G-computation`, `TMLE`, `DoubleML`, `LTMLE`) shrink the first term as $n \to \infty$. Sensitivity analysis interrogates the second term across four complementary tools:
+
+1. **VanderWeele & Ding's E-value** (exact closed-form helper in base R)
+2. **Rosenbaum's $\Gamma$** for matched pairs (`sensitivitymw` on occupational welders)
+3. **Cinelli & Hazlett's partial-$R^2$ bounds and covariate benchmarking** (`sensemakr` on Darfur survey data)
+4. **Large-sample causal-gap simulation & nonparametric bounds** (van der Laan & Gruber DGP)
+
+```{r check-packages}
+has_senmw     <- requireNamespace("sensitivitymw", quietly = TRUE)
+has_sensemakr <- requireNamespace("sensemakr", quietly = TRUE)
+cat("Packages available -> sensitivitymw:", has_senmw, "| sensemakr:", has_sensemakr, "\n")
+```
+
+---
+
+# Section 1: Exact E-Value Calculator (Point Estimate & CI Limit)
+
+For any risk ratio $RR > 0$ (inverting $RR^* = 1 / RR$ whenever $RR < 1$), the E-value is $RR^* + \sqrt{RR^* (RR^* - 1)}$:
+
+```{r evalue-helper}
+compute_evalue_rr <- function(rr, ci_low = NULL, ci_high = NULL) {
+  ev_single <- function(r) {
+    r_star <- ifelse(r < 1, 1 / r, r)
+    r_star + sqrt(r_star * (r_star - 1))
+  }
+  ev_pt <- ev_single(rr)
+  ev_ci <- NA_real_
+  if (!is.null(ci_low) && !is.null(ci_high)) {
+    if (ci_low <= 1 && ci_high >= 1) {
+      ev_ci <- 1.0
+    } else if (rr >= 1) {
+      ev_ci <- ev_single(ci_low)
+    } else {
+      ev_ci <- ev_single(ci_high)
+    }
+  }
+  c(RR = rr, E_value_point = round(ev_pt, 3), E_value_CI_bound = round(ev_ci, 3))
+}
+
+# Slide example: observed RR = 2.50 with 95% CI [1.60, 3.90]
+print(compute_evalue_rr(rr = 2.50, ci_low = 1.60, ci_high = 3.90))
+```
+
+---
+
+# Section 2: Rosenbaum's $\Gamma$ on Matched Pairs (`sensitivitymw`)
+
+Werfel et al. (1998) matched 39 welders exposed to chromium and nickel to 39 unexposed controls on age and smoking status, measuring lymphocyte DNA damage (`erpcp`). Even after exact matching on measured $W$, an unrecorded occupational or lifestyle factor $U$ could shift treatment assignment odds within pairs by up to a factor of $\Gamma$:
+
+```{r welders-gamma}
+if (has_senmw) {
+  data("erpcp", package = "sensitivitymw")
+  cat("Matched pairs loaded:", nrow(erpcp), "\n")
+
+  gammas <- seq(1, 5.5, by = 0.5)
+  pvals <- sapply(gammas, function(g) sensitivitymw::senmw(erpcp, gamma = g, method = "t")$pval[1])
+  gamma_tbl <- data.frame(Gamma = gammas, Upper_Bound_p_value = round(pvals, 5))
+  print(gamma_tbl, row.names = FALSE)
+
+  plot(gammas, pvals, type = "b", pch = 19, col = "#0891B2", lwd = 2,
+       xlab = expression(Gamma ~ "(Hidden Treatment Odds Ratio Within Matched Pairs)"),
+       ylab = "Upper-Bound One-Sided p-value",
+       main = "Rosenbaum Sensitivity Sweep on Empirical Welders Matched Pairs",
+       ylim = c(0, max(pvals) * 1.08))
+  abline(h = 0.05, lty = 2, col = "#950606", lwd = 2)
+} else {
+  cat("Install `sensitivitymw` (`install.packages('sensitivitymw')`) to run the matched-pair Gamma sweep.\n")
+}
+```
+
+---
+
+# Section 3: Partial-$R^2$ Contours and Benchmarking (`sensemakr`)
+
+Hazlett (2019) examined attitudes toward peace (`peacefactor`) among Darfurian refugees in eastern Chad as a function of direct physical harm (`directlyharmed`), adjusting for village fixed effects, gender (`female`), age, and prior livelihood. Using `sensemakr`, we compute the **Robustness Value ($RV_q$)** and benchmark plausible confounder strength against `female`:
+
+```{r darfur-sensemakr, fig.width=8.5, fig.height=5.5}
+if (has_sensemakr) {
+  data("darfur", package = "sensemakr")
+  darfur_model <- lm(
+    peacefactor ~ directlyharmed + village + female +
+      age + farmer_dar + herder_dar + pastvoted + hhsize_darfur,
+    data = darfur
+  )
+  cat("Adjusted coefficient on directlyharmed:",
+      round(coef(darfur_model)["directlyharmed"], 4), "\n")
+
+  sens_darfur <- sensemakr::sensemakr(
+    model = darfur_model,
+    treatment = "directlyharmed",
+    benchmark_covariates = "female",
+    kd = 1:3
+  )
+  print(summary(sens_darfur))
+  plot(sens_darfur)
+  plot(sens_darfur, type = "extreme")
+} else {
+  cat("Install `sensemakr` (`install.packages('sensemakr')`) to generate the Darfur contour plots.\n")
+}
+```
+
+---
+
+# Section 4: Simulated Causal Gap Verification & Nonparametric Bounds
+
+Finally, we run the simulated van der Laan and Gruber DGP where $U$ is known in the generator (`U ~ Bernoulli(0.9)`) while analysts observe only $(W, A, Y)$:
+
+```{r sim-causal-gap, fig.width=8.5, fig.height=4.8}
+set.seed(42)
+n <- 500000L
+
+U <- rbinom(n, 1, 0.90)
+W <- sample(1:4, n, replace = TRUE)
+A <- rbinom(n, 1, 0.75 * (W == 1) + 0.98 * U * (W >= 2))
+Y <- rbinom(n, 1, 0.80 * A * U * (W >= 2))
+
+EY_true <- function(a, u, w) 0.80 * a * u * (w >= 2)
+psi_causal <- mean(EY_true(1, U, W))
+
+A1_idx <- which(A == 1)
+Y1_obs <- Y[A1_idx]
+W1_obs <- W[A1_idx]
+
+EY_A1W <- sapply(1:4, function(w) mean(Y1_obs[W1_obs == w]))
+EA_W   <- sapply(1:4, function(w) mean(A[W == w]))
+PW     <- sapply(1:4, function(w) mean(W == w))
+
+psi_stat <- sum(PW * EY_A1W)
+
+# Coarse vs. saturated estimators on observed (W, A, Y)
+mW <- mean(Y1_obs[W1_obs %in% c(1, 3, 4)]) * (W %in% c(1, 3, 4)) + mean(Y1_obs[W1_obs == 2]) * (W == 2)
+gW <- mean(A[W <= 2]) * (W <= 2) + mean(A[W >= 3]) * (W >= 3)
+
+psi_gcomp <- mean(mW)
+psi_iptw  <- mean(A * Y / gW)
+psi_dr    <- mean(A * (Y - mW) / gW + mW)
+
+# Nonparametric bounds on E[Y^1] using observed P(A=1|W) and bounded Y in [0, 1]
+lb_diff <- -sum(PW * EY_A1W * (1 - EA_W))
+ub_diff <- mean(A == 0) + lb_diff + sum(PW * EY_A1W * (1 - EA_W))
+lower_bound <- sum(PW * (EY_A1W * EA_W + 0 * (1 - EA_W)))
+upper_bound <- sum(PW * (EY_A1W * EA_W + 1 * (1 - EA_W)))
+
+gap_tbl <- data.frame(
+  Quantity = c(
+    "Causal estimand (psi_causal = E[Y^1])",
+    "Statistical estimand (psi_stat = E_W[E(Y|A=1,W)])",
+    "Causal gap (psi_stat - psi_causal)",
+    "G-computation estimate",
+    "IPTW estimate",
+    "Doubly robust (AIPW) estimate",
+    "Worst-case nonparametric lower bound",
+    "Worst-case nonparametric upper bound"
+  ),
+  Value = round(c(psi_causal, psi_stat, psi_stat - psi_causal,
+                  psi_gcomp, psi_iptw, psi_dr, lower_bound, upper_bound), 4)
+)
+print(gap_tbl, row.names = FALSE)
+
+vals <- c(psi_causal, psi_stat, psi_gcomp, psi_iptw, psi_dr)
+labs <- c("Causal truth", "Statistical target", "G-comp", "IPTW", "Doubly robust")
+cols <- c("#950606", "#0891B2", "gray55", "gray55", "gray55")
+
+par(mar = c(4.5, 8.5, 3.2, 1.5))
+barplot(vals, names.arg = labs, col = cols, horiz = TRUE, xlim = c(0, 0.8), las = 1,
+        main = "Simulated Convergence: Estimators Hit psi_stat While Bounds Bracket psi_causal",
+        xlab = "Counterfactual Risk Value")
+abline(v = psi_causal, lty = 2, col = "#950606", lwd = 2)
+abline(v = psi_stat, lty = 2, col = "#0891B2", lwd = 2)
+arrows(lower_bound, 0.45, upper_bound, 0.45, code = 3, angle = 90, length = 0.08, lwd = 2.2, col = "#E07020")
+```

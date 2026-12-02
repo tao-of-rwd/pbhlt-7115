@@ -1,0 +1,460 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% PBHLT 7115 Course Palette
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{110, 110, 110}
+\definecolor{didpurple}{RGB}{120, 60, 150}
+\definecolor{expansionblue}{RGB}{30, 100, 180}
+\definecolor{controlred}{RGB}{190, 60, 60}
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{cutoffgold}{RGB}{195, 140, 20}
+
+\setbeamertemplate{footline}{}
+
+\title{Right Data, Clever Identifiability,\\and the Unit of Analysis}
+\subtitle{State Vaccine Exemption Laws with Yale PopHIVE (Session 15a $\cdot$ CP6)}
+\author{PBHLT 7115 $\cdot$ Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% TITLE SLIDE
+% ============================================================
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% BRIDGE FROM 14A & 14B
+% ============================================================
+\begin{frame}{Two Causal Traditions, One Roadmap Spine}
+
+Across the semester, you have worked across two major causal traditions:
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{\textcolor{exposureblue}{Weeks 4--13 (Biostatistics, Targeted Learning, and Recourse):}} IPW, G-computation, SuperLearner, TMLE, DML, LTMLE, LMTP, \texttt{grf}, and CAPRE.
+  \item \textbf{\textcolor{didpurple}{Week 14 (Econometric Quasi-Experiments):}} ITS, RDD, and Difference-in-Differences.
+\end{itemize}
+
+\vspace{0.3cm}
+
+\textbf{Today's central question:} When evaluating a state public-health law, \textit{why do policy analysts reach for panel designs and falsification checks rather than cross-sectional TMLE?}
+
+\vspace{0.2cm}
+{\small\color{confoundergray} Core lesson: the \textbf{unit of analysis} determines where causal credibility lives.}
+\end{frame}
+
+
+% ============================================================
+% SECTION 1: UNIT OF ANALYSIS
+% ============================================================
+\section{1. Why Unit of Analysis Dictates the Method}
+
+\begin{frame}{A Classic Policy Question: Vaccine Exemption Repeals}
+
+All 50 US states allow \textbf{medical} exemptions to school-entry vaccines; most also allow \textbf{non-medical} (religious or personal belief) exemptions.
+
+\vspace{0.3cm}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95]
+  \draw[->, very thick, confoundergray] (0,0) -- (13.8,0);
+  \foreach \x/\yr/\st/\desc/\col in {
+    0.9/Pre-2015/{MS, WV}/{Medical-only}/confoundergray,
+    3.9/2016/{California}/{SB 277 (+ SB 276)}/expansionblue,
+    6.9/2019/{New York}/{S2994A (religious)}/didpurple,
+    9.9/2019/{Washington}/{HB 1638 (MMR-only)}/uteahred,
+    12.6/2021/{ME \& CT}/{LD 798 \& HB 6423}/outcomegreen%
+  } {
+    \fill[\col] (\x,0) circle (3.2pt);
+    \node[above, font=\footnotesize\bfseries, text=\col] at (\x,0.18) {\yr: \st};
+    \node[below, font=\scriptsize, align=center, text=black!80] at (\x,-0.18) {\desc};
+  }
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.35cm}
+
+\textbf{Causal Question (\textbf{\textcolor{uteahred}{Q}}):} Did repealing non-medical exemptions reduce total kindergarten exemptions, induce substitution into medical exemptions, and raise vaccine uptake?
+\end{frame}
+
+
+\begin{frame}{Why 3.8 Million Kindergartners Still Yield $N = 50$ Clusters}
+
+Every fall, $\sim 3.8\text{ million}$ children enter US kindergartens. Why avoid pooling cross-sectional records into \textbf{SuperLearner + TMLE} adjusting for state covariates $W_s$?
+
+\vspace{0.1cm}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{uteahred}{1. Policy is assigned to 50 states}}
+\begin{itemize}\setlength{\itemsep}{1pt}\footnotesize
+  \item Policy $A_{st}$ varies at the \textbf{state-year} level ($G_1 = 4$ full repealers).
+  \item Semiparametric $\sqrt{n}$ and $o_P(n^{-1/4})$ ML nuisance rates break at $N=47$ clusters.
+\end{itemize}
+
+\vspace{0.08cm}
+\textbf{\textcolor{uteahred}{2. Herd immunity creates interference}}
+\begin{itemize}\setlength{\itemsep}{1pt}\footnotesize
+  \item Child $i$'s vaccination alters child $j$'s exposure risk: $Y_i(a_i, a_{-i})$.
+  \item State-cohort aggregation \textbf{internalizes} within-state spillovers.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{uteahred}{3. Unmeasured state culture $U_s$}}
+\begin{itemize}\setlength{\itemsep}{1pt}\footnotesize
+  \item CA, NY, CT, and ME differ from ID or UT on latent political and institutional traits $U_s$.
+  \item Cross-sectional $Y(a) \perp\!\!\!\perp A \mid W_s$ fails regardless of learner flexibility.
+\end{itemize}
+
+\vspace{0.08cm}
+\textbf{\textcolor{uteahred}{4. Practical positivity collapse}}
+\begin{itemize}\setlength{\itemsep}{1pt}\footnotesize
+  \item Empirical check: fitting $g_n(W_s) = P(A_s=1 \mid W_s)$ on 46 states yields $\text{ESS}_{\text{treated}} = \mathbf{2.89\text{ states}}$.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Matching Estimator Family to Data Geometry}
+
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{p{2.7cm}p{4.8cm}p{4.8cm}}
+\toprule
+\textbf{Feature} & \textbf{\textcolor{exposureblue}{Individual RWE (TMLE / LTMLE)}} & \textbf{\textcolor{didpurple}{State Policy Panel (Econ Designs)}} \\
+\midrule
+Assignment unit & Individual patient $i$ ($n = 10^3\text{--}10^6$) & Jurisdiction $s \times \text{year } t$ ($N \approx 50$) \\
+Interference & Minimal across hospital patients & Absorbed inside state-cohort unit \\
+Key threat & High-dimensional $W_i$ / time-varying $L_t$ & Unmeasured state $U_s$ \& national shocks $\lambda_t$ \\
+Positivity & Overlap across patient propensity $g(W_i)$ & Few treated states ($G_1 = 4$) $\Rightarrow$ skip ML $g_n$ \\
+Where rigor lives & Doubly robust nuisance ML + EIF & \textbf{Granular data + sharp timing + falsification} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.12cm}
+{\footnotesize\color{confoundergray} Both families follow the \textbf{8-step Q-D-M Causal Roadmap} at \url{https://navigator.tao-rwd.com}; each addresses a distinct structural bottleneck.}
+\end{frame}
+
+
+\begin{frame}{The Panel Policy Credibility Bargain}
+
+\begin{center}
+\begin{tikzpicture}[
+  card/.style={draw, thick, rounded corners=4pt, minimum width=3.55cm, minimum height=2.0cm, align=center, font=\footnotesize}
+]
+  \node[card, fill=exposureblue!10, draw=exposureblue] (d) at (0,0) {
+    \textbf{1. Right Data (\textcolor{exposureblue}{D})}\\[3pt]
+    Consistent denominators,\\disaggregated strata,\\exact statutory timing
+  };
+  \node[card, fill=didpurple!10, draw=didpurple] (m) at (4.5,0) {
+    \textbf{2. Panel Design (\textcolor{didpurple}{M})}\\[3pt]
+    Difference out state $U_s$\\and national shocks $\lambda_t$\\across $T = 17$ school years
+  };
+  \node[card, fill=outcomegreen!10, draw=outcomegreen] (f) at (9.0,0) {
+    \textbf{3. Falsification}\\[3pt]
+    Pre-trend leads ($k < 0$),\\within-child negative controls,\\exact Fisher permutation
+  };
+  \draw[->, very thick, confoundergray] (d) -- (m);
+  \draw[->, very thick, confoundergray] (m) -- (f);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3cm}
+\textbf{Core Principle:} When cluster count $N$ is small and longitudinal $T$ is rich, \textit{design specificity} carries the identification burden.
+\end{frame}
+
+
+% ============================================================
+% SECTION 2: RIGHT DATA FIRST (POPHIVE)
+% ============================================================
+\section{2. Right Data First: PopHIVE \& Surveillance Hygiene}
+
+\begin{frame}{Harmonized Public-Health Data: Yale PopHIVE}
+
+{\small \textbf{PopHIVE} (Yale School of Public Health, \texttt{DOI: 10.5281/zenodo.17345935}) harmonizes CDC feeds, EHR extracts, wastewater, and school immunization records onto shared geography and time keys.}
+
+\vspace{0.15cm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{exposureblue}{Tier 1: Guardrailed MCP Queries}}
+\begin{itemize}\setlength{\itemsep}{2pt}\footnotesize
+  \item Server-verified descriptive summaries, ranks, and mandatory \texttt{caveats}.
+  \item Strictly \textbf{Ladder Rung 1} (observational surveillance): zero invented arithmetic, zero automatic causal claims.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{outcomegreen}{Tier 3: Public GitHub Parquet}}
+\begin{itemize}\setlength{\itemsep}{2pt}\footnotesize
+  \item Zero API keys or logins (\texttt{nanoparquet} in R).
+  \item Kindergarten exemptions Parquet: 50 states + DC across \textbf{2009--2025}.
+  \item Separates \texttt{full\_exempt}, \texttt{personal\_exempt}, and \texttt{medical\_exempt}.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.15cm}
+{\scriptsize\color{confoundergray} Attribution: CDC SchoolVaxView via PopHIVE, Yale School of Public Health (\url{https://www.pophive.org}).}
+\end{frame}
+
+
+\begin{frame}{1-Minute Setup: Connecting to PopHIVE MCP}
+
+{\small Connect any MCP client to \textbf{PopHIVE's open endpoint} (\textbf{zero API keys or logins needed}):}
+
+\begin{center}
+  {\small\texttt{\textbf{\textcolor{exposureblue}{https://mcp.pophive.org/mcp}}} \quad {\footnotesize\color{confoundergray}(Docs: \url{https://www.pophive.org/ai-access})}}
+\end{center}
+
+\vspace{0.1cm}
+\begin{itemize}\setlength{\itemsep}{3pt}\footnotesize
+  \item \textbf{Claude Web / Desktop:} Click \texttt{+} $\to$ \textit{Add connector} $\to$ search \textbf{``PopHIVE''}.
+  \item \textbf{Claude Code CLI:} \texttt{claude mcp add --scope user --transport http pophive https://mcp.pophive.org/mcp}
+  \item \textbf{Google Antigravity (\texttt{mcp\_config.json}):} \texttt{\{"mcpServers": \{"pophive": \{"serverUrl": "https://mcp.pophive.org/mcp"\}\}\}}
+  \item \textbf{Cursor / ChatGPT:} Add \texttt{https://mcp.pophive.org/mcp} (\texttt{Auth = None}).
+  \item \textbf{Dual-MCP with Causal Navigator:} Pair with \texttt{https://api.tao-rwd.com/api/copilot/mcp} (\url{https://navigator.tao-rwd.com/connect}) to log Step 3 and Step 4 caveats directly into your study record.
+\end{itemize}
+
+\vspace{0.1cm}
+{\scriptsize\color{confoundergray} \textbf{Workflow:} Query Tier 1 for descriptive context and \texttt{provenance.data\_url}, then execute causal models in R on Tier 3 Parquet.}
+\end{frame}
+
+
+\begin{frame}{Four Data-Hygiene Traps Caught in Step 3}
+
+Even in a harmonized repository, causal analysts audit the raw schema before modeling:
+
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \textbf{Numerator differences:} State views report \texttt{full\_exempt} (medical + non-medical), whereas county views report \textit{non-medical only}; keep geographic levels separate.
+  \item \textbf{Silent wide-pivot splits:} \texttt{percent\_surveyed} is populated on \texttt{full\_exempt} and \texttt{NA} on sub-strata in WA 2019; lock \texttt{id\_cols = c(geography, year)} in \texttt{pivot\_wider()}.
+  \item \textbf{String codes \& survey design:} Vaccine files store \texttt{"NReq"} strings and combine $100\%$ school censuses with $9.7\%$--$31\%$ cluster samples.
+  \item \textbf{Enactment date vs.\ kindergarten bite:} CT \texttt{HB 6423} passed April 2021 while \textbf{grandfathering pre-K enrollees} in 2021--22 (empirical exemptions: $2.3\% \to 0.8\%$ in 2022--23).
+\end{enumerate}
+\end{frame}
+
+
+\begin{frame}{Empirical Trajectories: 15 Years of Kindergarten Exemptions}
+\begin{center}
+  \includegraphics[width=0.92\linewidth]{images/fig1_repeal_trajectories.pdf}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{Unpacking the Strata: ``Squeezing the Balloon''}
+\begin{center}
+  \includegraphics[width=0.95\linewidth]{images/fig2_balloon_squeeze.pdf}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{Roadmap Step 4 Lesson: Policy Consistency \& Substitution}
+
+\begin{center}
+\begin{tikzpicture}[
+  nd/.style={draw, thick, rounded corners=3pt, minimum height=0.85cm, inner sep=6pt, font=\small, align=center}
+]
+  \node[nd, fill=expansionblue!12, draw=expansionblue] (pol) at (0,0) {Repeal Law $A_{st}$};
+  \node[nd, fill=exposureblue!10] (pbe) at (4.5, 1.0) {Personal / Religious\\Exemption ($-2.4$ to $-5.0$ pp)};
+  \node[nd, fill=uteahred!10, draw=uteahred] (med) at (4.5,-1.0) {Medical Exemption\\Substitution ($+0.0$ to $+1.0$ pp)};
+  \node[nd, fill=outcomegreen!12, draw=outcomegreen] (tot) at (9.6, 0) {Net Kindergarten\\Immunization};
+  \node[nd, fill=cutoffgold!15, draw=cutoffgold] (gate) at (4.5,-2.35) {State Medical Review Gatekeeping $G_s$\\{\scriptsize (Strict in NY 2019 \& CA SB 276; looser in CA 2016 \& ME 2021)}};
+
+  \draw[->, very thick, expansionblue] (pol) -- (pbe);
+  \draw[->, very thick, uteahred] (pol) -- (med);
+  \draw[->, very thick] (pbe) -- (tot);
+  \draw[->, very thick] (med) -- (tot);
+  \draw[-{Bar[width=8pt]}, thick, cutoffgold] (gate) -- (med);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.15cm}
+{\small Stopping at aggregate \texttt{full\_exempt} masks \textbf{treatment-version heterogeneity} (Roadmap Step 4 Consistency): closing personal exemptions shifts demand toward medical exemptions unless medical review is strict.}
+\end{frame}
+
+
+% ============================================================
+% SECTION 3: CLEVER IDENTIFIABILITY I (STAGGERED DID + RI)
+% ============================================================
+\section{3. Clever Identifiability I: Staggered Panels \& Permutation}
+
+\begin{frame}{Clean Donor Pool \& Avoiding Forbidden Comparisons}
+
+\textbf{1. Discipline in Donor-Pool Construction (Steps 1 \& 3):}
+\begin{itemize}\setlength{\itemsep}{3pt}\small
+  \item \textbf{4 Full Repealers:} CA (2016), NY (2019), CT (2021), ME (2021).
+  \item \textbf{43 Clean Donor States:} Never repealed non-medical exemptions during 2011--2025.
+  \item \textbf{Excluded upfront:} Always-strict states (MS, WV) and partial repeals (VT kept religious; WA repealed MMR-only).
+\end{itemize}
+
+\vspace{0.2cm}
+\textbf{2. Eliminating Staggered TWFE Traps (Sun \& Abraham 2021):}
+\begin{itemize}\setlength{\itemsep}{3pt}\small
+  \item Static TWFE compares 2021 adopters (CT, ME) against \textit{already-treated} CA while CA SB 276 is still evolving.
+  \item \texttt{sunab(cohort, year)} estimates cohort-by-lag effects $\delta_{g,k}$ exclusively against the \textbf{43 never-repealed states}, then aggregates with convex cohort weights.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Interaction-Weighted Staggered Event Study}
+\begin{center}
+  \includegraphics[width=0.92\linewidth]{images/fig3_event_study_ri.pdf}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{Small-$G_1$ Inference: Exact Fisher Permutation on 4 States}
+
+Empirical Sun-Abraham estimate: $\widehat{\text{ATT}} = -3.49\text{ pp}$ (asymptotic clustered $\text{SE} = 0.28$).
+
+\vspace{0.25cm}
+\textbf{\textcolor{uteahred}{The Finite-Cluster Challenge:}} Cluster-robust sandwich SEs rely on treated cluster count $G_1 \to \infty$. With \textbf{$G_1 = 4$ treated states}, asymptotic $t$-tests can over-reject.
+
+\vspace{0.25cm}
+\textbf{\textcolor{outcomegreen}{Design-Based Solution (Fisher Randomization / Placebo-in-Space):}}
+\begin{enumerate}\setlength{\itemsep}{3pt}\small
+  \item Under the sharp null of zero policy effect, sample 4 states at random from all 47 states and assign placebo repeal dates $(2016, 2019, 2021, 2021)$.
+  \item Re-estimate the staggered policy contrast across 500 random permutations.
+  \item \textbf{Empirical check:} $95\%$ permutation null band spans $[-1.53, +1.68]\text{ pp}$; \textbf{zero of 500} placebo assignments reach the observed $-3.73\text{ pp}$ ($\text{exact } p = 0.0020$).
+\end{enumerate}
+\end{frame}
+
+
+% ============================================================
+% SECTION 4: CLEVER IDENTIFIABILITY II (TRIPLE-DIFF)
+% ============================================================
+\section{4. Clever Identifiability II: Within-Child Negative Controls}
+
+\begin{frame}{Addressing State-Specific COVID-Era Shocks}
+
+A skeptical reviewer asks: \textit{``Post-2019 coincided with COVID-19 school closures and state-specific reporting disruptions. Could treated states have experienced distinct pandemic reporting shifts?''}
+
+\vspace{0.3cm}
+\textbf{Washington's Vaccine-Specific Law (\texttt{HB 1638}, May 2019):}
+\begin{itemize}\setlength{\itemsep}{5pt}
+  \item Enacted after the 2019 Clark County measles outbreak.
+  \item Repealed personal/philosophical exemptions \textbf{\textcolor{uteahred}{exclusively for MMR}}.
+  \item Left personal exemptions \textbf{\textcolor{exposureblue}{intact for DTaP, Polio, and Hep B}} in the \textit{identical kindergarten classrooms}.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Within-Cohort Negative-Control Outcome (Triple-Difference)}
+
+DTaP in the \textbf{same Washington kindergartners} serves as a negative-control outcome ($W_{\text{NC}}$) sharing state-by-year shocks ($\alpha_{st}$) without receiving the MMR repeal:
+
+{\small
+\[
+Y_{svt} = \underbrace{\alpha_{st}}_{\substack{\text{State }\times\text{ year}\\\text{COVID/survey shocks}}} + \underbrace{\gamma_{sv}}_{\substack{\text{State }\times\\\text{vaccine FE}}} + \underbrace{\theta_{vt}}_{\substack{\text{National}\\\text{vaccine trend}}} + \tau_{\text{DDD}} \, \big(\text{WA}_s \times \text{Post19}_t \times \text{MMR}_v\big) + \varepsilon_{svt}
+\]
+}
+
+\vspace{0.15cm}
+\begin{itemize}\setlength{\itemsep}{3pt}\small
+  \item Any school closure or survey-response shift in Washington affects \textbf{both MMR and DTaP} simultaneously and cancels inside $\alpha_{st}$.
+  \item Identification requires only parallel evolution of the within-child gap $(\text{MMR} - \text{DTaP})$ absent \texttt{HB 1638}.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Empirical Washington MMR minus DTaP Gap (2013--2025)}
+\begin{center}
+  \includegraphics[width=0.80\linewidth]{images/fig4_wa_triple_diff.pdf}
+\end{center}
+\vspace{-0.25cm}
+{\scriptsize\color{confoundergray} \textbf{Single-cluster honesty ($G_1 = 1$):} Clustered SE gives $p = 1.4 \times 10^{-5}$, whereas placebo-in-space across all 44 states places WA at rank \textbf{\#3 of 44} (1-sided $p = 0.068$), quantifying real single-state finite-sample uncertainty.}
+\end{frame}
+
+
+% ============================================================
+% SECTION 5: SYNTHESIS & CHECKPOINT 6
+% ============================================================
+\section{5. Checkpoint 6 (\texttt{CP6}) \& Method-Selection Compass}
+
+\begin{frame}{Checkpoint 6 (\texttt{CP6}): Full 8-Step Causal Navigator Audit}
+
+\begin{center}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{clp{8.9cm}}
+\toprule
+\textbf{Phase} & \textbf{Navigator Step} & \textbf{PopHIVE Vaccine-Law Policy Specification (\texttt{CP6})} \\
+\midrule
+\textcolor{uteahred}{\textbf{Q}} & 1. Causal Question & State NME repeal effect on kindergarten exemptions \& MMR uptake \\
+\textcolor{uteahred}{\textbf{Q}} & 2. Causal Model & State-year panel DAG ($U_s, \lambda_t$, substitution via medical review $G_s$) \\
+\textcolor{exposureblue}{\textbf{D}} & 3. Observed Data & PopHIVE SchoolVaxView (2009--2025, DOI: 10.5281/zenodo.17345935), CT phase-in \\
+\textcolor{exposureblue}{\textbf{D}} & 4. Identifiability & Pre-trend leads ($k < 0$), clean donor pool, within-child DTaP control \\
+\textcolor{outcomegreen}{\textbf{M}} & 5. Estimand & Cohort-weighted post-repeal ATT; saturated DDD on WA $(\text{MMR} - \text{DTaP})$ \\
+\textcolor{outcomegreen}{\textbf{M}} & 6. Estimator & \texttt{fixest::sunab()} + saturated DDD + exact Fisher permutation \\
+\textcolor{outcomegreen}{\textbf{M}} & 7. Sensitivity & Statutory vs.\ effective CT timing; placebo-in-space ($G_1 = 4$ vs.\ $G_1 = 1$) \\
+\textbf{Q$\cdot$D$\cdot$M} & 8. Results \& Design & Strength-matched policy conclusion; contrast panel DDD vs.\ individual TMLE \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{PBHLT 7115 Method-Selection Compass}
+
+\begin{center}
+\begin{tikzpicture}[
+  ans/.style={draw, thick, rounded corners=3pt, text width=3.65cm, minimum height=1.0cm, inner sep=4pt, align=center, font=\scriptsize}
+]
+  \node[draw, thick, rounded corners=4pt, fill=uteahred!10, draw=uteahred, minimum width=5.4cm, minimum height=0.78cm, font=\small\bfseries] (top) at (6.2, 3.1) {Start with Q + D + M: Where is $A$ assigned?};
+
+  \node[ans, fill=exposureblue!12, draw=exposureblue] (ind) at (1.7, 1.45) {\textbf{\footnotesize Individual Patient $i$}\\Large $n$, rich $W_i$ / $L_t$,\\minimal interference};
+  \node[ans, fill=cutoffgold!15, draw=cutoffgold] (cut) at (6.2, 1.45) {\textbf{\footnotesize Sharp Eligibility Rule}\\Running variable $X_i \ge c$\\(e.g., Age 65+)};
+  \node[ans, fill=didpurple!12, draw=didpurple] (mac) at (10.7, 1.45) {\textbf{\footnotesize Jurisdiction / Cluster $s$}\\Small $N \approx 50$, spillovers,\\unmeasured $U_s$, rich $T$};
+
+  \node[ans, fill=exposureblue!6, draw=exposureblue] (indm) at (1.7, -0.3) {\textbf{TMLE / DML / LTMLE / LMTP}\\(+ E-values / \texttt{sensemakr} / CAPRE)};
+  \node[ans, fill=cutoffgold!8, draw=cutoffgold] (cutm) at (6.2, -0.3) {\textbf{Sharp or Fuzzy RDD}\\(\texttt{rdrobust} + McCrary check)};
+  \node[ans, fill=didpurple!6, draw=didpurple] (macm) at (10.7, -0.3) {\textbf{Cohort DiD / DDD / Synth.\ Ctrl}\\(+ Negative controls \& Fisher RI)};
+
+  \draw[->, thick] (top) -- (ind);
+  \draw[->, thick] (top) -- (cut);
+  \draw[->, thick] (top) -- (mac);
+  \draw[->, thick] (ind) -- (indm);
+  \draw[->, thick] (cut) -- (cutm);
+  \draw[->, thick] (mac) -- (macm);
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+
+\begin{frame}{Takeaways \& Hands-On PopHIVE Lab}
+
+\begin{enumerate}\setlength{\itemsep}{6pt}
+  \item \textbf{Respect the unit of analysis:} With 4 treated states, cross-sectional propensity weighting collapses positivity ($\text{ESS} = 2.89$), whereas panel designs difference out $U_s$ and internalize herd immunity.
+  \item \textbf{Audit data strata before modeling:} Unpacking PopHIVE's strata revealed empirical medical ``balloon squeezing'' in CA ($0.2\% \to 0.8\%$) and ME ($0.5\% \to 1.5\%$) that NY's strict medical review ($0.1\%$) prevented.
+  \item \textbf{Complete Checkpoint 6 (\texttt{CP6}):} Export your 8-step Causal Navigator study ahead of Session 15b's synthesis studio and Week 16's IMRAD presentations.
+\end{enumerate}
+
+\vspace{0.2cm}
+\textbf{Open in RStudio:} \texttt{code/session\_15a\_vaccine\_laws\_pophive.Rmd}\\
+{\footnotesize\color{confoundergray} Pulls live Parquet directly from Yale PopHIVE (\texttt{DOI: 10.5281/zenodo.17345935}); zero API keys required.}
+\end{frame}
+
+\end{document}

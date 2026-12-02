@@ -1,0 +1,418 @@
+% Session 3a: Start with the Target Trial, Follow the 8-Step Roadmap
+% PBHLT 7115: Causal Methods in Public Health
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,decorations.pathreplacing,fit}
+
+\title[Target Trial \& 8-Step Roadmap]{Causal Methods in Public Health}
+\subtitle{Session 3a: Start with the Target Trial, Follow the 8-Step Roadmap}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 3, Session 3a}
+
+\definecolor{accent}{HTML}{0891B2}
+\definecolor{warning}{HTML}{950606}
+\definecolor{success}{HTML}{008F5D}
+\definecolor{utah}{HTML}{950606}
+\definecolor{purple}{HTML}{6B4C9A}
+\definecolor{teal}{HTML}{0891B2}
+\definecolor{warmorange}{HTML}{E07020}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.08\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+\begin{frame}{Causal Navigator: Living Architecture for the Course}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \textbf{A Causal Navigator} (Tao of RWD, co-created with Aimee Harrison)\\[0.3em]
+      \url{https://navigator.tao-rwd.com}
+
+      \vspace{0.8em}
+      \begin{itemize}
+        \item Free, zero-login workspace implementing the \textbf{8-step Causal Roadmap}
+        \item Tracks Query (\texttt{Q}), Data (\texttt{D}), and Model (\texttt{M}) decisions in one exportable audit trail
+        \item Today (Session 3a): Conceptual architecture across all 8 steps
+        \item Session 3b: Live workshop and \textbf{Checkpoint 1 (\texttt{CP1})} on Steps 1--4
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[draw=teal, rounded corners, fill=teal!12, minimum width=4.2cm, minimum height=2.2cm, align=center] {
+          \textbf{Causal Navigator}\\[0.3em]
+          {\footnotesize\url{https://navigator.tao-rwd.com}}\\[0.2em]
+          {\scriptsize 8 Steps $\cdot$ 6 Semester Checkpoints}
+        };
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The 8-Step Causal Navigator Workspace}
+  \centering
+  \vfill
+  \IfFileExists{images/navigator-overview.png}{\includegraphics[height=0.76\textheight,keepaspectratio]{images/navigator-overview.png}}{}
+  \vfill
+\end{frame}
+
+\begin{frame}{Today's Session}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \textbf{Key insight:} ``Start with the Target Trial Protocol, Then Follow the Roadmap for Causal Inference''\\[0.2em]
+      {\small (Dang \& Balzer, 2023)}
+    }%
+  }
+
+  \vspace{0.9em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Part 1: The Causal Inference Engine}
+      \begin{itemize}
+        \item Why observational studies need checklists
+        \item Bareinboim's Query-Data-Model (\texttt{Q}-\texttt{D}-\texttt{M}) engine
+        \item Target Trial Emulation, Causal Roadmap, and ICH E9(R1)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Part 2: The 8-Step Workflow}
+      \begin{itemize}
+        \item Step 1: Target Trial + counterfactual contrast
+        \item Steps 2--4: DAG, observed data audit, and identifiability
+        \item Steps 5--8: Estimand, estimator, sensitivity, recourse, and design comparison
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Part 1: The Causal Inference Engine}
+
+\begin{frame}{The Checklist Analogy}
+  \centering
+  \Large
+  ``Before taking flight, pilots complete a preflight checklist.\\[0.4em]
+  Before starting surgery, operating room staff complete a presurgical checklist.\\[0.8em]
+  \textbf{What about when researchers want to infer causality?}''
+
+  \vspace{0.8em}
+  \normalsize
+  {\small (Dang \& Balzer, 2023)}
+
+  \vspace{0.9em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.82\textwidth}{%
+      \centering
+      \small
+      95\% of reviewed observational drug studies contained ``at least one avoidable methodological issue known to incur bias'' (Bykov et al., 2022).
+    }%
+  }
+\end{frame}
+
+\begin{frame}{The Causal Inference Engine}
+  \centering
+  \vfill
+  \IfFileExists{images/causal inference engine.png}{\includegraphics[width=0.72\textwidth]{images/causal inference engine.png}}{}
+  \vfill
+  {\small Bareinboim's framework: Query (\texttt{Q}) + Data (\texttt{D}) + Model (\texttt{M}) $\to$ Estimand or Non-ID proof}
+\end{frame}
+
+\begin{frame}{From Theory to Practice: Three Complementary Frameworks}
+  \centering
+  \vspace{0.3em}
+  \begin{tikzpicture}[
+    engine/.style={draw, rounded corners, fill=gray!15, minimum width=10.4cm, minimum height=1.6cm, align=center},
+    framework/.style={draw, rounded corners, minimum width=3.1cm, minimum height=2.1cm, align=center, font=\small},
+    arrow/.style={->, thick, >=Stealth}
+  ]
+    \node[engine] (engine) at (0,2.3) {
+      \textbf{The Causal Inference Engine} (Bareinboim \& Pearl)\\[0.15em]
+      {\small Query (\texttt{Q}) + Data (\texttt{D}) + Model (\texttt{M}) $\to$ Statistical Estimand or Causal Gap}
+    };
+
+    \node[framework, fill=warning!12] (tte) at (-4,-1.0) {
+      \textbf{Target Trial}\\
+      \textbf{Emulation}\\[0.2em]
+      {\footnotesize Hern\'an \& Robins}\\[0.15em]
+      {\footnotesize Clarifies \textbf{Step 1 (\texttt{Q})}}
+    };
+
+    \node[framework, fill=accent!15] (roadmap) at (0,-1.0) {
+      \textbf{Causal}\\
+      \textbf{Roadmap}\\[0.2em]
+      {\footnotesize Petersen \& van der Laan}\\[0.15em]
+      {\footnotesize \textbf{8-Step Spine}}
+    };
+
+    \node[framework, fill=success!14] (ich) at (4,-1.0) {
+      \textbf{ICH E9(R1)}\\
+      \textbf{Addendum}\\[0.2em]
+      {\footnotesize Regulatory guidance}\\[0.15em]
+      {\footnotesize \textbf{Intercurrent events}}
+    };
+
+    \draw[arrow, gray] (engine.south) -- ++(0,-0.3) -| (tte.north);
+    \draw[arrow, gray] (engine.south) -- (roadmap.north);
+    \draw[arrow, gray] (engine.south) -- ++(0,-0.3) -| (ich.north);
+
+    \node[draw, rounded corners, fill=warmorange!12, minimum width=10.4cm, align=center] at (0,-3.1) {
+      \textbf{Synthesis:} Specify the Target Trial in Step 1 $\to$ Walk Steps 2--8 in Causal Navigator
+    };
+  \end{tikzpicture}
+\end{frame}
+
+\section{Part 2: Start with the Target Trial (Step 1)}
+
+\begin{frame}{Target Trial Emulation: Clarifying the Causal Question}
+  \Large
+  \centering
+  ``Specifying the protocol of the target trial is a useful device to \textbf{clarify the causal question} of interest.''
+
+  \vspace{0.4em}
+  \normalsize
+  {\small (Hern\'an \& Robins, 2016)}
+
+  \vspace{1.2em}
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Ask first:}\\[0.3em]
+      What pragmatic randomized trial\\
+      would answer our public-health\\
+      question if we could run it?
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      $\Rightarrow$
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Then emulate:}\\[0.3em]
+      Align eligibility, treatment strategies,\\
+      and start of follow-up at a single\\
+      well-defined \textbf{time zero}.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Seven Target Trial Protocol Components Inside Step 1}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{enumerate}
+        \item \textbf{Eligibility criteria}\\
+        {\footnotesize Who enters the target population?}
+        \item \textbf{Treatment strategies}\\
+        {\footnotesize Precise interventions and comparator}
+        \item \textbf{Assignment procedures}\\
+        {\footnotesize Unblinded pragmatic assignment given baseline $W$}
+        \item \textbf{Follow-up window \& Time Zero}\\
+        {\footnotesize Aligned start ($t_0$) and outcome horizon}
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{enumerate}\setcounter{enumi}{4}
+        \item \textbf{Outcome definition}\\
+        {\footnotesize Validated clinical or policy endpoint}
+        \item \textbf{Causal contrast (target parameter)}\\
+        {\footnotesize e.g., $\psi^* = E[Y^{a=1}] - E[Y^{a=0}]$ (ITT or per-protocol)}
+        \item \textbf{Analysis \& censoring strategy}\\
+        {\footnotesize Mapped forward into Steps 5--8}
+      \end{enumerate}
+
+      \vspace{0.6em}
+      \fcolorbox{warning}{warning!10}{%
+        \parbox{0.92\textwidth}{%
+          \centering
+          \footnotesize
+          In the 8-step Navigator, the \textbf{counterfactual contrast $\psi^*$} lives directly inside \textbf{Step 1 (\texttt{Q})} alongside the protocol.
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Part 3: The 8-Step Causal Roadmap}
+
+\begin{frame}{The 8-Step Causal Roadmap (\texttt{navigator.tao-rwd.com})}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \textbf{Identification \& Data Audit (Steps 1--4)}
+      \begin{enumerate}
+        \item \textbf{Define Causal Question (\texttt{Q}):} Target trial protocol, time zero, and counterfactual contrast $\psi^*$.
+        \item \textbf{Specify Causal Model (\texttt{Q}):} \texttt{dagitty} DAG, measured $W$, unmeasured $U$, mediators, colliders, recording sinks, censoring.
+        \item \textbf{Consider Observed Data (\texttt{D}):} Provenance, unit of analysis, exposure/outcome validation, sample support.
+        \item \textbf{Assess Identifiability (\texttt{D}):} Exchangeability, positivity, consistency, no interference (SUTVA), verdict, and \textbf{causal gap}.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Estimation, Sensitivity \& Synthesis (Steps 5--8)}
+      \begin{enumerate}\setcounter{enumi}{4}
+        \item \textbf{Define Statistical Estimand (\texttt{M}):} Computable observed-data functional $\psi(P_0)$ and censoring handling.
+        \item \textbf{Choose Estimator (\texttt{M}):} Statistical model, doubly robust / semiparametric estimators (\texttt{TMLE}, \texttt{AIPW}, \texttt{DML}, \texttt{LTMLE}, \texttt{LMTP}, \texttt{CAPRE}, \texttt{sunab}), \texttt{SuperLearner}.
+        \item \textbf{Sensitivity Analysis (\texttt{M}):} Quantifying the causal gap via E-values, \texttt{sensemakr}, Rosenbaum $\Gamma$, negative controls.
+        \item \textbf{Results, Recourse \& Design Comparison (\texttt{Q}$\cdot$\texttt{D}$\cdot$\texttt{M}):} Strength-matched claims, recourse, and alternative feasible designs.
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The 8-Step Spine Visualized}
+  \centering
+  \begin{tikzpicture}[
+    rmstep/.style={draw, rounded corners, minimum width=2.45cm, minimum height=0.92cm, align=center, font=\footnotesize},
+    arrow/.style={->, thick, >=Stealth}
+  ]
+    \node[rmstep, fill=warning!14] (s1) at (0,2.4) {\textbf{1. Question (\texttt{Q})}\\{\scriptsize Protocol + $\psi^*$}};
+    \node[rmstep, fill=warning!14] (s2) at (3.2,2.4) {\textbf{2. Model (\texttt{Q})}\\{\scriptsize DAG + latent $U$}};
+    \node[rmstep, fill=accent!16]  (s3) at (6.4,2.4) {\textbf{3. Data (\texttt{D})}\\{\scriptsize Unit \& provenance}};
+    \node[rmstep, fill=accent!26]  (s4) at (9.6,2.4) {\textbf{4. Identify (\texttt{D})}\\{\scriptsize Verdict + Gap}};
+
+    \node[rmstep, fill=success!16] (s5) at (0,0.4) {\textbf{5. Estimand (\texttt{M})}\\{\scriptsize Functional $\psi(P_0)$}};
+    \node[rmstep, fill=success!16] (s6) at (3.2,0.4) {\textbf{6. Estimator (\texttt{M})}\\{\scriptsize TMLE / DML / LTMLE}};
+    \node[rmstep, fill=success!16] (s7) at (6.4,0.4) {\textbf{7. Sensitivity (\texttt{M})}\\{\scriptsize E-value / controls}};
+    \node[rmstep, fill=warmorange!18] (s8) at (9.6,0.4) {\textbf{8. Synthesis}\\{\scriptsize Claims \& Designs}};
+
+    \draw[arrow] (s1) -- (s2);
+    \draw[arrow] (s2) -- (s3);
+    \draw[arrow] (s3) -- (s4);
+    \draw[arrow] (s4.south) -- ++(0,-0.45) -| (s5.north);
+    \draw[arrow] (s5) -- (s6);
+    \draw[arrow] (s6) -- (s7);
+    \draw[arrow] (s7) -- (s8);
+  \end{tikzpicture}
+
+  \vspace{0.7em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.88\textwidth}{%
+      \centering
+      \small
+      \textbf{Step 4 is the audit gate:} When identification assumptions fail, $\psi(P_0) \neq \psi^*$. Step 7 bounds that \textbf{causal gap}, and Step 8 calibrates your claim and compares alternative designs (such as SCCS, IV, or DiD).
+    }%
+  }
+\end{frame}
+
+\begin{frame}{Mind the Causal Gap: Decomposition of Total Error}
+  \centering
+  \[
+    \underbrace{\hat{\psi}_n - \psi^*}_{\text{Total Error}}
+    \;=\;
+    \underbrace{\big(\hat{\psi}_n - \psi(P_0)\big)}_{\substack{\text{Statistical Error}\\(\text{Steps 5--6; shrinks as } n \to \infty)}}
+    \;+\;
+    \underbrace{\big(\psi(P_0) - \psi^*\big)}_{\substack{\text{Causal Gap / Identification Error}\\(\text{Steps 2 \& 4; unchanged as } n \to \infty)}}
+  \]
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Confidence intervals cover $\psi(P_0)$:}
+      \begin{itemize}
+        \item Larger $N$ narrows standard errors
+        \item Flexible \texttt{SuperLearner} + \texttt{TMLE} reduce model-misspecification bias
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Domain design governs $\psi(P_0) - \psi^*$:}
+      \begin{itemize}
+        \item Unmeasured confounding $U$, collider selection, or time-zero errors keep the causal gap non-zero
+        \item Addressed via Step 7 sensitivity analysis and Step 8 design triangulation
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Part 4: Bareinboim's Q-D-M Engine and Pearl's Ladder}
+
+\begin{frame}{Bareinboim's Q-D-M Framework Mapped to the 8 Steps}
+  \centering
+  \begin{tikzpicture}[
+    input/.style={draw, rounded corners, minimum width=2.9cm, minimum height=1.0cm, align=center, font=\footnotesize},
+    engine/.style={draw, rounded corners, fill=gray!18, minimum width=2.8cm, minimum height=1.9cm, align=center},
+    output/.style={draw, rounded corners, minimum width=2.9cm, minimum height=0.95cm, align=center, font=\footnotesize}
+  ]
+    \node[input, fill=warning!14] (Q) at (0,1.6) {\textbf{Query (\texttt{Q})}\\Steps 1--2, Step 8};
+    \node[input, fill=accent!16]  (D) at (0,0) {\textbf{Data (\texttt{D})}\\Steps 3--4, Step 8};
+    \node[input, fill=success!16] (M) at (0,-1.6) {\textbf{Model (\texttt{M})}\\Steps 5--7, Step 8};
+
+    \node[engine] (eng) at (4.6,0) {\textbf{Causal}\\
+      \textbf{Inference}\\
+      \textbf{Engine}};
+
+    \node[output, fill=success!18] (est) at (9.2,0.75) {\textbf{Point Identification}\\$\psi^* = \psi(P_0)$};
+    \node[output, fill=warmorange!18] (gap) at (9.2,-0.75) {\textbf{Partial / Non-ID}\\Quantify Causal Gap};
+
+    \draw[->, thick] (Q) -- (eng);
+    \draw[->, thick] (D) -- (eng);
+    \draw[->, thick] (M) -- (eng);
+    \draw[->, thick] (eng) -- (est);
+    \draw[->, thick] (eng) -- (gap);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{The Ladder of Causation}
+  \centering
+  \begin{tikzpicture}[
+    rung/.style={draw, rounded corners, minimum width=8.2cm, minimum height=0.95cm, align=center}
+  ]
+    \node[rung, fill=purple!16] (r3) at (0,2.3) {\textbf{Rung 3: Counterfactuals \& Recourse}: $P(Y_x \mid X', Y')$\\
+    {\footnotesize ``What feasible workflow change would lower risk for this flagged ICU stay?'' (Week 13 CAPRE)}};
+    \node[rung, fill=success!16] (r2) at (0,0.95) {\textbf{Rung 2: Intervention}: $P(Y \mid do(A=a))$\\
+    {\footnotesize ``What happens to 1-year hospitalizations if we vaccinate eligible adults at time zero?''}};
+    \node[rung, fill=gray!18] (r1) at (0,-0.4) {\textbf{Rung 1: Association}: $P(Y \mid A=a)$\\
+    {\footnotesize ``What is the observed hospitalization rate among vaccinated vs.\ unvaccinated patients?''}};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.86\textwidth}{%
+      \centering
+      \small
+      \textbf{Causal Hierarchy Theorem:} Rung 1 data alone cannot answer Rung 2 or Rung 3 questions without structural assumptions recorded in Steps 1--4.
+    }%
+  }
+\end{frame}
+
+\section{Preview: Session 3b Workshop \& Checkpoint 1}
+
+\begin{frame}{Next in Session 3b: Live Navigator Workshop (\texttt{CP1})}
+  \small
+  \begin{enumerate}
+    \item \textbf{Walk the Pneumonia Worked Study in Causal Navigator:}\\
+    Audit all 8 steps end to end on a fixed 5,000-patient synthetic cohort before unblinding the adjusted TMLE estimate.
+    \item \textbf{Initialize Your Semester Living Study Record (\texttt{CP1}):}\\
+    Open \url{https://navigator.tao-rwd.com} (or \texttt{course/navigator-checkpoints/causal\_roadmap\_study\_record.md}) and complete \textbf{Steps 1 to 4} for your own public-health question:
+    \begin{itemize}
+      \item Step 1: Target Trial protocol and counterfactual contrast
+      \item Step 2: \texttt{dagitty} causal graph with explicit latent threats $U$
+      \item Step 3: Observed data provenance and unit-of-analysis check
+      \item Step 4: Initial identifiability verdict and primary causal gap threat
+    \end{itemize}
+    \item \textbf{Peer Protocol Critique:} Trade records in pairs to check for collider conditioning, time-zero misalignment, and positivity gaps.
+  \end{enumerate}
+\end{frame}
+
+\end{document}

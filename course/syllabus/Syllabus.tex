@@ -1,0 +1,193 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{utahred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+\definecolor{modelgreen}{HTML}{008F5D}
+\definecolor{ink}{HTML}{1A1814}
+\definecolor{muted}{HTML}{6B6258}
+\definecolor{warmrule}{HTML}{D6CDBA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=utahred,
+  urlcolor=datateal,
+  citecolor=modelgreen,
+  pdftitle={PBHLT 7115 Syllabus: Causal Methods in Public Health (Spring 2027)},
+  pdfauthor={Andy Wilson, Ph.D., MSTAT}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[description]{topsep=4pt,itemsep=4pt,leftmargin=1.2em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{PBHLT 7115: Causal Methods in Public Health}}
+\fancyhead[R]{\small\textcolor{muted}{Spring 2027 Open Edition}}
+\fancyfoot[C]{\small\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+\begin{center}
+  \IfFileExists{Ulogo.png}{%
+    \includegraphics[width=1.75in]{Ulogo.png}\\[0.6em]
+  }{}
+  {\LARGE\bfseries PBHLT 7115: Causal Methods in Public Health}\\[0.35em]
+  {\large Division of Public Health, University of Utah}\\[0.25em]
+  {\normalsize Spring 2027 Living Open Edition \quad|\quad Tuesdays \& Thursdays, 1:00--2:20 PM}\\[0.25em]
+  {\small Open Courseware Portal: \href{https://tao-of-rwd.github.io/pbhlt-7115}{tao-of-rwd.github.io/pbhlt-7115} \quad|\quad Companion Tools: \href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com}}
+\end{center}
+
+\vspace{0.4em}
+\noindent\textcolor{warmrule}{\rule{\textwidth}{0.8pt}}
+\vspace{0.4em}
+
+\section*{Instructor \& Course Access}
+
+\textbf{Instructor:} Andy Wilson, Ph.D., MSTAT\\
+\textbf{Email:} \href{mailto:andrew.wilson@utah.edu}{andrew.wilson@utah.edu}\\
+\textbf{Office Hours:} By appointment and following Tuesday/Thursday studio sessions.\\
+\textbf{Open Courseware Policy:} Slides, study guides, reproducible R and Python labs, interactive primers, and student homework prompts are openly published session by session with no account required. Enrolled University of Utah students submit assignments through Canvas; exam and homework answer keys remain offline.
+
+\section{Course Description}
+
+This graduate course trains researchers to ask well-defined causal questions of real-world public-health and clinical data and to answer them honestly. Starting from potential outcomes, structural causal models (SCMs), directed acyclic graphs (DAGs), and Target Trial Emulation, the course uses the \textbf{8-step Causal Roadmap} (\href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com}) as its organizing spine across three cumulative arcs:
+
+\begin{enumerate}[topsep=3pt,itemsep=3pt,leftmargin=1.5em]
+  \item \textbf{Identification \& the Causal Roadmap (Weeks 1--3):} Counterfactuals, consistency, positivity, conditional exchangeability, $d$-separation, transparent base-R structural simulations paired with semi-synthetic \textbf{Credence} cohorts, target trial protocols, and the Query--Data--Model (Q--D--M) engine.
+  \item \textbf{Point, Case-Only \& Longitudinal Estimation (Weeks 4--12):} Propensity score weighting (IPW) and matching diagnostics, within-person Self-Controlled Case Series (SCCS) and vaccine safety study architecture, parametric and flexible G-computation, doubly robust AIPW and Targeted Minimum Loss-Based Estimation (TMLE), Frisch--Waugh--Lovell (FWL) residualization and Double Machine Learning (DML), instrumental variables (IV), quantitative sensitivity analysis, immortal time bias and Clone-Censor-Weighting (CCW), and a three-part clinical arc on longitudinal ICU repositioning using \texttt{TMLE}, \texttt{LTMLE}, \texttt{LMTP}, and generalized random forests (\texttt{grf}).
+  \item \textbf{Causal Price-Elastic Recourse \& Macro-Policy Designs (Weeks 13--16):} Opening black-box clinical risk models without falling into Goodhart proxy traps via \textbf{CAPRE} (Causal Price-Elastic Recourse), Interrupted Time Series (ITS), Regression Discontinuity (RDD), staggered Difference-in-Differences (DiD) and Triple-Differences on live \textbf{Yale PopHIVE} surveillance streams with Model Context Protocol (MCP) guardrails, and structured \textbf{IMRAD} scientific communication.
+\end{enumerate}
+
+\section{Learning Outcomes}
+
+By the end of the semester, students will be able to:
+\begin{itemize}
+  \item Formulate public-health and clinical causal questions as explicit Target Trial protocols and map them across all eight steps of the Causal Roadmap.
+  \item Construct and audit causal DAGs in \texttt{dagitty} and \texttt{ggdag} to separate confounding, mediation, collider bias, recording sinks, time-zero misalignment, and censoring threats.
+  \item Build transparent base-R structural causal simulations and evaluate estimators against sealed semi-synthetic \textbf{Credence} ground truth before analyzing real cohorts.
+  \item Match the unit of analysis (i.i.d.\ patient, within-person case-only interval, longitudinal stay-day trajectory, individual recourse target, or 50-state jurisdiction panel) to a defensible identification strategy and statistical estimand.
+  \item Implement and diagnose propensity weighting, matching, SCCS, G-computation, AIPW, point and longitudinal TMLE (\texttt{tmle}, \texttt{ltmle}, \texttt{lmtp}), Double Machine Learning (\texttt{DoubleML}), causal forests (\texttt{grf}), IV/2SLS, ITS, RDD (\texttt{rdrobust}), and staggered event-study DiD (\texttt{fixest::sunab}).
+  \item Quantify the causal gap between statistical and causal estimands using Rosenbaum's $\Gamma$, E-values, partial-$R^2$ bounds (\texttt{sensemakr}), learner dispersion, effective sample size diagnostics, negative-control outcomes, and exact permutation inference.
+  \item Price and audit individualized clinical recourse bundles with \textbf{CAPRE} in R or Python while gating non-ancestors of risk with a partial-knowledge causal DAG.
+  \item Communicate an end-to-end causal study in IMRAD format with strength-matched conclusions that respect identification limits.
+\end{itemize}
+
+\section{Required Readings \& Open Software Stack}
+
+All core readings and software tools for PBHLT 7115 are free and openly accessible; no commercial textbook purchase is required and no copyrighted PDFs are hosted in the repository.
+
+\subsection*{Primary Open Textbook \& Methodological References}
+\begin{description}
+  \item[Required Book (Free Official PDF):] Hern\'{a}n MA, Robins JM (2020; revised 2024). \emph{Causal Inference: What If}. Boca Raton: Chapman \& Hall/CRC. Openly available with companion R and Python code from the authors at \href{https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/}{hsph.harvard.edu/\allowbreak miguel-hernan/\allowbreak causal-inference-book/}.
+  \item[Core Roadmap Paper:] Petersen ML, van der Laan MJ (2014). Causal models and learning from data: integrating causal modeling and statistical estimation. \emph{Epidemiology}, 25(3), 418--426; Dang LE, Balzer LB (2023). Start with the Target Trial protocol, then follow the Causal Roadmap. \emph{Epidemiology}, 34(5), 619--623.
+  \item[Optional Companion Texts:] van der Laan MJ, Rose S (2011), \emph{Targeted Learning} (Springer); Pearl J, Glymour M, Jewell NP (2016), \emph{Causal Inference in Statistics: A Primer} (Wiley); VanderWeele TJ (2015), \emph{Explanation in Causal Inference} (Oxford University Press); Cinelli C, Hazlett C (2020), Making sense of sensitivity, \emph{JRSS Series B}.
+\end{description}
+
+\subsection*{Modern Course Software Stack}
+\begin{description}
+  \item[R ($\ge$ 4.3) \& Python ($\ge$ 3.10):] Primary computing environments for labs and workshops (\href{https://cran.r-project.org/}{cran.r-project.org}; \href{https://posit.co/download/rstudio-desktop/}{Posit RStudio} or VS Code / Positron).
+  \item[Base-R SCMs \& Credence:] Transparent base-R structural equation simulators paired with semi-synthetic clinical benchmarks and sealed oracle truths via \textbf{Credence} (\href{https://github.com/andystats/causally-credible}{github.com/\allowbreak andystats/\allowbreak causally-credible}), replacing archived \texttt{simcausal}.
+  \item[Causal Navigator:] Interactive 8-step Causal Roadmap study builder, DAGitty auditor, DTR primer, and optional Model Context Protocol (MCP) server (\href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com}; offline Markdown/LaTeX study record templates carry full equivalent credit).
+  \item[CAPRE (\texttt{capre}):] Open R and Python toolkit for causal price-elastic counterfactual recourse, workflow economies of scope, SuperLearner disagreement penalties, and Mahalanobis overlap diagnostics (\href{https://github.com/andystats/capre}{github.com/andystats/capre}).
+  \item[Yale PopHIVE:] Zero-key public-health surveillance Parquet data streams and PopHIVE MCP integration for jurisdiction-level policy evaluation (\href{https://www.pophive.org}{pophive.org}).
+  \item[Core R Ecosystem:] \texttt{dagitty}, \texttt{ggdag}, \texttt{MatchIt}, \texttt{WeightIt}, \texttt{cobalt}, \texttt{SuperLearner}, \texttt{tmle}, \texttt{ltmle}, \texttt{lmtp}, \texttt{DoubleML}, \texttt{grf}, \texttt{sensemakr}, \texttt{sensitivitymw}, \texttt{fixest}, and \texttt{rdrobust}.
+\end{description}
+
+\section{Assessment, Grading Weights \& Competency Floor}
+
+Course grades reflect conceptual rigor, transparent assumption auditing, reproducible computation, and honest scientific communication across four components:
+
+\begin{center}
+\begin{tabular}{@{}p{0.68\textwidth}r@{}}
+\toprule
+\textbf{Assessment Component} & \textbf{Weight} \\
+\midrule
+Participation, Peer DAG Critiques \& In-Class Workshops & 20\% \\
+Weekly Problem Sets \& 6 Causal Navigator Checkpoints (\texttt{CP1}--\texttt{CP6}) & 20\% \\
+Take-Home Midterm Exam (comprehensive across Weeks 1--8) & 30\% \\
+Final IMRAD Causal Study Write-Up \& Peer Briefing & 30\% \\
+\midrule
+\textbf{Total} & \textbf{100\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Graduate Competency Floor (B- / 80\%):} Consistent with Division of Public Health graduate standards, a minimum overall score of \textbf{80\% (B-)} is required to demonstrate competency and earn graduate program credit. Standard letter thresholds apply above that floor: A (94--100\%), A- (90--93.9\%), B+ (87--89.9\%), B (83--86.9\%), B- (80--82.9\%).
+
+\subsection*{Component Details}
+\begin{itemize}
+  \item \textbf{Participation \& Workshops (20\%):} Active engagement in collaborative studios, including Session 3b peer protocol critique, Session 5b myocarditis study architecture, Session 8b toolkit matchmaking, Session 13b CAPRE recourse lab, and Session 15b synthesis studio.
+  \item \textbf{Weekly Homework \& 6 Living Navigator Checkpoints (20\%):} Applied problem sets reinforce estimation and diagnostics in R/Python. Alongside problem sets, each student maintains an \textbf{8-Step Living Study Record} across six short semester checkpoints (\texttt{CP1} in 3b, \texttt{CP2} in 5b, \texttt{CP3} in 7b, \texttt{CP4} in 9b, \texttt{CP5} in 12a, and \texttt{CP6} in 15a) using either \href{https://navigator.tao-rwd.com}{Causal Navigator} or the standalone repository template (\texttt{course/\allowbreak navigator-checkpoints/\allowbreak causal\_\allowbreak roadmap\_\allowbreak study\_\allowbreak record.md}). Retaining an earlier design or target estimand with clear methodological justification earns full and equal credit to revising it.
+  \item \textbf{Take-Home Midterm Exam (30\%):} Individual open-notes assessment distributed prior to Spring Break and covering Weeks 1--8 (counterfactuals, DAGs, Target Trial Emulation, Roadmap Steps 1--6, IPW/matching, SCCS, G-computation, AIPW/TMLE, FWL/DML, IV, and longitudinal G-formula fundamentals).
+  \item \textbf{Final IMRAD Project \& Briefing (30\%):} Each student executes an original or semi-synthetic causal analysis structured explicitly around the 8-step Causal Roadmap, delivers an in-class presentation in Week 16, participates in peer review, and submits a reproducible IMRAD manuscript plus code kit.
+\end{itemize}
+
+\newpage
+\section{16-Week Semester Schedule (Spring 2027)}
+
+\small
+\begin{longtable}{@{}p{0.06\textwidth}p{0.07\textwidth}p{0.56\textwidth}p{0.19\textwidth}@{}}
+\toprule
+\textbf{Wk} & \textbf{Code} & \textbf{Session Topic \& Core Methodological Focus} & \textbf{Deliverable / CP} \\
+\midrule
+\endhead
+1 & \texttt{1a} & Introduction to Causal Methods in Public Health (vaccine paradox, PO vs.\ SCM) & Setup R/Python \\
+  & \texttt{1b} & Counterfactuals, Identifiability \& DAGs (\texttt{dagitty}, \texttt{ggdag}) & HW 1 assigned \\[0.3em]
+2 & \texttt{2a} & DAGs, $d$-Separation \& Base-R Structural Simulation (forks, chains, colliders) & \\
+  & \texttt{2b} & Credence Semi-Synthetic Lab \& Limits of Causal Discovery & HW 2 assigned \\[0.3em]
+3 & \texttt{3a} & Start with the Target Trial, Follow the 8-Step Causal Roadmap (Q--D--M) & \\
+  & \texttt{3b} & Causal Navigator Workshop \& Peer Protocol Critique (Steps 1--4) & \textbf{CP1} logged \\[0.3em]
+4 & \texttt{4a} & Inverse Probability Weighting with Propensity Scores (HT, Hajek, SuperLearner) & \\
+  & \texttt{4b} & Propensity Score Matching \& Balance Diagnostics (\texttt{MatchIt}, \texttt{cobalt}) & HW 4 assigned \\[0.3em]
+5 & \texttt{5a} & Self-Controlled Case Series (SCCS): Within-Person Conditional Likelihood & HW 5 assigned \\
+  & \texttt{5b} & Myocarditis Workshop: From a Vaccine Safety Question to Study Architecture & \textbf{CP2} + HW 5b \\[0.3em]
+6 & \texttt{6a} & Parametric \& Flexible G-Computation (NHEFS cohort \& SuperLearner stacking) & \\
+  & \texttt{6b} & Doubly Robust Estimation: AIPW \& Point-Treatment TMLE (Credence lab) & HW 6 assigned \\[0.3em]
+7 & \texttt{7a} & From Partialling Out (FWL 1933) to Orthogonal ML (\texttt{DoubleML} \& EIF) & \\
+  & \texttt{7b} & Instrumental Variables, Principal Strata \& LATE/2SLS (Card 1995 \& NHEFS) & \textbf{CP3} + HW 7 \\[0.3em]
+8 & \texttt{8a} & Longitudinal Treatment Strategies: Time-Varying Feedback, \texttt{ltmle} \& \texttt{lmtp} & \\
+  & \texttt{8b} & Midpoint Synthesis Workshop: The Causal Toolkit Matchmaker (Weeks 1--8a) & Midterm out \\[0.3em]
+9 & \texttt{9a} & Dynamic Treatment Regimes, Threshold Policies \& Backward Q-Learning & \\
+  & \texttt{9b} & Quantitative Sensitivity Analysis: Rosenbaum $\Gamma$, E-Values \& \texttt{sensemakr} & \textbf{CP4} + HW 9 \\[0.3em]
+10 & \texttt{--} & \emph{Spring Break (No Class Sessions)} & Midterm prep \\[0.3em]
+11 & \texttt{11a} & Target Trial Emulation, Immortal Time Bias \& Clone-Censor-Weight vs.\ LTMLE & Midterm due; HW 11 \\
+   & \texttt{11b} & ICU Repositioning Clinical Arc I (\texttt{C1}): Crude Effects, Turning vs.\ Charting \& Roadmap & \\[0.3em]
+12 & \texttt{12a} & ICU Clinical Arc II (\texttt{C2}): Point \texttt{TMLE} vs.\ 6-Day \texttt{LTMLE} \& \texttt{LMTP} Regimes & \textbf{CP5} logged \\
+   & \texttt{12b} & ICU Clinical Arc III (\texttt{C3}): Who Responds? CATE, VTE, \texttt{grf} Forests, RATE \& TE-VIM & \\[0.3em]
+13 & \texttt{13a} & From XAI \& Goodhart Proxy Traps to Causal Price-Elastic Recourse (\textbf{CAPRE}) & \\
+   & \texttt{13b} & CAPRE Classroom Workshop: Surveillance Proxies vs.\ Bedside Bundles (R \& Python) & Workshop lab \\[0.3em]
+14 & \texttt{14a} & Cutoffs in Time (Segmented ITS) vs.\ Cutoffs in a Running Variable (\texttt{rdrobust} RDD) & \\
+   & \texttt{14b} & Difference-in-Differences, Parallel Trends \& Staggered-Adoption TWFE Traps & HW 14 assigned \\[0.3em]
+15 & \texttt{15a} & Right Data, Clever Identifiability \& Unit of Analysis (\textbf{Yale PopHIVE} + MCP) & \textbf{CP6} logged \\
+   & \texttt{15b} & Course Synthesis Studio: Matching Unit of Analysis, Design \& Estimator & Draft audit \\[0.3em]
+16 & \texttt{16a} & Structuring Causal Studies with IMRAD \& Final Student Briefings & Final Project \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section{University Policies \& Student Resources}
+
+\subsection*{Americans with Disabilities Act (ADA) \& Equal Access}
+The University of Utah seeks to provide equal access to its programs, services, and activities for people with disabilities. Reasonable prior notice is needed to arrange accommodations. Students requesting accommodations should contact the Center for Disability and Access (CDA) and notify the instructor early in the term. Evidence of practices inconsistent with university nondiscrimination policies may be reported to the University's ADA/Section 504 Coordinator, Office of Equal Opportunity and Affirmative Action, 201 S.\ Presidents Circle, Room 135, Salt Lake City, UT 84112, (801) 581-8365.
+
+\subsection*{Academic Integrity, Reproducible AI Use \& Classroom Conduct}
+All students are expected to maintain professional behavior according to the University of Utah Student Code (Articles III and XI), which prohibits plagiarism, fabrication, unauthorized collusion on individual exams, and misrepresentation of empirical outputs. When AI coding or writing assistants (including Causal Navigator MCP or PopHIVE MCP workflows) are used on permitted coursework or final projects, students remain the accountable scientific decision owners: every statistical output must run reproducibly from submitted scripts, and consequential AI-assisted protocol choices should be documented transparently in the study audit log.
+
+\end{document}

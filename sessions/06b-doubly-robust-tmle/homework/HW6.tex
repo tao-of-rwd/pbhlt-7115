@@ -1,0 +1,111 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={PBHLT 7115 Homework 6: G-Computation, AIPW, and TMLE}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+
+\title{\textbf{Homework 6: G-Computation, AIPW, and Point-Treatment TMLE}}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Core Concepts (Sessions 6a \& 6b)}
+
+\textbf{1.1} Complete the two concise comparisons below:
+\begin{quote}
+G-computation models the \underline{\hspace{3.2cm}} mechanism $E[Y \mid A, W]$ and predicts \underline{\hspace{3.2cm}} outcomes for every participant.
+
+IPW models the \underline{\hspace{3.2cm}} mechanism $P(A=1 \mid W)$ and reweights observed units to construct a balanced \underline{\hspace{3.2cm}}.
+\end{quote}
+
+\vspace{0.8cm}
+
+\textbf{1.2} State precisely what it means for an estimator of $\psi(P_0) = E_W[E(Y\mid A=1,W) - E(Y\mid A=0,W)]$ to be \emph{doubly robust}. Distinguish clearly between statistical model misspecification (Roadmap Step 6) and unmeasured confounding (Roadmap Step 4).
+
+\vspace{1.6cm}
+
+\textbf{1.3} Why is TMLE called a \emph{substitution} (plug-in) estimator, and what practical advantage does logistic-scale fluctuation give over linear AIPW when estimating causal risk differences for rare binary outcomes?
+
+\vspace{1.6cm}
+
+\newpage
+
+\section{Decomposing AIPW in Two Pieces}
+
+Recall the point-treatment AIPW estimator:
+\[
+\hat{\psi}_{\text{AIPW}} = \underbrace{\frac{1}{n}\sum_{i=1}^{n}\bigl[\hat{Q}(1,W_i)-\hat{Q}(0,W_i)\bigr]}_{\text{Piece A}} + \underbrace{\frac{1}{n}\sum_{i=1}^{n}\left[\frac{A_i\bigl(Y_i-\hat{Q}(1,W_i)\bigr)}{\hat{g}(W_i)}-\frac{(1-A_i)\bigl(Y_i-\hat{Q}(0,W_i)\bigr)}{1-\hat{g}(W_i)}\right]}_{\text{Piece B}}.
+\]
+
+\textbf{2.1} Give the standard causal inference names for Piece A and Piece B.
+
+\vspace{1.0cm}
+
+\textbf{2.2} Suppose the outcome model $\hat{Q}(A,W)$ converges to the true conditional expectation $E[Y \mid A, W]$, while $\hat{g}(W)$ omits an interaction between measured covariates. What happens to Piece B in expectation, and why?
+
+\vspace{1.8cm}
+
+\textbf{2.3} Suppose instead $\hat{g}(W)$ converges to the true propensity score $P(A=1 \mid W)$, while $\hat{Q}(A,W)$ is misspecified. Explain how Piece B removes the residual bias of Piece A.
+
+\vspace{1.8cm}
+
+\textbf{2.4} Suppose \emph{both} parametric $\hat{Q}(A,W)$ and parametric $\hat{g}(W)$ omit strong nonlinear confounding terms, or suppose an unmeasured confounder $U$ affects both $A$ and $Y$. What happens to $\hat{\psi}_{\text{AIPW}}$ in each case?
+
+\vspace{1.6cm}
+
+\newpage
+
+\section{Applied Verification Lab: 4-Way Stress Test \& Triangulation}
+
+Open and knit \texttt{code/session\_06b\_tmle\_lab.Rmd} (all chunks run in seconds in R without \texttt{simcausal}).
+
+\textbf{3.1} From Section 2 of the lab (\emph{4-Way Double-Robustness Stress Test}, where the true simulated oracle ATE is $+2.00$), record the point estimates and fluctuation coefficient $\hat{\varepsilon}$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Specification Regime} & \textbf{IPW} & \textbf{G-Comp} & \textbf{AIPW} & \textbf{TMLE} & \textbf{TMLE $\hat{\varepsilon}$} \\
+\midrule
+1. Both $Q$ and $g$ accurate & \hspace{1.2cm} & \hspace{1.2cm} & \hspace{1.2cm} & \hspace{1.2cm} & \hspace{1.2cm} \\[0.4em]
+2. $Q$ accurate, $g$ misspecified & & & & & \\[0.4em]
+3. $Q$ misspecified, $g$ accurate & & & & & \\[0.4em]
+4. Both $Q$ and $g$ misspecified & & & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.5cm}
+
+\textbf{3.2} Compare $\hat{\varepsilon}$ in Regime 1 versus Regime 3. In one or two sentences, what does the magnitude of $\hat{\varepsilon}$ tell you about how much targeting work the clever covariate performed?
+
+\vspace{1.6cm}
+
+\textbf{3.3} From Section 3 of the lab (\emph{Credence Semi-Synthetic Pneumonia Benchmark}), report the unadjusted difference, G-computation estimate, AIPW estimate (with 95\% CI), and TMLE estimate (with 95\% CI), alongside the revealed oracle ATE. In two sentences, explain why the unadjusted estimate has the opposite sign of the adjusted estimators and whether the adjusted estimators triangulate.
+
+\vspace{2.0cm}
+
+\end{document}

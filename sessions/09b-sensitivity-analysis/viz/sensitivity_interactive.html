@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Session 9b — Introduction to Sensitivity Analysis</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Fira+Code:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F4F6FA;
+  --bg-warm: #FAFBFE;
+  --glass: rgba(255,255,255,0.72);
+  --glass-strong: rgba(255,255,255,0.88);
+  --glass-border: rgba(180,190,210,0.35);
+  --glass-shadow: 0 8px 32px rgba(100,110,140,0.10);
+  --glass-shadow-hover: 0 12px 48px rgba(100,110,140,0.16);
+  --text: #1E2A3A;
+  --text-secondary: #4A5568;
+  --text-muted: #7A869A;
+  --accent-crimson: #C53D3D;
+  --accent-blue: #3B72D9;
+  --accent-teal: #1A9E85;
+  --accent-orange: #D47A2A;
+  --accent-purple: #7C5BBF;
+  --accent-gold: #B8860B;
+  --border-light: rgba(0,0,0,0.06);
+  --serif: 'Crimson Pro', Georgia, serif;
+  --sans: 'Outfit', -apple-system, sans-serif;
+  --mono: 'Fira Code', 'Consolas', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.72;
+  overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+}
+
+/* NAV */
+nav {
+  position:fixed; top:0; left:0; right:0; z-index:100;
+  background: rgba(244,246,250,0.82);
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  border-bottom: 1px solid var(--glass-border);
+  padding: 0 2rem; display:flex; align-items:center; height:54px;
+}
+nav .logo { font-family:var(--serif); font-weight:700; font-size:1.05rem; color:var(--accent-teal); letter-spacing:-0.02em; }
+nav .logo span { color:var(--text-muted); font-weight:400; font-size:0.9rem; }
+nav ul { list-style:none; display:flex; gap:0.15rem; margin-left:auto; }
+nav ul li a {
+  text-decoration:none; color:var(--text-muted); font-size:0.78rem; font-weight:500;
+  padding:0.4rem 0.7rem; border-radius:8px; transition:all 0.2s;
+}
+nav ul li a:hover, nav ul li a.active { color:var(--text); background:rgba(0,0,0,0.04); }
+
+/* SECTIONS */
+section { min-height:100vh; padding:6.5rem 2rem 4rem; max-width:1140px; margin:0 auto; position:relative; z-index:1; }
+
+/* HERO */
+#hero { display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; min-height:100vh; position:relative; }
+#hero::before {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background: radial-gradient(ellipse 55% 40% at 50% 40%, rgba(26,158,133,0.06) 0%, transparent 70%),
+              radial-gradient(ellipse 35% 25% at 70% 55%, rgba(59,114,217,0.04) 0%, transparent 60%);
+}
+.course-tag {
+  font-family:var(--mono); font-size:0.72rem; font-weight:500; color:var(--accent-teal);
+  background:rgba(26,158,133,0.07); border:1px solid rgba(26,158,133,0.15);
+  padding:0.35rem 1.1rem; border-radius:999px; margin-bottom:1.8rem; letter-spacing:0.04em;
+}
+#hero h1 { font-family:var(--serif); font-size:clamp(2.4rem,5vw,3.4rem); font-weight:700; letter-spacing:-0.03em; line-height:1.18; margin-bottom:1.2rem; max-width:760px; }
+#hero h1 em { font-style:italic; background:linear-gradient(135deg, var(--accent-teal), var(--accent-blue)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+#hero .subtitle { font-size:1.1rem; color:var(--text-secondary); max-width:600px; margin-bottom:2.2rem; font-weight:300; }
+.scroll-cue { position:absolute; bottom:2rem; animation:bob 2.5s ease-in-out infinite; color:var(--text-muted); font-size:0.8rem; }
+@keyframes bob { 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(7px) } }
+
+/* Headers */
+.section-label { font-family:var(--mono); font-size:0.7rem; font-weight:500; text-transform:uppercase; letter-spacing:0.12em; color:var(--accent-teal); margin-bottom:0.4rem; }
+h2 { font-family:var(--serif); font-size:clamp(1.8rem,3.5vw,2.4rem); font-weight:700; letter-spacing:-0.02em; line-height:1.2; margin-bottom:0.75rem; }
+h3 { font-family:var(--serif); font-size:1.35rem; font-weight:600; margin-bottom:0.6rem; }
+.section-intro { font-size:1.02rem; color:var(--text-secondary); max-width:680px; margin-bottom:2.5rem; font-weight:300; }
+
+/* GLASS */
+.glass {
+  background:var(--glass); backdrop-filter:blur(16px) saturate(1.2); -webkit-backdrop-filter:blur(16px) saturate(1.2);
+  border:1px solid var(--glass-border); border-radius:16px; box-shadow:var(--glass-shadow); transition:box-shadow 0.3s, transform 0.3s;
+}
+.glass:hover { box-shadow:var(--glass-shadow-hover); }
+
+/* DECOMPOSITION */
+.decomp-container { padding:2.5rem; margin:2rem 0; position:relative; overflow:hidden; }
+.decomp-container::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg, var(--accent-crimson), var(--accent-blue), var(--accent-teal)); border-radius:16px 16px 0 0; }
+.decomp-equation { text-align:center; padding:1.5rem 0; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0.5rem; }
+.eq-block {
+  display:inline-flex; flex-direction:column; align-items:center; padding:0.9rem 1.3rem; border-radius:12px;
+  cursor:pointer; transition:all 0.3s; border:2px solid transparent; background:rgba(255,255,255,0.5);
+}
+.eq-block:hover { transform:translateY(-3px); }
+.eq-block.total { border-color:var(--accent-orange); background:rgba(212,122,42,0.06); }
+.eq-block.stat { border-color:var(--accent-blue); background:rgba(59,114,217,0.06); }
+.eq-block.causal { border-color:var(--accent-crimson); background:rgba(197,61,61,0.06); }
+.eq-block.active { transform:translateY(-4px); box-shadow:0 8px 24px rgba(0,0,0,0.08); }
+.eq-block .eq-label { font-family:var(--mono); font-size:0.62rem; font-weight:500; text-transform:uppercase; letter-spacing:0.08em; margin-top:0.4rem; }
+.eq-block.total .eq-label { color:var(--accent-orange); }
+.eq-block.stat .eq-label { color:var(--accent-blue); }
+.eq-block.causal .eq-label { color:var(--accent-crimson); }
+.eq-sign { font-size:1.5rem; color:var(--text-muted); margin:0 0.2rem; }
+.decomp-detail { margin-top:1.5rem; padding:1.5rem; border-radius:12px; background:rgba(255,255,255,0.5); border:1px solid var(--border-light); min-height:110px; transition:all 0.3s; }
+.decomp-detail h4 { font-family:var(--serif); margin-bottom:0.4rem; font-size:1.1rem; }
+.decomp-detail p { color:var(--text-secondary); font-size:0.93rem; }
+
+/* FLIP CARDS */
+.flip-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:1.25rem; margin:2rem 0; }
+.flip-card { perspective:900px; height:240px; cursor:pointer; }
+.flip-card-inner { position:relative; width:100%; height:100%; transition:transform 0.6s cubic-bezier(0.4,0,0.2,1); transform-style:preserve-3d; }
+.flip-card.flipped .flip-card-inner { transform:rotateY(180deg); }
+.flip-front, .flip-back {
+  position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  border-radius:16px; padding:1.75rem; display:flex; flex-direction:column;
+  background:var(--glass); backdrop-filter:blur(14px); border:1px solid var(--glass-border); box-shadow:var(--glass-shadow);
+}
+.flip-back { transform:rotateY(180deg); background:var(--glass-strong); }
+.flip-front .flip-icon { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1.05rem; margin-bottom:0.9rem; }
+.flip-front h4 { font-family:var(--serif); font-size:1.1rem; margin-bottom:0.5rem; }
+.flip-front p { color:var(--text-secondary); font-size:0.88rem; flex:1; }
+.flip-front .flip-hint { font-family:var(--mono); font-size:0.65rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; margin-top:0.5rem; }
+.flip-back h4 { font-family:var(--serif); font-size:1rem; margin-bottom:0.5rem; }
+.flip-back p { color:var(--text-secondary); font-size:0.85rem; }
+.flip-back .flip-close { font-family:var(--mono); font-size:0.65rem; color:var(--text-muted); margin-top:auto; text-transform:uppercase; letter-spacing:0.08em; }
+
+/* TIMELINE */
+.timeline-wrapper { position:relative; padding:2rem 0; }
+.timeline-track { position:absolute; top:50%; left:0; right:0; height:3px; background:rgba(0,0,0,0.07); transform:translateY(-50%); border-radius:3px; }
+.timeline-track-fill { height:100%; border-radius:3px; background:linear-gradient(90deg, var(--accent-crimson), var(--accent-blue), var(--accent-teal), var(--accent-orange), var(--accent-teal)); width:0%; transition:width 0.8s ease-out; }
+.timeline-nodes { display:flex; justify-content:space-between; position:relative; z-index:2; }
+.timeline-node { display:flex; flex-direction:column; align-items:center; cursor:pointer; transition:transform 0.2s; width:16%; }
+.timeline-node:hover { transform:scale(1.08); }
+.timeline-dot { width:20px; height:20px; border-radius:50%; border:3px solid var(--bg); transition:all 0.3s; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+.timeline-node.active .timeline-dot { width:26px; height:26px; box-shadow:0 0 0 6px rgba(0,0,0,0.04), 0 2px 12px rgba(0,0,0,0.12); }
+.timeline-year { font-family:var(--mono); font-size:0.72rem; font-weight:600; margin-top:0.75rem; color:var(--text-muted); }
+.timeline-node.active .timeline-year { color:var(--text); }
+.timeline-name { font-size:0.68rem; color:var(--text-muted); text-align:center; margin-top:0.2rem; max-width:110px; }
+.timeline-detail {
+  margin-top:2.5rem; padding:2rem; border-radius:16px; background:var(--glass); backdrop-filter:blur(14px);
+  border:1px solid var(--glass-border); box-shadow:var(--glass-shadow); opacity:0; transform:translateY(12px); transition:all 0.4s ease;
+}
+.timeline-detail.visible { opacity:1; transform:translateY(0); }
+.td-header { display:flex; align-items:baseline; gap:1rem; margin-bottom:1rem; flex-wrap:wrap; }
+.td-badge { font-family:var(--mono); font-size:0.67rem; padding:0.22rem 0.6rem; border-radius:6px; letter-spacing:0.04em; text-transform:uppercase; font-weight:500; }
+.td-body { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; }
+.td-body p { color:var(--text-secondary); font-size:0.9rem; margin-bottom:0.4rem; }
+.td-attacks { margin-top:1rem; padding:0.9rem 1rem; border-radius:8px; border:1px dashed; font-size:0.86rem; }
+.mp-formula { font-family:var(--serif); padding:1rem; text-align:center; background:rgba(255,255,255,0.5); border-radius:10px; border:1px solid var(--border-light); margin:0.75rem 0; }
+
+/* METHOD TABS */
+.method-tabs { display:flex; gap:0.5rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+.method-tab {
+  font-family:var(--mono); font-size:0.76rem; font-weight:500; padding:0.5rem 1.1rem; border-radius:10px;
+  border:1px solid var(--glass-border); background:var(--glass); color:var(--text-muted); cursor:pointer; transition:all 0.2s;
+}
+.method-tab:hover { border-color:rgba(0,0,0,0.15); color:var(--text); }
+.method-tab.active { color:#fff; border-color:transparent; }
+.method-panel { border-radius:16px; overflow:hidden; display:none; background:var(--glass); backdrop-filter:blur(14px); border:1px solid var(--glass-border); box-shadow:var(--glass-shadow); }
+.method-panel.active { display:block; }
+.method-panel-header { padding:1.4rem 2rem; border-bottom:1px solid var(--border-light); display:flex; align-items:center; gap:0.8rem; }
+.mp-dot { width:10px; height:10px; border-radius:50%; }
+.method-panel-body { padding:2rem; display:grid; grid-template-columns:1fr 1fr; gap:2rem; }
+.mp-section h4 { font-family:var(--mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:0.5rem; font-weight:500; }
+.mp-section p, .mp-section li { color:var(--text-secondary); font-size:0.9rem; }
+.mp-section ul { list-style:none; padding:0; }
+.mp-section ul li { padding:0.3rem 0 0.3rem 1.1rem; position:relative; }
+.mp-section ul li::before { content:'→'; position:absolute; left:0; color:var(--text-muted); }
+
+/* R CODE */
+.code-block { margin:1.25rem 0; border-radius:12px; overflow:hidden; background:#FDFCFB; border:1px solid rgba(0,0,0,0.08); box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+.code-header { display:flex; align-items:center; gap:0.6rem; padding:0.6rem 1rem; background:rgba(0,0,0,0.03); border-bottom:1px solid rgba(0,0,0,0.05); }
+.code-header .code-dot { width:8px; height:8px; border-radius:50%; }
+.code-header span { font-family:var(--mono); font-size:0.7rem; color:var(--text-muted); font-weight:500; letter-spacing:0.03em; }
+.code-body { padding:1rem 1.25rem; overflow-x:auto; font-family:var(--mono); font-size:0.78rem; line-height:1.65; color:#2D3748; white-space:pre; }
+.code-body .kw { color:#8B5CF6; font-weight:600; }
+.code-body .fn { color:#2563EB; }
+.code-body .str { color:#059669; }
+.code-body .num { color:#D97706; }
+.code-body .cmt { color:#9CA3AF; font-style:italic; }
+.code-body .op { color:#6B7280; }
+
+/* SIMULATION */
+.sim-container { padding:2rem; margin:2rem 0; }
+.sim-controls { display:flex; gap:0.6rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+.sim-btn {
+  font-family:var(--mono); font-size:0.76rem; font-weight:500; padding:0.5rem 1.1rem; border-radius:10px;
+  border:1px solid var(--glass-border); background:var(--glass); color:var(--text-muted); cursor:pointer; transition:all 0.2s;
+}
+.sim-btn:hover { border-color:var(--accent-teal); color:var(--accent-teal); }
+.sim-btn.active { background:var(--accent-teal); color:#fff; border-color:var(--accent-teal); }
+.sim-table { width:100%; border-collapse:collapse; font-size:0.88rem; margin-top:1.25rem; }
+.sim-table th { font-family:var(--mono); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted); text-align:left; padding:0.7rem 1rem; border-bottom:2px solid rgba(0,0,0,0.08); font-weight:500; }
+.sim-table td { padding:0.6rem 1rem; border-bottom:1px solid rgba(0,0,0,0.04); color:var(--text-secondary); }
+.sim-table tr.truth td { color:var(--accent-crimson); font-weight:600; }
+.sim-table tr.stat td { color:var(--accent-blue); font-weight:500; }
+.sim-table .val { font-family:var(--mono); }
+
+/* TAKEAWAY */
+.takeaway-box { background:linear-gradient(135deg, rgba(197,61,61,0.05), rgba(59,114,217,0.05)); border:1px solid rgba(197,61,61,0.15); border-radius:14px; padding:2rem 2.5rem; margin:2rem 0; text-align:center; }
+
+/* WORKED EXAMPLE */
+.example-table { width:100%; border-collapse:collapse; font-size:0.85rem; margin:1rem 0; }
+.example-table th { font-family:var(--mono); font-size:0.68rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); text-align:center; padding:0.55rem 0.5rem; border-bottom:2px solid rgba(0,0,0,0.08); font-weight:500; }
+.example-table td { padding:0.5rem 0.5rem; text-align:center; border-bottom:1px solid rgba(0,0,0,0.04); color:var(--text-secondary); font-family:var(--mono); font-size:0.82rem; }
+.example-table .hidden-col { color:var(--accent-crimson); background:rgba(197,61,61,0.03); }
+.example-table .po-col { color:var(--text-muted); background:rgba(0,0,0,0.015); }
+.example-table .obs-col { font-weight:600; color:var(--text); }
+.example-table .effect-col { color:var(--accent-teal); font-weight:600; }
+.example-table tr:last-child td { border-bottom:none; }
+.example-table .unit-label { font-weight:500; color:var(--text); }
+
+.decomp-math-row {
+  display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:center;
+  gap:0.5rem; padding:0.75rem 1rem; border-radius:10px; margin:0.5rem 0; font-family:var(--mono); font-size:0.82rem;
+}
+.decomp-math-row .dm-total { color:var(--accent-orange); font-weight:600; text-align:right; }
+.decomp-math-row .dm-stat { color:var(--accent-blue); font-weight:600; text-align:center; }
+.decomp-math-row .dm-id { color:var(--accent-crimson); font-weight:600; text-align:left; }
+.decomp-math-row .dm-eq { color:var(--text-muted); text-align:center; }
+
+.qty-card {
+  padding:1rem 1.25rem; border-radius:10px; border:1px solid; margin:0.5rem 0;
+}
+.qty-card h5 { font-family:var(--mono); font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.3rem; }
+.qty-card .qty-val { font-family:var(--mono); font-size:1.15rem; font-weight:700; }
+.qty-card p { font-size:0.84rem; color:var(--text-secondary); margin-top:0.25rem; }
+.takeaway-box .tagline { font-family:var(--serif); font-size:1.4rem; font-weight:600; margin-bottom:0.5rem; }
+.takeaway-box p { color:var(--text-secondary); max-width:600px; margin:0 auto; font-weight:300; }
+
+/* WORKFLOW */
+.workflow-steps { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:1rem; margin:2rem 0; }
+.wf-step { background:var(--glass); backdrop-filter:blur(12px); border:1px solid var(--glass-border); border-radius:14px; padding:1.3rem; text-align:center; transition:all 0.25s; box-shadow:var(--glass-shadow); }
+.wf-step:hover { transform:translateY(-3px); border-color:var(--accent-teal); box-shadow:var(--glass-shadow-hover); }
+.wf-step .wf-num { font-family:var(--mono); font-size:0.68rem; font-weight:500; color:var(--accent-teal); margin-bottom:0.4rem; }
+.wf-step p { font-size:0.84rem; color:var(--text-secondary); font-weight:300; }
+
+/* REFERENCES */
+.ref-list { margin:1.5rem 0; }
+.ref-item { padding:1rem 1.25rem; margin-bottom:0.5rem; border-radius:10px; background:var(--glass); border:1px solid var(--glass-border); display:flex; gap:1rem; align-items:flex-start; font-size:0.88rem; color:var(--text-secondary); transition:all 0.2s; }
+.ref-item:hover { background:var(--glass-strong); }
+.ref-num { font-family:var(--mono); font-size:0.72rem; font-weight:600; color:var(--accent-teal); min-width:1.8rem; padding-top:0.1rem; }
+.ref-text { flex:1; line-height:1.55; }
+.ref-text em { color:var(--text-muted); }
+
+/* FOOTER */
+footer { padding:3rem 2rem; text-align:center; color:var(--text-muted); font-size:0.78rem; border-top:1px solid var(--border-light); position:relative; z-index:1; }
+
+/* ANIMATION */
+.fade-up { opacity:0; transform:translateY(24px); transition:opacity 0.6s ease, transform 0.6s ease; }
+.fade-up.visible { opacity:1; transform:translateY(0); }
+
+/* RESPONSIVE */
+@media (max-width:768px) {
+  section { padding:5rem 1.25rem 3rem; }
+  .td-body, .method-panel-body { grid-template-columns:1fr; }
+  nav ul { display:none; }
+  .timeline-name { display:none; }
+  .flip-card { height:280px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">9b <span> · Sensitivity Analysis</span></div>
+  <ul>
+    <li><a href="#decomposition">Decomposition</a></li>
+    <li><a href="#timeline">Timeline</a></li>
+    <li><a href="#methods">Methods</a></li>
+    <li><a href="#simulation">Simulation</a></li>
+    <li><a href="#workflow">Workflow</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="course-tag">PBHLT 7115 · Causal Methods in Public Health · Spring 2026</div>
+  <h1>Good estimation is not (always) the same as <em>credible causal interpretation</em></h1>
+  <p class="subtitle">We've built estimators — G-computation, IPTW, doubly robust TMLE. Now: how do we know our causal interpretation holds?</p>
+  <div class="scroll-cue">↓ scroll to explore</div>
+</section>
+
+
+
+<!-- DECOMPOSITION -->
+<section id="decomposition">
+  <div class="fade-up">
+    <div class="section-label">Part 1 · The Core Idea</div>
+    <h2>The Decomposition</h2>
+    <p class="section-intro">Every causal estimate carries two distinct sources of error. Click each term to explore what it means and which tools address it.</p>
+  </div>
+  <div class="decomp-container glass fade-up">
+    <div class="decomp-equation">
+      <div class="eq-block total" data-term="total" onclick="showDecomp('total')">
+        <span class="katex-eq" data-expr="\hat{\psi} - \psi^{\text{causal}}"></span>
+        <span class="eq-label">total error</span>
+      </div>
+      <span class="eq-sign">=</span>
+      <div class="eq-block stat" data-term="stat" onclick="showDecomp('stat')">
+        <span class="katex-eq" data-expr="\hat{\psi} - \psi^{\text{stat}}"></span>
+        <span class="eq-label">statistical error</span>
+      </div>
+      <span class="eq-sign">+</span>
+      <div class="eq-block causal" data-term="causal" onclick="showDecomp('causal')">
+        <span class="katex-eq" data-expr="\psi^{\text{stat}} - \psi^{\text{causal}}"></span>
+        <span class="eq-label">identification error</span>
+      </div>
+    </div>
+    <div class="decomp-detail" id="decomp-detail">
+      <h4>Click a term above to explore</h4>
+      <p>Each component of error comes from a different source and requires different tools to address.</p>
+    </div>
+  </div>
+
+  <div class="flip-grid fade-up">
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-card-inner">
+        <div class="flip-front">
+          <div class="flip-icon" style="background:rgba(197,61,61,0.08); color:var(--accent-crimson);">!</div>
+          <h4>Fact 1: Tight CI ≠ Right Answer</h4>
+          <p>A study can have vanishingly small statistical error yet still miss the causal truth entirely.</p>
+          <span class="flip-hint">Click to learn more →</span>
+        </div>
+        <div class="flip-back">
+          <h4 style="color:var(--accent-crimson);">Why a Tight CI Can Mislead</h4>
+          <p>When $\psi^{\text{stat}} \neq \psi^{\text{causal}}$, even a perfectly efficient estimator is centered on the wrong target. A tight CI around the wrong answer is precisely estimated bias.</p>
+          <p style="margin-top:0.5rem;">Sensitivity analysis addresses the <strong>identification error</strong> — the part that better estimation cannot fix.</p>
+          <span class="flip-close">← Click to flip back</span>
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-card-inner">
+        <div class="flip-front">
+          <div class="flip-icon" style="background:rgba(59,114,217,0.08); color:var(--accent-blue);">≡</div>
+          <h4>Fact 2: Estimation ≠ Identification</h4>
+          <p>G-comp, IPTW, and TMLE all shrink statistical error. None can touch the causal gap.</p>
+          <span class="flip-hint">Click to learn more →</span>
+        </div>
+        <div class="flip-back">
+          <h4 style="color:var(--accent-blue);">Two Different Problems</h4>
+          <p>G-comp, IPTW, and TMLE reduce $\hat{\psi} - \psi^{\text{stat}}$: finite-sample estimation error. With good nuisance estimation, this vanishes.</p>
+          <p style="margin-top:0.5rem;">But $\psi^{\text{stat}} - \psi^{\text{causal}}$ is a property of the data-generating process. No amount of data closes a gap caused by unmeasured confounding.</p>
+          <span class="flip-close">← Click to flip back</span>
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-card-inner">
+        <div class="flip-front">
+          <div class="flip-icon" style="background:rgba(26,158,133,0.08); color:var(--accent-teal);">⟳</div>
+          <h4>The Implication</h4>
+          <p>Sensitivity analysis directly interrogates the identification error — the gap between data and truth.</p>
+          <span class="flip-hint">Click to learn more →</span>
+        </div>
+        <div class="flip-back">
+          <h4 style="color:var(--accent-teal);">Sensitivity = Interpretation</h4>
+          <p>Sensitivity analysis is not a post hoc decoration. It quantifies how large the causal gap would need to be to change your conclusion.</p>
+          <p style="margin-top:0.5rem;">Within the Causal Roadmap, this is Step 6: interpret results in light of what the data <em>cannot</em> tell you.</p>
+          <span class="flip-close">← Click to flip back</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKED EXAMPLE -->
+  <div class="fade-up" style="margin-top:3rem;">
+    <h3>Worked Example: 6 Patients, One Drug, One Hidden Confounder</h3>
+    <p style="color:var(--text-secondary); font-size:0.93rem; margin:0.5rem 0 1.5rem; max-width:700px;">
+      To make the decomposition concrete, imagine a tiny drug trial. We observe severity ($W$) and treatment ($A$), but there's a genetic variant ($U$) we can't measure. Because this is a thought experiment, we get to see the full potential outcomes table — the view only available in a thought experiment where we can observe all potential outcomes.
+    </p>
+
+    <div class="glass" style="padding:2rem; margin-bottom:1.5rem;">
+      <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:0.8rem;">Step 1 · The Full Data (Omniscient View)</h4>
+      <table class="example-table">
+        <thead>
+          <tr>
+            <th>Unit</th>
+            <th>$W$ (severity)</th>
+            <th style="color:var(--accent-crimson);">$U$ (genetic)</th>
+            <th>$A$ (drug)</th>
+            <th style="color:var(--text-muted);">$Y(0)$</th>
+            <th style="color:var(--text-muted);">$Y(1)$</th>
+            <th>$Y_{\text{obs}}$</th>
+            <th style="color:var(--accent-teal);">$Y(1)\!-\!Y(0)$</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="unit-label">1</td><td>mild</td><td class="hidden-col">0</td><td>0</td><td class="po-col">5</td><td class="po-col">8</td><td class="obs-col">5</td><td class="effect-col">3</td></tr>
+          <tr><td class="unit-label">2</td><td>mild</td><td class="hidden-col">1</td><td>1</td><td class="po-col">6</td><td class="po-col">9</td><td class="obs-col">9</td><td class="effect-col">3</td></tr>
+          <tr><td class="unit-label">3</td><td>mild</td><td class="hidden-col">1</td><td>1</td><td class="po-col">7</td><td class="po-col">10</td><td class="obs-col">10</td><td class="effect-col">3</td></tr>
+          <tr><td class="unit-label">4</td><td>severe</td><td class="hidden-col">0</td><td>0</td><td class="po-col">1</td><td class="po-col">4</td><td class="obs-col">1</td><td class="effect-col">3</td></tr>
+          <tr><td class="unit-label">5</td><td>severe</td><td class="hidden-col">0</td><td>0</td><td class="po-col">2</td><td class="po-col">5</td><td class="obs-col">2</td><td class="effect-col">3</td></tr>
+          <tr><td class="unit-label">6</td><td>severe</td><td class="hidden-col">1</td><td>1</td><td class="po-col">4</td><td class="po-col">7</td><td class="obs-col">7</td><td class="effect-col">3</td></tr>
+        </tbody>
+      </table>
+      <p style="color:var(--text-secondary); font-size:0.86rem; margin-top:0.75rem;">
+        Every unit has the same individual treatment effect of <strong style="color:var(--accent-teal);">3</strong>.
+        But notice: $U = 1$ patients have higher baselines <em>and</em> are more likely to be treated.
+        This is confounding — $U$ causes both $A$ and $Y$ — and we can't see $U$.
+      </p>
+    </div>
+
+    <div class="glass" style="padding:2rem; margin-bottom:1.5rem;">
+      <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:1rem;">Step 2 · Three Key Quantities</h4>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px,1fr)); gap:1rem;">
+        <!-- Causal -->
+        <div class="qty-card" style="border-color:rgba(197,61,61,0.25); background:rgba(197,61,61,0.03);">
+          <h5 style="color:var(--accent-crimson);">Causal Estimand · $\psi^{\text{causal}}$</h5>
+          <div class="qty-val" style="color:var(--accent-crimson);">ATE = 3.0</div>
+          <p>$\frac{1}{6}\sum_{i=1}^{6}\bigl[Y_i(1) - Y_i(0)\bigr]$</p>
+          <p style="margin-top:0.3rem;">Requires <strong>both potential outcomes</strong> for every unit. The causal truth. In real life, we never see this.</p>
+        </div>
+        <!-- Statistical -->
+        <div class="qty-card" style="border-color:rgba(59,114,217,0.25); background:rgba(59,114,217,0.03);">
+          <h5 style="color:var(--accent-blue);">Statistical Estimand · $\psi^{\text{stat}}$</h5>
+          <div class="qty-val" style="color:var(--accent-blue);">5.0</div>
+          <p>Adjust for $W$ only (the best the observed data can identify):</p>
+          <p style="font-family:var(--mono); font-size:0.78rem; margin-top:0.3rem; line-height:1.6;">
+            Mild: $\bar{Y}_{A=1}$ − $\bar{Y}_{A=0}$ = 9.5 − 5 = 4.5<br>
+            Severe: $\bar{Y}_{A=1}$ − $\bar{Y}_{A=0}$ = 7 − 1.5 = 5.5<br>
+            $\psi^{\text{stat}}$ = ½(4.5) + ½(5.5) = <strong>5.0</strong>
+          </p>
+        </div>
+        <!-- Estimates -->
+        <div class="qty-card" style="border-color:rgba(212,122,42,0.25); background:rgba(212,122,42,0.03);">
+          <h5 style="color:var(--accent-orange);">Estimates · $\hat{\psi}$</h5>
+          <div style="display:flex; gap:1rem; margin-top:0.3rem;">
+            <div><div class="qty-val" style="color:var(--accent-orange);">6.0</div><p>Naive<br><span style="font-size:0.78rem;">(ignore $W$)</span></p></div>
+            <div><div class="qty-val" style="color:var(--accent-orange);">5.0</div><p>G-comp<br><span style="font-size:0.78rem;">(adjust for $W$)</span></p></div>
+          </div>
+          <p style="margin-top:0.4rem;">The naive estimate: $\bar{Y}_{\text{treated}} - \bar{Y}_{\text{control}}$ = 8.67 − 2.67 = 6.0. G-comp adjusting for $W$ recovers $\psi^{\text{stat}}$ exactly.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass" style="padding:2rem; margin-bottom:1.5rem;">
+      <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:1rem;">Step 3 · The Decomposition in Numbers</h4>
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:1.25rem;">Now apply the decomposition $(\hat{\psi} - \psi^{\text{causal}}) = (\hat{\psi} - \psi^{\text{stat}}) + (\psi^{\text{stat}} - \psi^{\text{causal}})$ to each estimator:</p>
+
+      <!-- Naive -->
+      <p style="font-family:var(--mono); font-size:0.72rem; color:var(--text-muted); margin-bottom:0.3rem; text-transform:uppercase; letter-spacing:0.06em;">Naive estimator (no adjustment for W)</p>
+      <div class="decomp-math-row" style="background:rgba(212,122,42,0.04); border:1px solid rgba(212,122,42,0.15);">
+        <span class="dm-total">3.0</span>
+        <span class="dm-eq">=</span>
+        <span class="dm-stat">1.0</span>
+        <span class="dm-eq">+</span>
+        <span class="dm-id">2.0</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:0.5rem; font-size:0.74rem; color:var(--text-muted); padding:0 1rem; margin-bottom:1rem;">
+        <span style="text-align:right; color:var(--accent-orange);">total error</span><span></span>
+        <span style="text-align:center; color:var(--accent-blue);">statistical error</span><span></span>
+        <span style="text-align:left; color:var(--accent-crimson);">identification error</span>
+      </div>
+      <p style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:1.5rem;">
+        The naive estimator is off by 3.0 total. Of that, <strong style="color:var(--accent-blue);">1.0 is statistical error</strong> (failing to adjust for even the measured $W$) and <strong style="color:var(--accent-crimson);">2.0 is identification error</strong> (the hidden $U$).
+      </p>
+
+      <!-- G-comp -->
+      <p style="font-family:var(--mono); font-size:0.72rem; color:var(--text-muted); margin-bottom:0.3rem; text-transform:uppercase; letter-spacing:0.06em;">G-comp / IPTW / DR (adjust for W)</p>
+      <div class="decomp-math-row" style="background:rgba(59,114,217,0.04); border:1px solid rgba(59,114,217,0.15);">
+        <span class="dm-total">2.0</span>
+        <span class="dm-eq">=</span>
+        <span class="dm-stat">0.0</span>
+        <span class="dm-eq">+</span>
+        <span class="dm-id">2.0</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:0.5rem; font-size:0.74rem; color:var(--text-muted); padding:0 1rem; margin-bottom:1rem;">
+        <span style="text-align:right; color:var(--accent-orange);">total error</span><span></span>
+        <span style="text-align:center; color:var(--accent-blue);">statistical error → 0 ✓</span><span></span>
+        <span style="text-align:left; color:var(--accent-crimson);">identification error → unchanged</span>
+      </div>
+      <p style="color:var(--text-secondary); font-size:0.86rem; margin-bottom:1.5rem;">
+        G-comp perfectly estimated $\psi^{\text{stat}}$ — <strong style="color:var(--accent-blue);">statistical error is zero</strong>. But the identification error <strong style="color:var(--accent-crimson);">is unchanged at 2.0</strong>. Better estimation didn't help because the problem is $U$, not the estimator.
+      </p>
+
+      <!-- Oracle -->
+      <p style="font-family:var(--mono); font-size:0.72rem; color:var(--text-muted); margin-bottom:0.3rem; text-transform:uppercase; letter-spacing:0.06em;">Oracle (adjust for W and U — the world we wish we lived in)</p>
+      <div class="decomp-math-row" style="background:rgba(26,158,133,0.04); border:1px solid rgba(26,158,133,0.15);">
+        <span class="dm-total" style="color:var(--accent-teal);">0.0</span>
+        <span class="dm-eq">=</span>
+        <span class="dm-stat">0.0</span>
+        <span class="dm-eq">+</span>
+        <span class="dm-id" style="color:var(--accent-teal);">0.0</span>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr auto 1fr auto 1fr; gap:0.5rem; font-size:0.74rem; color:var(--text-muted); padding:0 1rem; margin-bottom:1rem;">
+        <span style="text-align:right; color:var(--accent-teal);">total error → 0</span><span></span>
+        <span style="text-align:center; color:var(--accent-blue);">statistical error → 0</span><span></span>
+        <span style="text-align:left; color:var(--accent-teal);">identification error → 0</span>
+      </div>
+      <p style="color:var(--text-secondary); font-size:0.86rem;">
+        Only if we could also adjust for $U$ would $\psi^{\text{stat}} = \psi^{\text{causal}}$, closing the identification gap entirely. But we can't — $U$ is unmeasured. This is exactly the gap that <strong>sensitivity analysis</strong> quantifies: "How large would the bias from a hidden $U$ need to be to change our conclusion?"
+      </p>
+    </div>
+
+    <div class="takeaway-box">
+      <div class="tagline">The punchline</div>
+      <p>Going from the naive estimator to G-comp/IPTW/TMLE eliminated the statistical error — from 1.0 down to 0.0. The identification error stayed at 2.0 throughout. No estimator can fix what the data cannot identify. That's why we need sensitivity analysis.</p>
+    </div>
+  </div>
+</section>
+<section id="timeline">
+  <div class="fade-up">
+    <div class="section-label">Part 2 · Historical Evolution</div>
+    <h2>The Broadening of "Robust to What?"</h2>
+    <p class="section-intro">Sensitivity analysis evolved from bias-bounding arguments in the smoking debates to a general framework addressing any identification failure.</p>
+  </div>
+  <div class="timeline-wrapper fade-up">
+    <div class="timeline-track"><div class="timeline-track-fill" id="timeline-fill"></div></div>
+    <div class="timeline-nodes">
+      <div class="timeline-node" data-idx="0" onclick="showTimeline(0)"><div class="timeline-dot" style="background:var(--accent-crimson);"></div><span class="timeline-year">1957–59</span><span class="timeline-name">Fisher & Cornfield</span></div>
+      <div class="timeline-node" data-idx="1" onclick="showTimeline(1)"><div class="timeline-dot" style="background:var(--accent-blue);"></div><span class="timeline-year">1987–2002</span><span class="timeline-name">Rosenbaum's Γ</span></div>
+      <div class="timeline-node" data-idx="2" onclick="showTimeline(2)"><div class="timeline-dot" style="background:var(--accent-teal);"></div><span class="timeline-year">2006–11</span><span class="timeline-name">TMLE</span></div>
+      <div class="timeline-node" data-idx="3" onclick="showTimeline(3)"><div class="timeline-dot" style="background:var(--accent-purple);"></div><span class="timeline-year">2013</span><span class="timeline-name">Díaz & vdL</span></div>
+      <div class="timeline-node" data-idx="4" onclick="showTimeline(4)"><div class="timeline-dot" style="background:var(--accent-orange);"></div><span class="timeline-year">2017</span><span class="timeline-name">E-values</span></div>
+      <div class="timeline-node" data-idx="5" onclick="showTimeline(5)"><div class="timeline-dot" style="background:var(--accent-teal);"></div><span class="timeline-year">2020–23</span><span class="timeline-name">sensemakr & G-values</span></div>
+    </div>
+  </div>
+  <div class="timeline-detail" id="timeline-detail"></div>
+</section>
+
+<!-- METHODS -->
+<section id="methods">
+  <div class="fade-up">
+    <div class="section-label">Part 3 · Method Deep Dive</div>
+    <h2>Three Approaches, Three Questions</h2>
+    <p class="section-intro">Each method asks a fundamentally different question about what could threaten your conclusion. Each tab includes the R code.</p>
+  </div>
+  <div class="fade-up">
+    <div class="method-tabs">
+      <button class="method-tab active" data-method="gamma" onclick="showMethod('gamma')">Rosenbaum's Γ</button>
+      <button class="method-tab" data-method="evalue" onclick="showMethod('evalue')">E-values</button>
+      <button class="method-tab" data-method="gvalue" onclick="showMethod('gvalue')">sensemakr & G-values</button>
+    </div>
+
+    <!-- GAMMA -->
+    <div class="method-panel active" id="panel-gamma">
+      <div class="method-panel-header"><div class="mp-dot" style="background:var(--accent-blue);"></div><h3>Rosenbaum's Γ — Assignment-Bias Sensitivity</h3></div>
+      <div class="method-panel-body">
+        <div class="mp-section">
+          <h4>The Question</h4>
+          <p>How far could treatment assignment depart from randomization — within matched sets — before inference changes?</p>
+          <div class="mp-formula"><span class="katex-eq" data-expr="\frac{1}{\Gamma} \;\leq\; \frac{\text{odds of treatment for unit } i}{\text{odds of treatment for unit } j} \;\leq\; \Gamma"></span></div>
+          <p style="font-size:0.84rem; color:var(--text-muted); margin:0.5rem 0 0.2rem; text-align:center;">Within a matched pair sharing all observed covariates, comparing the treatment-assignment odds for units $i$ and $j$.</p>
+          <p style="font-size:0.84rem; color:var(--text-secondary); margin:0.3rem 0 0.8rem;">In Rosenbaum's notation, these odds are conditional on $\mathcal{F}$ — the full set of pre-treatment covariates, <strong>both observed and unobserved</strong>. Matching ensures the observed part is balanced; $\Gamma$ asks how much the <em>unobserved</em> part could tilt assignment odds within a matched set.</p>
+          <h4 style="margin-top:1rem;">Interpretation</h4>
+          <ul>
+            <li>$\Gamma = 1$ → treatment is as-if random within matched sets (no hidden bias)</li>
+            <li>$\Gamma = 3$ → an unmeasured covariate could make one unit 3× more likely to be treated than its match</li>
+            <li>The key question: "At what $\Gamma$ does the conclusion break?"</li>
+          </ul>
+        </div>
+        <div class="mp-section">
+          <h4>Best For</h4>
+          <p>Matched observational studies with pair-matching designs and Wilcoxon-style tests.</p>
+          <div class="td-attacks" style="border-color:var(--accent-blue); background:rgba(59,114,217,0.04); color:var(--accent-blue);">
+            <strong>Addresses:</strong> Identification error — unmeasured confounding via the assignment mechanism.
+          </div>
+        </div>
+      </div>
+      <div style="padding:0 2rem 2rem;">
+        <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:0.6rem;">R Code · Welders Example</h4>
+        <div class="code-block"><div class="code-header"><div class="code-dot" style="background:#EF4444;"></div><div class="code-dot" style="background:#F59E0B;"></div><div class="code-dot" style="background:#10B981;"></div><span>sensitivitymw — welders data</span></div>
+<pre class="code-body"><span class="fn">library</span>(sensitivitymw)
+<span class="fn">data</span>(erpcp)    <span class="cmt"># 39 matched pairs, DNA damage outcome</span>
+
+<span class="cmt"># Gamma = 1: no hidden bias</span>
+<span class="fn">senmw</span>(erpcp, gamma <span class="op">=</span> <span class="num">1</span>, method <span class="op">=</span> <span class="str">"t"</span>)<span class="op">$</span>pval   <span class="cmt"># p &lt; 0.001</span>
+
+<span class="cmt"># Gamma = 3: moderate hidden bias</span>
+<span class="fn">senmw</span>(erpcp, gamma <span class="op">=</span> <span class="num">3</span>, method <span class="op">=</span> <span class="str">"t"</span>)<span class="op">$</span>pval   <span class="cmt"># p ≈ 0.023 → still reject</span>
+
+<span class="cmt"># Gamma = 4: larger hidden bias</span>
+<span class="fn">senmw</span>(erpcp, gamma <span class="op">=</span> <span class="num">4</span>, method <span class="op">=</span> <span class="str">"t"</span>)<span class="op">$</span>pval   <span class="cmt"># p ≈ 0.058 → fail to reject</span>
+
+<span class="cmt"># Sweep across Gamma values</span>
+gammas <span class="op">&lt;-</span> <span class="fn">seq</span>(<span class="num">1</span>, <span class="num">6</span>, by <span class="op">=</span> <span class="num">0.5</span>)
+pvals  <span class="op">&lt;-</span> <span class="fn">sapply</span>(gammas, <span class="kw">function</span>(g) <span class="fn">senmw</span>(erpcp, gamma <span class="op">=</span> g, method <span class="op">=</span> <span class="str">"t"</span>)<span class="op">$</span>pval[<span class="num">1</span>])
+
+<span class="fn">plot</span>(gammas, pvals, type <span class="op">=</span> <span class="str">"b"</span>, pch <span class="op">=</span> <span class="num">19</span>, col <span class="op">=</span> <span class="str">"steelblue"</span>,
+     xlab <span class="op">=</span> <span class="fn">expression</span>(Gamma), ylab <span class="op">=</span> <span class="str">"Maximum p-value"</span>)
+<span class="fn">abline</span>(h <span class="op">=</span> <span class="num">0.05</span>, lty <span class="op">=</span> <span class="num">2</span>, col <span class="op">=</span> <span class="str">"red"</span>)</pre></div>
+        <p style="color:var(--text-secondary); font-size:0.86rem; margin-top:0.75rem;"><strong>Result:</strong> Robust to $\Gamma = 3$ (reject at $\alpha = 0.05$), fragile at $\Gamma = 4$.</p>
+      </div>
+    </div>
+
+    <!-- E-VALUE -->
+    <div class="method-panel" id="panel-evalue">
+      <div class="method-panel-header"><div class="mp-dot" style="background:var(--accent-orange);"></div><h3>E-values — Confounder-Strength Sensitivity</h3></div>
+      <div class="method-panel-body">
+        <div class="mp-section">
+          <h4>The Question</h4>
+          <p>How strong must an unmeasured confounder be — on the risk-ratio scale — with <em>both</em> treatment and outcome to explain away the association?</p>
+          <div class="mp-formula"><span class="katex-eq" data-expr="E\text{-value} = RR + \sqrt{RR \cdot (RR - 1)}"></span></div>
+          <h4 style="margin-top:1rem;">Interpretation</h4>
+          <ul>
+            <li>Report for point estimate <em>and</em> CI bound nearest null</li>
+            <li>Higher E-value → more robust</li>
+            <li>Portable across study designs</li>
+          </ul>
+        </div>
+        <div class="mp-section">
+          <h4>Best For</h4>
+          <p>Quick, portable summaries. Ideal for journal reporting and cross-study comparison.</p>
+          <div class="td-attacks" style="border-color:var(--accent-orange); background:rgba(212,122,42,0.04); color:var(--accent-orange);">
+            <strong>Addresses:</strong> Identification error — unmeasured confounding only. Not positivity, measurement, or selection.
+          </div>
+        </div>
+      </div>
+      <div style="padding:0 2rem 2rem;">
+        <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:0.6rem;">R Code · E-value</h4>
+        <div class="code-block"><div class="code-header"><div class="code-dot" style="background:#EF4444;"></div><div class="code-dot" style="background:#F59E0B;"></div><div class="code-dot" style="background:#10B981;"></div><span>EValue package</span></div>
+<pre class="code-body"><span class="fn">library</span>(EValue)
+
+<span class="cmt"># For an observed risk ratio of 2.5 with 95% CI [1.8, 3.5]</span>
+<span class="fn">evalues.RR</span>(est <span class="op">=</span> <span class="num">2.5</span>, lo <span class="op">=</span> <span class="num">1.8</span>, hi <span class="op">=</span> <span class="num">3.5</span>)
+
+<span class="cmt"># Manual computation for intuition:</span>
+RR <span class="op">&lt;-</span> <span class="num">2.5</span>
+E_value <span class="op">&lt;-</span> RR <span class="op">+</span> <span class="fn">sqrt</span>(RR <span class="op">*</span> (RR <span class="op">-</span> <span class="num">1</span>))
+<span class="fn">cat</span>(<span class="str">"E-value:"</span>, <span class="fn">round</span>(E_value, <span class="num">2</span>))  <span class="cmt"># ≈ 4.44</span>
+
+<span class="cmt"># Interpretation: confounder needs RR ≥ 4.44</span>
+<span class="cmt"># with BOTH treatment and outcome</span></pre></div>
+      </div>
+    </div>
+
+    <!-- G-VALUE / SENSEMAKR -->
+    <div class="method-panel" id="panel-gvalue">
+      <div class="method-panel-header"><div class="mp-dot" style="background:var(--accent-teal);"></div><h3>sensemakr → G-values: From OVB to the Full Identification Gap</h3></div>
+      <div class="method-panel-body">
+        <div class="mp-section">
+          <h4>Two Related but Distinct Ideas</h4>
+          <p><strong style="color:var(--accent-teal);">sensemakr</strong> is a <em>regression-based</em> omitted variable bias (OVB) sensitivity tool. It asks: how strong would an omitted confounder need to be — in terms of partial $R^2$ with treatment and outcome — to change the OLS conclusion?</p>
+          <p style="margin-top:0.6rem;"><strong style="color:var(--accent-teal);">G-values</strong> and the <em>causal gap</em> language come from the Causal Roadmap. They address the full $\psi^{\text{stat}} - \psi^{\text{causal}}$ distance from <em>any</em> identification failure — not just unmeasured confounding but also positivity violations, measurement error, selection bias, or model misspecification.</p>
+          <p style="margin-top:0.6rem;">sensemakr is a <strong>bridge</strong>: it operationalizes one important piece of the identification gap (confounding via OVB) with concrete benchmarking. G-values generalize that thinking to the full gap.</p>
+        </div>
+        <div class="mp-section">
+          <h4>sensemakr: Robustness Value & Benchmarking</h4>
+          <div class="mp-formula"><span class="katex-eq" data-expr="\text{RV}_{q,\alpha} = \min\bigl\{ R^2_{Y\sim U|A,W}\,,\; R^2_{A\sim U|W} \bigr\}"></span><br><span style="font-size:0.82rem; color:var(--text-muted);">Minimum partial $R^2$ needed to change the conclusion at level $\alpha$</span></div>
+          <div class="td-attacks" style="border-color:var(--accent-teal); background:rgba(26,158,133,0.04); color:var(--accent-teal); margin-top:0.75rem;">
+            <strong>Addresses:</strong> Unmeasured confounding in linear models. Benchmarkable against observed covariates.
+          </div>
+          <h4 style="margin-top:1.25rem;">G-values: The Full Identification Gap</h4>
+          <div class="mp-formula"><span class="katex-eq" data-expr="\delta = \psi^{\text{stat}} - \psi^{\text{causal}}"></span><br><span style="font-size:0.82rem; color:var(--text-muted);">The causal gap under any identification failure — broader than OVB alone</span></div>
+          <div class="td-attacks" style="border-color:var(--accent-teal); background:rgba(26,158,133,0.04); color:var(--accent-teal); margin-top:0.75rem;">
+            <strong>Addresses:</strong> The <em>full</em> identification error: confounding, positivity, measurement error, selection, misspecification.
+          </div>
+        </div>
+      </div>
+      <div style="padding:0 2rem 2rem;">
+        <h4 style="font-family:var(--mono); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:0.6rem;">R Code · sensemakr (Darfur Example)</h4>
+        <div class="code-block"><div class="code-header"><div class="code-dot" style="background:#EF4444;"></div><div class="code-dot" style="background:#F59E0B;"></div><div class="code-dot" style="background:#10B981;"></div><span>sensemakr — Darfur study</span></div>
+<pre class="code-body"><span class="fn">library</span>(sensemakr)
+<span class="fn">data</span>(<span class="str">"darfur"</span>)
+
+<span class="cmt"># Fit regression model</span>
+model <span class="op">&lt;-</span> <span class="fn">lm</span>(peacefactor <span class="op">~</span> directlyharmed <span class="op">+</span> village <span class="op">+</span> female <span class="op">+</span>
+             age <span class="op">+</span> farmer_dar <span class="op">+</span> herder_dar <span class="op">+</span> pastvoted <span class="op">+</span> hhsize_darfur,
+           data <span class="op">=</span> darfur)
+
+<span class="cmt"># Sensitivity analysis, benchmarking against "female"</span>
+sensitivity <span class="op">&lt;-</span> <span class="fn">sensemakr</span>(
+  model               <span class="op">=</span> model,
+  treatment           <span class="op">=</span> <span class="str">"directlyharmed"</span>,
+  benchmark_covariates <span class="op">=</span> <span class="str">"female"</span>,
+  kd                  <span class="op">=</span> <span class="num">1</span>:<span class="num">3</span>
+)
+
+<span class="fn">summary</span>(sensitivity)            <span class="cmt"># RV ≈ 13.9%</span>
+<span class="fn">plot</span>(sensitivity)               <span class="cmt"># Contour plot</span>
+<span class="fn">plot</span>(sensitivity, type <span class="op">=</span> <span class="str">"extreme"</span>) <span class="cmt"># Extreme scenario</span></pre></div>
+        <p style="color:var(--text-secondary); font-size:0.86rem; margin-top:0.75rem;"><strong>Key result:</strong> Robustness value ≈ 13.9%. An unmeasured confounder must explain ≥ 13.9% of residual variance of <em>both</em> treatment and outcome. The "female" benchmark shows this requires a confounder 2× stronger than gender.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comparison flip cards -->
+  <div class="fade-up" style="margin-top:2.5rem;">
+    <h3>Quick Comparison</h3>
+    <div class="flip-grid" style="margin-top:1rem;">
+      <div class="flip-card" style="height:210px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(59,114,217,0.08); color:var(--accent-blue); font-family:var(--mono); font-weight:600;">Γ</div><h4>Rosenbaum's Γ</h4><p>"How far from random assignment?"</p><span class="flip-hint">Flip for details →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-blue);">Γ Details</h4><p><strong>Language:</strong> Assignment odds in matched sets</p><p><strong>Best for:</strong> Matched studies</p><p><strong>Scope:</strong> Narrower — assignment mechanism</p><p><strong>Package:</strong> <code style="font-family:var(--mono);">sensitivitymw</code></p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+      <div class="flip-card" style="height:210px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(212,122,42,0.08); color:var(--accent-orange); font-family:var(--mono); font-weight:600;">E</div><h4>E-values</h4><p>"How strong must an omitted confounder be?"</p><span class="flip-hint">Flip for details →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-orange);">E-value Details</h4><p><strong>Language:</strong> Risk-ratio confounder strength</p><p><strong>Best for:</strong> General reporting, any design</p><p><strong>Scope:</strong> Intermediate — confounding only</p><p><strong>Package:</strong> <code style="font-family:var(--mono);">EValue</code></p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+      <div class="flip-card" style="height:210px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(26,158,133,0.08); color:var(--accent-teal); font-family:var(--mono); font-weight:600;">G</div><h4>G-values</h4><p>"How large an identification failure to negate the conclusion?"</p><span class="flip-hint">Flip for details →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-teal);">G-value Details</h4><p><strong>Language:</strong> $\psi^{\text{stat}}$ vs $\psi^{\text{causal}}$ distance</p><p><strong>Best for:</strong> Roadmap-style full interpretation</p><p><strong>Scope:</strong> Broadest — any identification failure</p><p><strong>Bridge:</strong> <code style="font-family:var(--mono);">sensemakr</code> operationalizes the OVB piece</p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATION -->
+<section id="simulation">
+  <div class="fade-up">
+    <div class="section-label">Part 4 · Seeing the Gap</div>
+    <h2>A Simulation Where We Know the Truth</h2>
+    <p class="section-intro">We control the data-generating process. We can see exactly what estimators recover — and what they miss.</p>
+  </div>
+  <div class="sim-container glass fade-up">
+    <div class="sim-controls">
+      <button class="sim-btn active" onclick="showSim('dgp', this)">1. The DGP</button>
+      <button class="sim-btn" onclick="showSim('code', this)">2. R Code</button>
+      <button class="sim-btn" onclick="showSim('estimates', this)">3. Estimators</button>
+      <button class="sim-btn" onclick="showSim('gap', this)">4. The Gap</button>
+      <button class="sim-btn" onclick="showSim('bounds', this)">5. Bounds</button>
+    </div>
+
+    <div class="sim-stage" id="sim-dgp">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:2rem; align-items:start;">
+        <div style="display:flex; justify-content:center; padding:1rem;">
+          <svg width="310" height="255" viewBox="0 0 310 255">
+            <defs><marker id="aG" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4A5568"/></marker><marker id="aR" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#C53D3D"/></marker></defs>
+            <rect x="115" y="22" width="68" height="34" rx="8" fill="rgba(74,85,104,0.08)" stroke="#7A869A" stroke-width="1.5"/><text x="149" y="44" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="18" fill="#1E2A3A" font-weight="600">W</text>
+            <rect x="220" y="22" width="80" height="34" rx="8" fill="rgba(197,61,61,0.07)" stroke="#C53D3D" stroke-width="1.5" stroke-dasharray="5 3"/><text x="260" y="44" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="16" fill="#C53D3D" font-weight="600">U</text><text x="260" y="15" text-anchor="middle" font-family="'Outfit',sans-serif" font-size="10" fill="#C53D3D">unmeasured</text>
+            <rect x="48" y="148" width="68" height="34" rx="8" fill="rgba(59,114,217,0.07)" stroke="#3B72D9" stroke-width="1.5"/><text x="82" y="170" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="18" fill="#3B72D9" font-weight="600">A</text>
+            <rect x="195" y="148" width="68" height="34" rx="8" fill="rgba(26,158,133,0.07)" stroke="#1A9E85" stroke-width="1.5"/><text x="229" y="170" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="18" fill="#1A9E85" font-weight="600">Y</text>
+            <line x1="132" y1="56" x2="92" y2="146" stroke="#7A869A" stroke-width="1.5" marker-end="url(#aG)"/><line x1="168" y1="56" x2="220" y2="146" stroke="#7A869A" stroke-width="1.5" marker-end="url(#aG)"/>
+            <line x1="116" y1="165" x2="193" y2="165" stroke="#3B72D9" stroke-width="1.5" marker-end="url(#aG)"/>
+            <line x1="235" y1="56" x2="100" y2="146" stroke="#C53D3D" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#aR)"/><line x1="260" y1="56" x2="244" y2="146" stroke="#C53D3D" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#aR)"/>
+          </svg>
+        </div>
+        <div>
+          <h3 style="margin-bottom:0.8rem;">Data-Generating Process</h3>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:0.3rem;">$W \sim \text{Categorical}(1,2,3,4)$ — measured confounder</p>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:0.3rem;"><span style="color:var(--accent-crimson);">$U \sim \text{Bernoulli}(0.9)$</span> — unmeasured</p>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:0.3rem;">$A \mid W, U$ — treatment depends on both</p>
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:1rem;">$Y \mid A, U, W$ — outcome depends on all three</p>
+          <p style="color:var(--text-secondary); font-size:0.9rem;">We observe $(W, A, Y)$ but <strong style="color:var(--accent-crimson);">not $U$</strong>. Because we wrote the DGP, we can compute both $\psi^{\text{causal}}$ and $\psi^{\text{stat}}$ exactly.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sim-stage" id="sim-code" style="display:none;">
+      <div class="code-block"><div class="code-header"><div class="code-dot" style="background:#EF4444;"></div><div class="code-dot" style="background:#F59E0B;"></div><div class="code-dot" style="background:#10B981;"></div><span>pseudocode — what the simulation computes</span></div>
+<pre class="code-body"><span class="cmt">── Step 1: Generate 1,000,000 observations from the DGP ──</span>
+
+  U  ~ Bernoulli(0.9)              <span class="cmt"># unmeasured confounder</span>
+  W  ~ Uniform{1, 2, 3, 4}         <span class="cmt"># measured covariate</span>
+  A  ~ Bernoulli(f(W, U))          <span class="cmt"># treatment depends on BOTH</span>
+  Y₁ ~ Bernoulli(0.8·A·U·I(W≥2))  <span class="cmt"># potential outcome under treatment</span>
+  Y₀ = 0  always                   <span class="cmt"># potential outcome under control</span>
+
+<span class="cmt">── Step 2: Compute the three key quantities ──</span>
+
+  <span class="fn">ψ_causal</span> = E[Y₁ − Y₀]              <span class="cmt"># ATE — requires U (≈ 0.54)</span>
+  <span class="fn">ψ_stat</span>   = E[E[Y|A=1,W]] − E[Y₀]  <span class="cmt"># best we can identify without U (≈ 0.61)</span>
+
+<span class="cmt">── Step 3: Estimate ATE three ways (none can see U) ──</span>
+
+  <span class="fn">ATE via G-comp</span>  = Ê[E[Y|A=1,W] − E[Y|A=0,W]]  <span class="cmt"># ≈ 0.61 → targets ψ_stat</span>
+  <span class="fn">ATE via IPTW</span>   = Ê[AY/g(W) − (1−A)Y/(1−g(W))]  <span class="cmt"># ≈ 0.61 → targets ψ_stat</span>
+  <span class="fn">ATE via TMLE</span>   = DR one-step, fluctuated fit      <span class="cmt"># ≈ 0.61 → targets ψ_stat</span>
+
+<span class="cmt">── Step 4: All three converge to ψ_stat, NOT ψ_causal ──</span>
+
+  identification gap = ψ_stat − ψ_causal ≈ 0.07
+  <span class="cmt"># no amount of data or better estimation closes this</span>
+
+<span class="cmt">── Step 5: Sensitivity bounds (Díaz & van der Laan) ──</span>
+
+  Given condition δ on E[Y₁|A=0,W] vs E[Y|A=1,W]:
+  <span class="fn">lower bound</span> ≈ ψ_stat − δ·E[E[Y|A=1,W]·P(A=0|W)]
+  <span class="fn">upper bound</span> ≈ ψ_stat + δ·E[(1−E[Y|A=1,W])·P(A=0|W)]
+  <span class="cmt"># at δ=1: bounds ≈ [0.47, 0.68] — brackets ψ_causal ✓</span></pre></div>
+      <p style="color:var(--text-secondary); margin-top:0.75rem; font-size:0.88rem;">This pseudocode follows the DGP from Luedtke, Díaz & van der Laan (2015). Since $Y_0 = 0$ with probability 1, the ATE $E[Y_1 - Y_0]$ simplifies to $E[Y_1]$. All three estimators target $\psi^{\text{stat}}$ — none can recover $\psi^{\text{causal}}$ without measuring $U$.</p>
+    </div>
+
+    <div class="sim-stage" id="sim-estimates" style="display:none;">
+      <p style="color:var(--text-secondary); margin-bottom:1rem;">With $n = 1{,}000{,}000$ simulated observations:</p>
+      <table class="sim-table">
+        <thead><tr><th>Quantity</th><th>Value</th><th>Target</th></tr></thead>
+        <tbody>
+          <tr class="truth"><td>$\psi^{\text{causal}} = E[Y_1]$</td><td class="val">≈ 0.54</td><td>Causal truth</td></tr>
+          <tr class="stat"><td>$\psi^{\text{stat}} = E\bigl[E[Y \mid A\!=\!1, W]\bigr]$</td><td class="val">≈ 0.61</td><td>Statistical estimand</td></tr>
+          <tr><td>G-computation</td><td class="val">≈ 0.61</td><td style="color:var(--accent-blue);">→ converges to $\psi^{\text{stat}}$</td></tr>
+          <tr><td>IPTW</td><td class="val">≈ 0.61</td><td style="color:var(--accent-blue);">→ converges to $\psi^{\text{stat}}$</td></tr>
+          <tr><td>Doubly Robust</td><td class="val">≈ 0.61</td><td style="color:var(--accent-blue);">→ converges to $\psi^{\text{stat}}$</td></tr>
+        </tbody>
+      </table>
+      <p style="color:var(--text-secondary); margin-top:1.25rem; font-size:0.9rem;">All three converge to the <strong style="color:var(--accent-blue);">statistical estimand</strong>. More data and better models don't change this.</p>
+    </div>
+
+    <div class="sim-stage" id="sim-gap" style="display:none;">
+      <svg width="100%" viewBox="0 0 800 185" style="max-width:800px;">
+        <defs><marker id="aO" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#D47A2A"/></marker>
+        <marker id="aOr" markerWidth="8" markerHeight="6" refX="0" refY="3" orient="auto"><polygon points="8 0, 0 3, 8 6" fill="#D47A2A"/></marker></defs>
+        <!-- Axis -->
+        <line x1="80" y1="80" x2="720" y2="80" stroke="rgba(0,0,0,0.12)" stroke-width="2"/>
+        <!-- Tick marks: map 0.40–0.75 across x=80–720 => 1 unit = (720-80)/(0.75-0.40) = 1828.6 per 1.0 -->
+        <!-- 0.40 => 80, 0.45 => 171, 0.50 => 263, 0.54 => 336, 0.55 => 354, 0.60 => 446, 0.61 => 464, 0.65 => 537, 0.70 => 629, 0.75 => 720 -->
+        <g font-family="'Fira Code',monospace" font-size="9.5" fill="#B0B8C8" text-anchor="middle">
+          <line x1="80" y1="76" x2="80" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="80" y="98">0.40</text>
+          <line x1="171" y1="76" x2="171" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="171" y="98">0.45</text>
+          <line x1="263" y1="76" x2="263" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="263" y="98">0.50</text>
+          <line x1="354" y1="76" x2="354" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="354" y="98">0.55</text>
+          <line x1="446" y1="76" x2="446" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="446" y="98">0.60</text>
+          <line x1="537" y1="76" x2="537" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="537" y="98">0.65</text>
+          <line x1="629" y1="76" x2="629" y2="84" stroke="#B0B8C8" stroke-width="1"/><text x="629" y="98">0.70</text>
+        </g>
+        <!-- Psi causal marker at 0.54 => x=336 -->
+        <line x1="336" y1="48" x2="336" y2="76" stroke="#C53D3D" stroke-width="2.5"/>
+        <circle cx="336" cy="80" r="6" fill="#C53D3D"/>
+        <text x="336" y="38" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="13.5" fill="#C53D3D" font-weight="600">ψ causal = 0.54</text>
+        <!-- Psi stat marker at 0.61 => x=464 -->
+        <line x1="464" y1="48" x2="464" y2="76" stroke="#3B72D9" stroke-width="2.5"/>
+        <text x="464" y="38" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="13.5" fill="#3B72D9" font-weight="600">ψ stat = 0.61</text>
+        <!-- Estimator dots clustered around 0.61 -->
+        <circle cx="452" cy="80" r="5" fill="#3B72D9" opacity="0.5"/><circle cx="464" cy="80" r="5" fill="#3B72D9" opacity="0.5"/><circle cx="476" cy="80" r="5" fill="#3B72D9" opacity="0.5"/>
+        <text x="464" y="118" text-anchor="middle" font-family="'Outfit',sans-serif" font-size="10" fill="#7A869A">G-comp · IPTW · DR</text>
+        <!-- Gap bracket below the cluster label -->
+        <line x1="340" y1="136" x2="460" y2="136" stroke="#D47A2A" stroke-width="1.5" marker-end="url(#aO)" marker-start="url(#aOr)"/>
+        <line x1="336" y1="130" x2="336" y2="142" stroke="#D47A2A" stroke-width="1.2" opacity="0.5"/>
+        <line x1="464" y1="130" x2="464" y2="142" stroke="#D47A2A" stroke-width="1.2" opacity="0.5"/>
+        <rect x="363" y="145" width="95" height="22" rx="5" fill="rgba(212,122,42,0.08)" stroke="rgba(212,122,42,0.2)" stroke-width="1"/>
+        <text x="410" y="160" text-anchor="middle" font-family="'Fira Code',monospace" font-size="11" fill="#D47A2A" font-weight="600">gap ≈ 0.07</text>
+      </svg>
+      <p style="color:var(--text-secondary); margin-top:0.75rem; font-size:0.9rem;">Every estimator targets $\psi^{\text{stat}}$. More data, better models, double robustness — none close the gap. This is the <strong style="color:var(--accent-crimson);">decomposition in action</strong>.</p>
+    </div>
+
+    <div class="sim-stage" id="sim-bounds" style="display:none;">
+      <svg width="100%" viewBox="0 0 800 195" style="max-width:800px;">
+        <!-- Axis -->
+        <line x1="80" y1="90" x2="720" y2="90" stroke="rgba(0,0,0,0.12)" stroke-width="2"/>
+        <!-- Tick marks: same scale as gap chart — 0.40–0.75, x=80–720 -->
+        <g font-family="'Fira Code',monospace" font-size="9.5" fill="#B0B8C8" text-anchor="middle">
+          <line x1="80" y1="86" x2="80" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="80" y="108">0.40</text>
+          <line x1="171" y1="86" x2="171" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="171" y="108">0.45</text>
+          <line x1="263" y1="86" x2="263" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="263" y="108">0.50</text>
+          <line x1="354" y1="86" x2="354" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="354" y="108">0.55</text>
+          <line x1="446" y1="86" x2="446" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="446" y="108">0.60</text>
+          <line x1="537" y1="86" x2="537" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="537" y="108">0.65</text>
+          <line x1="629" y1="86" x2="629" y2="94" stroke="#B0B8C8" stroke-width="1"/><text x="629" y="108">0.70</text>
+        </g>
+        <!-- Sensitivity bounds bracket: approx [0.47, 0.68] => x=[208, 592] -->
+        <rect x="208" y="62" rx="6" ry="6" width="384" height="56" fill="rgba(26,158,133,0.04)" stroke="rgba(26,158,133,0.25)" stroke-width="1.5" stroke-dasharray="6 3"/>
+        <text x="400" y="50" text-anchor="middle" font-family="'Outfit',sans-serif" font-size="11" fill="#1A9E85" font-weight="500">sensitivity bounds bracket the truth</text>
+        <!-- LB marker at 0.47 => x=208 -->
+        <line x1="208" y1="62" x2="208" y2="118" stroke="#1A9E85" stroke-width="2.5"/>
+        <text x="208" y="134" text-anchor="middle" font-family="'Fira Code',monospace" font-size="10.5" fill="#1A9E85" font-weight="600">LB ≈ 0.47</text>
+        <!-- UB marker at 0.68 => x=592 -->
+        <line x1="592" y1="62" x2="592" y2="118" stroke="#1A9E85" stroke-width="2.5"/>
+        <text x="592" y="134" text-anchor="middle" font-family="'Fira Code',monospace" font-size="10.5" fill="#1A9E85" font-weight="600">UB ≈ 0.68</text>
+        <!-- Psi causal at 0.54 => x=336 (inside bounds ✓) -->
+        <circle cx="336" cy="90" r="8" fill="#C53D3D" stroke="#fff" stroke-width="2.5"/>
+        <text x="336" y="162" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="12.5" fill="#C53D3D" font-weight="600">ψ causal = 0.54  ✓  inside bounds</text>
+        <!-- Psi stat at 0.61 => x=464 (faded, also inside bounds) -->
+        <line x1="464" y1="68" x2="464" y2="112" stroke="#3B72D9" stroke-width="1.5" opacity="0.3"/>
+        <circle cx="464" cy="90" r="4" fill="#3B72D9" opacity="0.35"/>
+        <text x="464" y="178" text-anchor="middle" font-family="'Crimson Pro',serif" font-size="10.5" fill="#3B72D9" opacity="0.5">ψ stat = 0.61</text>
+      </svg>
+      <div class="takeaway-box" style="margin-top:1.5rem;">
+        <div class="tagline">Sensitivity analysis buys us honest uncertainty</div>
+        <p>Without it, we report $\hat{\psi} \approx 0.61$ and miss the truth at $0.54$. With it, we bracket the causal parameter inside $[0.47,\, 0.68]$ — an honest interval that includes the truth.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKFLOW -->
+<section id="workflow">
+  <div class="fade-up">
+    <div class="section-label">Part 5 · Practical Guidance</div>
+    <h2>The Sensitivity Analysis Workflow</h2>
+    <p class="section-intro">Sensitivity analysis is part of the logic of causal reasoning, not an optional appendix.</p>
+    <div class="glass fade-up" style="padding:1.25rem 1.75rem; margin:1rem 0 1.5rem; border-left:3px solid var(--accent-purple);">
+      <p style="color:var(--text-secondary); font-size:0.9rem; margin:0;"><strong style="color:var(--accent-purple);">Key moral from Luedtke, Díaz & van der Laan (2015):</strong> Sensitivity analysis is still statistics. A principled sensitivity analysis depends on valid estimation of $\psi^{\text{stat}}$ and its uncertainty. An inconsistent estimator can invalidate even a well-designed sensitivity bound — the confounding bias bounds are derived relative to $\Psi(P_0)$, so if your estimator converges to the wrong target, those bounds no longer apply.</p>
+    </div>
+  </div>
+  <div class="workflow-steps fade-up">
+    <div class="wf-step"><div class="wf-num">01</div><p>Define the <strong>causal estimand</strong> and state identification assumptions</p></div>
+    <div class="wf-step"><div class="wf-num">02</div><p>Assess which assumptions are <strong>most vulnerable</strong></p></div>
+    <div class="wf-step"><div class="wf-num">03</div><p>Be explicit about <strong>likely sources</strong> of causal gap</p></div>
+    <div class="wf-step"><div class="wf-num">04</div><p>Choose statistical estimand = causal under <strong>working assumptions</strong></p></div>
+    <div class="wf-step"><div class="wf-num">05</div><p><strong>Estimate well</strong> — use TMLE/DR to minimize statistical error (sensitivity analysis depends on this!)</p></div>
+    <div class="wf-step"><div class="wf-num">06</div><p><strong>Interpret</strong> using sensitivity analysis aligned with threats</p></div>
+  </div>
+  <div class="takeaway-box fade-up" style="margin-top:2rem;">
+    <div class="tagline">Good estimation ≠ credible causal interpretation — but good estimation is a prerequisite</div>
+    <p>The decomposition tells us <em>why</em> the gap exists, the methods tell us <em>how</em> to interrogate it, and the workflow tells us <em>when</em>. But all of it depends on first getting $\hat{\psi}$ right — sensitivity analysis built on an inconsistent estimator is meaningless.</p>
+  </div>
+</section>
+
+<!-- REFERENCES -->
+<section id="references">
+  <div class="fade-up">
+    <div class="section-label">References</div>
+    <h2>Key Readings & Resources</h2>
+    <p class="section-intro">Core texts, foundational and advanced, plus the R packages used in this session.</p>
+  </div>
+  <div class="fade-up">
+    <h3 style="margin-bottom:0.75rem;">Historical Foundations</h3>
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-num">[1]</span><div class="ref-text">Fisher, R.A. (1959). Smoking: The Cancer Controversy. <em>Oliver and Boyd</em>.</div></div>
+      <div class="ref-item"><span class="ref-num">[2]</span><div class="ref-text">Cornfield, J., Haenszel, W., Hammond, E.C., Lilienfeld, A.M., Shimkin, M.B., & Wynder, E.L. (1959). Smoking and lung cancer: Recent evidence and a discussion of some questions. <em>J Natl Cancer Inst</em>, 22(1), 173–203.</div></div>
+      <div class="ref-item"><span class="ref-num">[3]</span><div class="ref-text">Greenhouse, J.B. (2009). Commentary: Cornfield, epidemiology and causality. <em>Int J Epidemiol</em>, 38(5), 1199–1201.</div></div>
+      <div class="ref-item"><span class="ref-num">[4]</span><div class="ref-text">Vandenbroucke, J.P. (2009). Commentary: The epidemiology of Cornfield's principles. <em>Int J Epidemiol</em>, 38(5), 1202–1204.</div></div>
+    </div>
+
+    <h3 style="margin-top:2rem; margin-bottom:0.75rem;">Rosenbaum's Sensitivity Framework</h3>
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-num">[5]</span><div class="ref-text">Rosenbaum, P.R. (2002). <em>Observational Studies</em>. 2nd ed. Springer.</div></div>
+      <div class="ref-item"><span class="ref-num">[6]</span><div class="ref-text">Rosenbaum, P.R. (2005). Sensitivity analysis in observational studies. In <em>Encyclopedia of Statistics in Behavioral Science</em>. Wiley.</div></div>
+      <div class="ref-item"><span class="ref-num">[7]</span><div class="ref-text">Werfel, U., Langen, V., Eickhoff, I., et al. (1998). Elevated DNA single-strand breakage frequencies in lymphocytes of welders. <em>Carcinogenesis</em>, 19(3), 413–418.</div></div>
+    </div>
+
+    <h3 style="margin-top:2rem; margin-bottom:0.75rem;">E-values & OLS Sensitivity</h3>
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-num">[8]</span><div class="ref-text">VanderWeele, T.J. & Ding, P. (2017). Sensitivity analysis in observational research: Introducing the E-value. <em>Ann Intern Med</em>, 167(4), 268–274.</div></div>
+      <div class="ref-item"><span class="ref-num">[9]</span><div class="ref-text">Cinelli, C. & Hazlett, C. (2020). Making sense of sensitivity: Extending omitted variable bias. <em>J R Stat Soc Ser B</em>, 82(1), 39–67.</div></div>
+      <div class="ref-item"><span class="ref-num">[10]</span><div class="ref-text">Hazlett, C. (2019). Angry or weary? How violence impacts attitudes toward peace among Darfurian refugees. <em>J Conflict Resolut</em>, 64(5), 844–870.</div></div>
+    </div>
+
+    <h3 style="margin-top:2rem; margin-bottom:0.75rem;">Targeted Learning & Causal Gap</h3>
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-num">[11]</span><div class="ref-text">van der Laan, M.J. & Rubin, D. (2006). Targeted maximum likelihood learning. <em>Int J Biostat</em>, 2(1), Article 11.</div></div>
+      <div class="ref-item"><span class="ref-num">[12]</span><div class="ref-text">van der Laan, M.J. & Rose, S. (2011). <em>Targeted Learning: Causal Inference for Observational and Experimental Data</em>. Springer.</div></div>
+      <div class="ref-item"><span class="ref-num">[13]</span><div class="ref-text">Díaz, I. & van der Laan, M.J. (2013). Sensitivity analysis for causal inference under unmeasured confounding and measurement error. <em>Int J Biostat</em>, 9(2), 149–160.</div></div>
+      <div class="ref-item"><span class="ref-num">[14]</span><div class="ref-text">Luedtke, A.R., Díaz, I. & van der Laan, M.J. (2015). The statistics of sensitivity analyses. <em>U.C. Berkeley Division of Biostatistics Working Paper Series</em>, Paper 341. Formalizes the decomposition of total error into statistical bias and confounding bias and shows how inconsistent estimation can invalidate sensitivity analyses.</div></div>
+    </div>
+
+    <h3 style="margin-top:2rem; margin-bottom:0.75rem;">Causal Roadmap & G-values</h3>
+    <div class="ref-list">
+      <div class="ref-item"><span class="ref-num">[15]</span><div class="ref-text">Dang, L.E., Tarp, J.M., Abrahamsen, B., et al. (2023). A causal roadmap for generating high-quality real-world evidence. <em>J Clin Epidemiol</em>, 161, 54–62.</div></div>
+      <div class="ref-item"><span class="ref-num">[16]</span><div class="ref-text">Gruber, S., Phillips, R.V., van der Laan, M.J., et al. (2023). A framework for causal and statistical analysis with observational data. <em>BMC Med Res Methodol</em>, 23, Article 227.</div></div>
+    </div>
+
+    <h3 style="margin-top:2rem; margin-bottom:0.75rem;">R Packages</h3>
+    <div class="flip-grid" style="margin-top:0.5rem;">
+      <div class="flip-card" style="height:180px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(59,114,217,0.08); color:var(--accent-blue); font-family:var(--mono); font-weight:600;">mw</div><h4 style="font-family:var(--mono);">sensitivitymw</h4><p>Rosenbaum's Γ for matched designs</p><span class="flip-hint">Flip for usage →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-blue); font-family:var(--mono);">sensitivitymw</h4><p style="font-family:var(--mono); font-size:0.8rem;">install.packages("sensitivitymw")<br>library(sensitivitymw)<br>data(erpcp)<br>senmw(erpcp, gamma=3, method="t")</p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+      <div class="flip-card" style="height:180px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(26,158,133,0.08); color:var(--accent-teal); font-family:var(--mono); font-weight:600;">sm</div><h4 style="font-family:var(--mono);">sensemakr</h4><p>OLS sensitivity with benchmarking</p><span class="flip-hint">Flip for usage →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-teal); font-family:var(--mono);">sensemakr</h4><p style="font-family:var(--mono); font-size:0.8rem;">install.packages("sensemakr")<br>library(sensemakr)<br>sensemakr(model, treatment,<br>&nbsp;&nbsp;benchmark_covariates)</p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+      <div class="flip-card" style="height:180px;" onclick="this.classList.toggle('flipped')"><div class="flip-card-inner">
+        <div class="flip-front"><div class="flip-icon" style="background:rgba(212,122,42,0.08); color:var(--accent-orange); font-family:var(--mono); font-weight:600;">Ev</div><h4 style="font-family:var(--mono);">EValue</h4><p>E-value computation for various measures</p><span class="flip-hint">Flip for usage →</span></div>
+        <div class="flip-back"><h4 style="color:var(--accent-orange); font-family:var(--mono);">EValue</h4><p style="font-family:var(--mono); font-size:0.8rem;">install.packages("EValue")<br>library(EValue)<br>evalues.RR(est=2.5, lo=1.8, hi=3.5)</p><span class="flip-close">← Flip back</span></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<footer>PBHLT 7115 · Causal Methods in Public Health · University of Utah · Spring 2026</footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.katex-eq').forEach(el => {
+    katex.render(el.dataset.expr, el, { throwOnError:false, displayMode:false });
+  });
+  renderMathInElement(document.body, {
+    delimiters: [
+      { left:'$$', right:'$$', display:true },
+      { left:'$', right:'$', display:false }
+    ],
+    throwOnError:false
+  });
+});
+
+const decompData = {
+  total: { title:'Total Error', html:'<p>The full distance between your <strong style="color:var(--accent-orange);">estimate</strong> $\\hat{\\psi}$ (what your estimator computed from data) and the <strong style="color:var(--accent-crimson);">causal estimand</strong> $\\psi^{\\text{causal}}$ (the causal quantity you want). This is what determines whether your study gives the right answer.</p><p style="margin-top:0.6rem;">It decomposes cleanly into two parts: <strong>statistical error</strong> (did your estimator do its job?) and <strong>identification error</strong> (does the observed data even contain the answer?). See the worked example below.</p>' },
+  stat: { title:'Statistical Error (Estimation)', html:'<p>The gap between your <strong style="color:var(--accent-blue);">estimate</strong> $\\hat{\\psi}$ and the <strong>statistical estimand</strong> $\\psi^{\\text{stat}}$ — the quantity your estimator is designed to converge to with infinite data. This is finite-sample noise: sampling variability plus nuisance estimation error.</p><p style="margin-top:0.6rem;">In the worked example below: the naive estimator gets 6.0 while $\\psi^{\\text{stat}} = 5.0$, so its statistical error is 1.0. G-comp nails $\\psi^{\\text{stat}}$ exactly, giving statistical error = 0. That\'s what better estimators buy you — TMLE, double robustness, cross-validation all shrink this term.</p>' },
+  causal: { title:'Identification Error (The Causal Gap)', html:'<p>The gap between the <strong>statistical estimand</strong> $\\psi^{\\text{stat}}$ and the <strong style="color:var(--accent-crimson);">causal estimand</strong> $\\psi^{\\text{causal}}$. This is <em>not</em> a finite-sample problem — it persists with infinite data and perfect estimation. It\'s a property of the data-generating process.</p><p style="margin-top:0.6rem;">In the worked example: $\\psi^{\\text{stat}} = 5.0$ but $\\psi^{\\text{causal}} = 3.0$, so identification error = 2.0. That 2.0 stayed the same whether we used the naive estimator or G-comp. Sources include unmeasured confounding (like our hidden $U$), positivity violations, measurement error, or selection bias. <strong>Sensitivity analysis</strong> directly asks: how plausible is a gap of this size?</p>' }
+};
+function showDecomp(term) {
+  document.querySelectorAll('.eq-block').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.eq-block[data-term="${term}"]`).classList.add('active');
+  const d = document.getElementById('decomp-detail');
+  d.innerHTML = `<h4>${decompData[term].title}</h4>${decompData[term].html}`;
+  renderMathInElement(d, { delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}], throwOnError:false });
+}
+
+const timelineData = [
+  { title:'Fisher & Cornfield: The Smoking Controversy', badge:'Early bias-bounding', badgeColor:'var(--accent-crimson)', borderColor:'var(--accent-crimson)',
+    col1:'<p>Fisher\'s "constitutional hypothesis" challenged the causal smoking–cancer link. Cornfield et al. (1959) replied: a hidden cause would need implausibly strong associations to explain the data. The first formal bias-bounding argument.</p>',
+    col2:'<div class="td-attacks" style="border-color:var(--accent-crimson); background:rgba(197,61,61,0.04); color:var(--accent-crimson);"><strong>Question:</strong> "How strong would a hidden confounder need to be to explain away the association?"</div>' },
+  { title:"Rosenbaum\'s Γ", badge:'Assignment-bias', badgeColor:'var(--accent-blue)', borderColor:'var(--accent-blue)',
+    col1:'<p>Formalized sensitivity for matched studies: how far could assignment depart from randomization before inference changes?</p><div class="mp-formula" style="margin:0.75rem 0;"><span class="katex-eq" data-expr="\\frac{1}{\\Gamma} \\leq \\frac{\\text{odds}_{i}}{\\text{odds}_{j}} \\leq \\Gamma"></span></div><p style="font-size:0.84rem; color:var(--text-muted);">Within a matched pair, how much could unobserved covariates tilt treatment-assignment odds?</p>',
+    col2:'<p>A <strong>design-based</strong> idea about the assignment mechanism.</p><div class="td-attacks" style="border-color:var(--accent-blue); background:rgba(59,114,217,0.04); color:var(--accent-blue); margin-top:0.75rem;"><strong>Question:</strong> "At what Γ does inference break?"</div>' },
+  { title:'TMLE / Targeted Learning', badge:'Estimation track', badgeColor:'var(--accent-teal)', borderColor:'var(--accent-teal)',
+    col1:'<p>Optimal estimation of the <strong>statistical estimand</strong> via double robustness and efficient influence functions. Addresses statistical error only.</p>',
+    col2:'<p>Critical: perfect estimation of ψ<sup>stat</sup> does not close the causal gap. Necessary but not sufficient.</p><div class="td-attacks" style="border-color:var(--accent-teal); background:rgba(26,158,133,0.04); color:var(--accent-teal); margin-top:0.75rem;"><strong>Addresses:</strong> Statistical error. Not identification error.</div>' },
+  { title:'Díaz & van der Laan', badge:'Causal vs. statistical', badgeColor:'var(--accent-purple)', borderColor:'var(--accent-purple)',
+    col1:'<p>Broadens sensitivity to <strong>parameters not estimable</strong> without additional assumptions. "What does the data identify, and how far might that be from the causal target?"</p>',
+    col2:'<p>Can combine with <em>any</em> asymptotically linear estimator.</p><div class="td-attacks" style="border-color:var(--accent-purple); background:rgba(124,91,191,0.04); color:var(--accent-purple); margin-top:0.75rem;"><strong>Question:</strong> The full gap from any identification failure.</div>' },
+  { title:'E-values', badge:'Confounder-strength', badgeColor:'var(--accent-orange)', borderColor:'var(--accent-orange)',
+    col1:'<p>VanderWeele & Ding (2017): minimum confounder strength on the RR scale to explain away the association.</p><div class="mp-formula" style="margin:0.75rem 0;"><span class="katex-eq" data-expr="E\\text{-value} = RR + \\sqrt{RR \\cdot (RR - 1)}"></span></div>',
+    col2:'<p>Made sensitivity <strong>portable and routine</strong>.</p><div class="td-attacks" style="border-color:var(--accent-orange); background:rgba(212,122,42,0.04); color:var(--accent-orange); margin-top:0.75rem;"><strong>Question:</strong> Unmeasured confounding specifically.</div>' },
+  { title:'sensemakr & G-values', badge:'OVB → full identification gap', badgeColor:'var(--accent-teal)', borderColor:'var(--accent-teal)',
+    col1:'<p><strong>sensemakr</strong> (Cinelli & Hazlett 2020) operationalizes OVB sensitivity via partial R² benchmarking. <strong>G-values</strong> (Causal Roadmap, Dang et al. 2023) generalize this to the full identification gap $\\psi^{\\text{stat}} - \\psi^{\\text{causal}}$.</p>',
+    col2:'<p>sensemakr is a practical bridge to Roadmap thinking: regression-based, benchmarkable, familiar to applied researchers.</p><div class="td-attacks" style="border-color:var(--accent-teal); background:rgba(26,158,133,0.04); color:var(--accent-teal); margin-top:0.75rem;"><strong>G-values ask:</strong> Any identification failure — exchangeability, positivity, consistency, measurement, selection.</div>' }
+];
+function showTimeline(idx) {
+  document.querySelectorAll('.timeline-node').forEach((n,i) => n.classList.toggle('active', i===idx));
+  document.getElementById('timeline-fill').style.width = (idx/(timelineData.length-1))*100+'%';
+  const d = timelineData[idx], detail = document.getElementById('timeline-detail');
+  detail.style.borderColor = d.borderColor;
+  detail.innerHTML = `<div class="td-header"><h3>${d.title}</h3><span class="td-badge" style="background:${d.badgeColor}12; color:${d.badgeColor}; border:1px solid ${d.badgeColor}30;">${d.badge}</span></div><div class="td-body"><div class="td-col">${d.col1}</div><div class="td-col">${d.col2}</div></div>`;
+  detail.classList.remove('visible');
+  requestAnimationFrame(() => {
+    detail.querySelectorAll('.katex-eq').forEach(el => { katex.render(el.dataset.expr, el, {throwOnError:false, displayMode:false}); });
+    renderMathInElement(detail, { delimiters:[{left:'$',right:'$',display:false}], throwOnError:false });
+    requestAnimationFrame(() => detail.classList.add('visible'));
+  });
+}
+
+function showMethod(method) {
+  document.querySelectorAll('.method-tab').forEach(t => { t.classList.remove('active'); t.style.background=''; t.style.borderColor=''; });
+  const colors = { gamma:'var(--accent-blue)', evalue:'var(--accent-orange)', gvalue:'var(--accent-teal)' };
+  const btn = document.querySelector(`.method-tab[data-method="${method}"]`);
+  btn.classList.add('active'); btn.style.background=colors[method]; btn.style.borderColor=colors[method];
+  document.querySelectorAll('.method-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${method}`).classList.add('active');
+}
+
+function showSim(stage, btn) {
+  document.querySelectorAll('.sim-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.sim-stage').forEach(s => s.style.display='none');
+  document.getElementById(`sim-${stage}`).style.display='block';
+}
+
+const obs = new IntersectionObserver(entries => { entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); }); }, {threshold:0.12});
+document.querySelectorAll('.fade-up').forEach(el => obs.observe(el));
+
+const secs = document.querySelectorAll('section[id]'), navLinks = document.querySelectorAll('nav ul li a');
+window.addEventListener('scroll', () => { let cur=''; secs.forEach(s => { if(window.scrollY >= s.offsetTop-200) cur=s.id; }); navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href')==='#'+cur)); });
+
+document.querySelector('.method-tab.active').style.background='var(--accent-blue)';
+document.querySelector('.method-tab.active').style.borderColor='var(--accent-blue)';
+setTimeout(() => showTimeline(0), 600);
+</script>
+</body>
+</html>

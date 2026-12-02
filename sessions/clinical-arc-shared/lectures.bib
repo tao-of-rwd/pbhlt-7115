@@ -1,0 +1,622 @@
+% PBHLT 7115 Clinical Arc bibliography (shared/lectures.bib).
+% Assembled 2026-10-22 from the HAPrI repo's heterogeneity.bib (entries verified
+% 2026-10-21 against Crossref and a Gemini web check) and albumin_hapri.bib
+% (renamed to the authorYEARword key style; DOIs added), plus new entries for
+% the course material. Every new or edited entry carries
+% `note = {unverified: ...}` until the Gemini check (make bibcheck) clears it;
+% the release gate refuses a deck that cites an unverified key. Cleared 2026-10-22:
+% see shared/bib/VERIFICATION.md.
+
+@article{robins1986,
+  author  = {Robins, James},
+  title   = {A new approach to causal inference in mortality studies with a sustained exposure period---application to control of the healthy worker survivor effect},
+  journal = {Mathematical Modelling},
+  year    = {1986},
+  volume  = {7},
+  number  = {9--12},
+  pages   = {1393--1512},
+  doi     = {10.1016/0270-0255(86)90088-6},
+  url     = {https://doi.org/10.1016/0270-0255(86)90088-6}
+}
+
+@article{vanderlaan2006tmle,
+  author  = {van der Laan, Mark J. and Rubin, Daniel},
+  title   = {Targeted maximum likelihood learning},
+  journal = {The International Journal of Biostatistics},
+  year    = {2006},
+  volume  = {2},
+  number  = {1},
+  pages   = {Article 11},
+  doi     = {10.2202/1557-4679.1043},
+  url     = {https://doi.org/10.2202/1557-4679.1043}
+}
+
+@book{vanderlaan2011targeted,
+  author    = {van der Laan, Mark J. and Rose, Sherri},
+  title     = {Targeted Learning: Causal Inference for Observational and Experimental Data},
+  publisher = {Springer},
+  address   = {New York},
+  series    = {Springer Series in Statistics},
+  year      = {2011},
+  doi       = {10.1007/978-1-4419-9782-1},
+  url       = {https://doi.org/10.1007/978-1-4419-9782-1}
+}
+
+@article{gruber2012tmle,
+  author  = {Gruber, Susan and van der Laan, Mark J.},
+  title   = {tmle: An {R} package for targeted maximum likelihood estimation},
+  journal = {Journal of Statistical Software},
+  year    = {2012},
+  volume  = {51},
+  number  = {13},
+  pages   = {1--35},
+  doi     = {10.18637/jss.v051.i13},
+  url     = {https://doi.org/10.18637/jss.v051.i13}
+}
+
+@article{diaz2023lmtp,
+  author  = {D{\'i}az, Iv{\'a}n and Williams, Nicholas and Hoffman, Katherine L. and Schenck, Edward J.},
+  title   = {Nonparametric causal effects based on longitudinal modified treatment policies},
+  journal = {Journal of the American Statistical Association},
+  year    = {2023},
+  volume  = {118},
+  number  = {542},
+  pages   = {846--857},
+  doi     = {10.1080/01621459.2021.1955691},
+  url     = {https://doi.org/10.1080/01621459.2021.1955691},
+  eprint  = {2006.01366},
+  archiveprefix = {arXiv}
+}
+
+@article{williams2023lmtp,
+  author  = {Williams, Nicholas and D{\'i}az, Iv{\'a}n},
+  title   = {lmtp: An {R} package for estimating the causal effects of modified treatment policies},
+  journal = {Observational Studies},
+  year    = {2023},
+  volume  = {9},
+  number  = {2},
+  pages   = {103--122},
+  doi     = {10.1353/obs.2023.0019},
+  url     = {https://doi.org/10.1353/obs.2023.0019},
+  eprint = {2202.03513},
+  archiveprefix = {arXiv}
+}
+
+@article{kennedy2023drlearner,
+  author  = {Kennedy, Edward H.},
+  title   = {Towards optimal doubly robust estimation of heterogeneous causal effects},
+  journal = {Electronic Journal of Statistics},
+  year    = {2023},
+  volume  = {17},
+  number  = {2},
+  pages   = {3008--3049},
+  doi     = {10.1214/23-EJS2157},
+  url     = {https://doi.org/10.1214/23-EJS2157},
+  eprint  = {2004.14497},
+  archiveprefix = {arXiv}
+}
+
+@article{wager2018causalforest,
+  author  = {Wager, Stefan and Athey, Susan},
+  title   = {Estimation and inference of heterogeneous treatment effects using random forests},
+  journal = {Journal of the American Statistical Association},
+  year    = {2018},
+  volume  = {113},
+  number  = {523},
+  pages   = {1228--1242},
+  doi     = {10.1080/01621459.2017.1319839},
+  url     = {https://doi.org/10.1080/01621459.2017.1319839},
+  eprint  = {1510.04342},
+  archiveprefix = {arXiv}
+}
+
+@article{athey2019grf,
+  author  = {Athey, Susan and Tibshirani, Julie and Wager, Stefan},
+  title   = {Generalized random forests},
+  journal = {The Annals of Statistics},
+  year    = {2019},
+  volume  = {47},
+  number  = {2},
+  pages   = {1148--1178},
+  doi     = {10.1214/18-AOS1709},
+  url     = {https://doi.org/10.1214/18-AOS1709},
+  eprint  = {1610.01271},
+  archiveprefix = {arXiv}
+}
+
+@article{chernozhukov2025gates,
+  author  = {Chernozhukov, Victor and Demirer, Mert and Duflo, Esther and Fern{\'a}ndez-Val, Iv{\'a}n},
+  title   = {{Fisher--Schultz Lecture}: Generic machine learning inference on heterogeneous treatment effects in randomized experiments, with an application to immunization in {India}},
+  journal = {Econometrica},
+  year    = {2025},
+  volume  = {93},
+  number  = {4},
+  pages   = {1121--1164},
+  doi     = {10.3982/ECTA19303},
+  url     = {https://doi.org/10.3982/ECTA19303},
+  eprint  = {1712.04802},
+  archiveprefix = {arXiv}
+}
+
+@article{yadlowsky2025rate,
+  author  = {Yadlowsky, Steve and Fleming, Scott and Shah, Nigam and Brunskill, Emma and Wager, Stefan},
+  title   = {Evaluating treatment prioritization rules via rank-weighted average treatment effects},
+  journal = {Journal of the American Statistical Association},
+  year    = {2025},
+  volume  = {120},
+  number  = {549},
+  pages   = {38--51},
+  doi     = {10.1080/01621459.2024.2393466},
+  url     = {https://doi.org/10.1080/01621459.2024.2393466},
+  eprint  = {2111.07966},
+  archiveprefix = {arXiv}
+}
+
+@article{levy2021vte,
+  author  = {Levy, Jonathan and van der Laan, Mark and Hubbard, Alan and Pirracchio, Romain},
+  title   = {A fundamental measure of treatment effect heterogeneity},
+  journal = {Journal of Causal Inference},
+  year    = {2021},
+  volume  = {9},
+  number  = {1},
+  pages   = {83--108},
+  doi     = {10.1515/jci-2019-0003},
+  url     = {https://doi.org/10.1515/jci-2019-0003},
+  eprint  = {1811.03745},
+  archiveprefix = {arXiv}
+}
+
+@article{hines2025tevim,
+  author  = {Hines, Oliver J. and Diaz-Ordaz, Karla and Vansteelandt, Stijn},
+  title   = {Variable importance measures for heterogeneous treatment effects},
+  journal = {Biometrics},
+  year    = {2025},
+  volume  = {81},
+  number  = {4},
+  pages   = {ujaf140},
+  doi     = {10.1093/biomtc/ujaf140},
+  url     = {https://doi.org/10.1093/biomtc/ujaf140},
+  eprint  = {2204.06030},
+  archiveprefix = {arXiv},
+  note    = {Reproduction code at \url{https://github.com/ohines/tevims}}
+}
+
+@article{ziersen2025survivaltevim,
+  author  = {Ziersen, Simon Christoffer and Martinussen, Torben},
+  title   = {Variable importance measures for heterogeneous treatment effects with survival outcome},
+  journal = {Scandinavian Journal of Statistics},
+  year    = {2025},
+  volume  = {52},
+  number  = {4},
+  pages   = {1505--1555},
+  doi     = {10.1111/sjos.70001},
+  url     = {https://doi.org/10.1111/sjos.70001},
+  eprint  = {2412.11790},
+  archiveprefix = {arXiv}
+}
+
+@article{rudolph2022harmful,
+  author  = {Rudolph, Kara E. and D{\'i}az, Iv{\'a}n},
+  title   = {When the ends do not justify the means: Learning who is predicted to have harmful indirect effects},
+  journal = {Journal of the Royal Statistical Society Series A: Statistics in Society},
+  year    = {2022},
+  volume  = {185},
+  number  = {S2},
+  pages   = {S573--S589},
+  doi     = {10.1111/rssa.12951},
+  url     = {https://doi.org/10.1111/rssa.12951},
+  eprint  = {2101.08590},
+  archiveprefix = {arXiv}
+}
+
+@article{gilbert2025mediationallmtp,
+  author  = {Gilbert, Brian and Hoffman, Katherine L. and Williams, Nicholas and Rudolph, Kara E. and Schenck, Edward J. and D{\'i}az, Iv{\'a}n},
+  title   = {Identification and estimation of mediational effects of longitudinal modified treatment policies},
+  journal = {Biostatistics},
+  year    = {2025},
+  volume  = {26},
+  number  = {1},
+  pages   = {kxaf031},
+  doi     = {10.1093/biostatistics/kxaf031},
+  url     = {https://doi.org/10.1093/biostatistics/kxaf031},
+  eprint  = {2403.09928},
+  archiveprefix = {arXiv}
+}
+
+@misc{susmann2024locallmtp,
+  author  = {Susmann, Herbert and Williams, Nicholas T. and Rudolph, Kara E. and D{\'i}az, Iv{\'a}n},
+  title   = {Longitudinal generalizations of the average treatment effect on the treated for multi-valued and continuous treatments},
+  year    = {2024},
+  howpublished = {arXiv preprint},
+  eprint  = {2405.06135},
+  archiveprefix = {arXiv},
+  url     = {https://arxiv.org/abs/2405.06135},
+  note    = {v2, 24 October 2024. v1 (9 May 2024, Susmann and D{\'i}az) was titled ``Local longitudinal modified treatment policies''; no journal version found as of 2026-10-21}
+}
+
+@article{qian2021excursion,
+  author  = {Qian, Tianchen and Yoo, Hyesun and Klasnja, Predrag and Almirall, Daniel and Murphy, Susan A.},
+  title   = {Estimating time-varying causal excursion effects in mobile health with binary outcomes},
+  journal = {Biometrika},
+  year    = {2021},
+  volume  = {108},
+  number  = {3},
+  pages   = {507--527},
+  doi     = {10.1093/biomet/asaa070},
+  url     = {https://doi.org/10.1093/biomet/asaa070},
+  eprint  = {1906.00528},
+  archiveprefix = {arXiv}
+}
+
+@misc{yuqian2024missing,
+  author  = {Yu, Jiaxin and Qian, Tianchen},
+  title   = {Doubly robust estimation of causal excursion effects in micro-randomized trials with missing longitudinal outcomes},
+  year    = {2024},
+  howpublished = {arXiv preprint},
+  eprint  = {2411.10620},
+  archiveprefix = {arXiv},
+  url     = {https://arxiv.org/abs/2411.10620},
+  note    = {v1, 15 November 2024; no journal version found as of 2026-10-21}
+}
+
+@article{yuqian2025excursion,
+  author  = {Yu, Jiaxin and Qian, Tianchen},
+  title   = {Modeling time-varying effects of mobile health interventions using longitudinal functional data from {HeartSteps} micro-randomized trial},
+  journal = {The Annals of Applied Statistics},
+  year    = {2025},
+  volume  = {19},
+  number  = {3},
+  pages   = {2339--2359},
+  doi     = {10.1214/25-AOAS2043},
+  url     = {https://doi.org/10.1214/25-AOAS2043},
+  eprint  = {2410.15049},
+  archiveprefix = {arXiv}
+}
+
+@article{bergstrom1987braden,
+  author  = {Bergstrom, Nancy and Braden, Barbara J. and Laguzza, Antoinette and Holman, Victoria},
+  title   = {The {Braden} Scale for predicting pressure sore risk},
+  journal = {Nursing Research},
+  year    = {1987},
+  volume  = {36},
+  number  = {4},
+  pages   = {205--210},
+  doi     = {10.1097/00006199-198707000-00002},
+  url     = {https://doi.org/10.1097/00006199-198707000-00002}
+}
+
+@article{boileau2025temvip,
+  author  = {Boileau, Philippe and Leng, Ning and Hejazi, Nima S. and van der Laan, Mark and Dudoit, Sandrine},
+  title   = {A nonparametric framework for treatment effect modifier discovery in high dimensions},
+  journal = {Journal of the Royal Statistical Society Series B: Statistical Methodology},
+  year    = {2025},
+  volume  = {87},
+  number  = {1},
+  pages   = {157--185},
+  doi     = {10.1093/jrsssb/qkae084},
+  url     = {https://doi.org/10.1093/jrsssb/qkae084},
+  eprint  = {2304.05323},
+  archiveprefix = {arXiv},
+  note    = {R packages uniCATE and unihtee, \url{https://github.com/insightsengineering/unihtee}}
+}
+
+@article{williamson2023vimp,
+  author  = {Williamson, Brian D. and Gilbert, Peter B. and Simon, Noah R. and Carone, Marco},
+  title   = {A general framework for inference on algorithm-agnostic variable importance},
+  journal = {Journal of the American Statistical Association},
+  year    = {2023},
+  volume  = {118},
+  number  = {543},
+  pages   = {1645--1658},
+  doi     = {10.1080/01621459.2021.2003200},
+  url     = {https://doi.org/10.1080/01621459.2021.2003200},
+  eprint  = {2004.03683},
+  archiveprefix = {arXiv}
+}
+
+@inproceedings{williamson2020spvim,
+  author    = {Williamson, Brian D. and Feng, Jean},
+  title     = {Efficient nonparametric statistical inference on population feature importance using {Shapley} values},
+  booktitle = {Proceedings of the 37th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {119},
+  pages     = {10282--10291},
+  publisher = {PMLR},
+  year      = {2020},
+  url       = {https://proceedings.mlr.press/v119/williamson20a.html},
+  eprint    = {2006.09481},
+  archiveprefix = {arXiv}
+}
+
+@article{lundberg2020treeshap,
+  author  = {Lundberg, Scott M. and Erion, Gabriel and Chen, Hugh and DeGrave, Alex and Prutkin, Jordan M. and Nair, Bala and Katz, Ronit and Himmelfarb, Jonathan and Bansal, Nisha and Lee, Su-In},
+  title   = {From local explanations to global understanding with explainable {AI} for trees},
+  journal = {Nature Machine Intelligence},
+  year    = {2020},
+  volume  = {2},
+  number  = {1},
+  pages   = {56--67},
+  doi     = {10.1038/s42256-019-0138-9},
+  url     = {https://doi.org/10.1038/s42256-019-0138-9},
+  eprint  = {1905.04610},
+  archiveprefix = {arXiv},
+  note    = {The arXiv version is titled ``Explainable AI for trees: From local explanations to global understanding''}
+}
+
+@article{johnson2023mimiciv,
+  author  = {Johnson, Alistair E. W. and Bulgarelli, Lucas and Shen, Lu and Gayles, Alvin and Shammout, Ayad and Horng, Steven and Pollard, Tom J. and Hao, Sicheng and Moody, Benjamin and Gow, Brian and Lehman, Li-wei H. and Celi, Leo A. and Mark, Roger G.},
+  title   = {{MIMIC-IV}, a freely accessible electronic health record dataset},
+  journal = {Scientific Data},
+  year    = {2023},
+  volume  = {10},
+  number  = {1},
+  pages   = {1},
+  doi     = {10.1038/s41597-022-01899-x},
+  url     = {https://doi.org/10.1038/s41597-022-01899-x}
+}
+
+@article{alderden2024ajcc,
+  author  = {Alderden, Jenny and Johnny, Jace and Brooks, Katie R. and Wilson, Andrew and Yap, Tracey L. and Zhao, Yunchuan Lucy and van der Laan, Mark and Kennerly, Susan},
+  title   = {Explainable Artificial Intelligence for Early Prediction of Pressure Injury Risk},
+  journal = {American Journal of Critical Care},
+  year    = {2024},
+  volume  = {33},
+  number  = {5},
+  pages   = {373--381},
+  doi     = {10.4037/ajcc2024856},
+  url     = {https://doi.org/10.4037/ajcc2024856}
+}
+
+@article{alderden2018ml,
+  author = {Alderden, Jenny and Pepper, Ginette Alyce and Wilson, Andrew and Whitney, Joanne D. and Richardson, Stephanie and Butcher, Ryan and Jo, Yeonjung and Cummins, Mollie Rebecca},
+  title = {Predicting pressure injury in critical care patients: A machine-learning model},
+  journal = {American Journal of Critical Care},
+  year = {2018},
+  volume = {27},
+  number = {6},
+  pages = {461--468},
+  doi = {10.4037/ajcc2018525},
+  url = {https://doi.org/10.4037/ajcc2018525}
+}
+
+@article{vanderlaan2012ltmle,
+  author  = {van der Laan, Mark J. and Gruber, Susan},
+  title   = {Targeted minimum loss based estimation of causal effects of multiple time point interventions},
+  journal = {International Journal of Biostatistics},
+  year    = {2012},
+  volume  = {8},
+  number  = {1},
+  pages   = {Article 9},
+  doi = {10.1515/1557-4679.1370}
+}
+
+@article{vanderlaan2007superlearner,
+  author  = {van der Laan, Mark J. and Polley, Eric C. and Hubbard, Alan E.},
+  title   = {Super learner},
+  journal = {Statistical Applications in Genetics and Molecular Biology},
+  year    = {2007},
+  volume  = {6},
+  number  = {1},
+  pages   = {Article 25},
+  doi = {10.2202/1544-6115.1309}
+}
+
+@article{kennedy2019ipsi,
+  author  = {Kennedy, Edward H.},
+  title   = {Nonparametric causal effects based on incremental propensity score interventions},
+  journal = {Journal of the American Statistical Association},
+  year    = {2019},
+  volume  = {114},
+  number  = {526},
+  pages   = {645--656},
+  doi = {10.1080/01621459.2017.1422737},
+  eprint = {1704.00211},
+  archiveprefix = {arXiv}
+}
+
+@article{suissa2008immortal,
+  author  = {Suissa, Samy},
+  title   = {Immortal time bias in pharmacoepidemiology},
+  journal = {American Journal of Epidemiology},
+  year    = {2008},
+  volume  = {167},
+  number  = {4},
+  pages   = {492--499},
+  doi = {10.1093/aje/kwm324}
+}
+
+@article{piccininni2020dags,
+  author = {Piccininni, Marco and Konigorski, Stefan and Rohmann, Jessica L. and Kurth, Tobias},
+  title = {Directed acyclic graphs and causal thinking in clinical risk prediction modeling},
+  journal = {BMC Medical Research Methodology},
+  year = {2020},
+  volume = {20},
+  number = {1},
+  pages = {179},
+  doi = {10.1186/s12874-020-01058-z},
+  url = {https://doi.org/10.1186/s12874-020-01058-z},
+  eprint = {2002.09414},
+  archiveprefix = {arXiv}
+}
+
+@article{rudin2019stop,
+  author = {Rudin, Cynthia},
+  title = {Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead},
+  journal = {Nature Machine Intelligence},
+  year = {2019},
+  volume = {1},
+  number = {5},
+  pages = {206--215},
+  doi = {10.1038/s42256-019-0048-x},
+  url = {https://doi.org/10.1038/s42256-019-0048-x},
+  eprint = {1811.10154},
+  archiveprefix = {arXiv}
+}
+
+@article{petersen2014roadmap,
+  author = {Petersen, Maya L. and van der Laan, Mark J.},
+  title = {Causal models and learning from data: integrating causal modeling and statistical estimation},
+  journal = {Epidemiology},
+  year = {2014},
+  volume = {25},
+  number = {3},
+  pages = {418--426},
+  doi = {10.1097/EDE.0000000000000078}
+}
+
+@article{hernan2016targettrial,
+  author = {Hern{\'a}n, Miguel A. and Robins, James M.},
+  title = {Using big data to emulate a target trial when a randomized trial is not available},
+  journal = {American Journal of Epidemiology},
+  year = {2016},
+  volume = {183},
+  number = {8},
+  pages = {758--764},
+  doi = {10.1093/aje/kwv254}
+}
+
+@book{hernan2020whatif,
+  author = {Hern{\'a}n, Miguel A. and Robins, James M.},
+  title = {Causal Inference: What If},
+  publisher = {Chapman \& Hall/CRC},
+  address = {Boca Raton},
+  year = {2020}
+}
+
+@article{lendle2017ltmle,
+  author = {Lendle, Samuel D. and Schwab, Joshua and Petersen, Maya L. and van der Laan, Mark J.},
+  title = {ltmle: An {R} package implementing targeted minimum loss-based estimation for longitudinal data},
+  journal = {Journal of Statistical Software},
+  year = {2017},
+  volume = {81},
+  number = {1},
+  pages = {1--21},
+  doi = {10.18637/jss.v081.i01}
+}
+
+@article{schuler2017tmle,
+  author = {Schuler, Megan S. and Rose, Sherri},
+  title = {Targeted maximum likelihood estimation for causal inference in observational studies},
+  journal = {American Journal of Epidemiology},
+  year = {2017},
+  volume = {185},
+  number = {1},
+  pages = {65--73},
+  doi = {10.1093/aje/kww165}
+}
+
+@article{diaz2012mtp,
+  author = {D{\'i}az, Iv{\'a}n and van der Laan, Mark J.},
+  title = {Population intervention causal effects based on stochastic interventions},
+  journal = {Biometrics},
+  year = {2012},
+  volume = {68},
+  number = {2},
+  pages = {541--549},
+  doi = {10.1111/j.1541-0420.2011.01685.x}
+}
+
+@article{nie2021rlearner,
+  author = {Nie, Xinkun and Wager, Stefan},
+  title = {Quasi-oracle estimation of heterogeneous treatment effects},
+  journal = {Biometrika},
+  year = {2021},
+  volume = {108},
+  number = {2},
+  pages = {299--319},
+  doi = {10.1093/biomet/asaa076},
+  eprint = {1712.04912},
+  archiveprefix = {arXiv}
+}
+
+@article{chernozhukov2018dml,
+  author = {Chernozhukov, Victor and Chetverikov, Denis and Demirer, Mert and Duflo, Esther and Hansen, Christian and Newey, Whitney and Robins, James},
+  title = {Double/debiased machine learning for treatment and structural parameters},
+  journal = {The Econometrics Journal},
+  year = {2018},
+  volume = {21},
+  number = {1},
+  pages = {C1--C68},
+  doi = {10.1111/ectj.12097},
+  eprint = {1608.00060},
+  archiveprefix = {arXiv}
+}
+
+@article{lipsitch2010negativecontrols,
+  author = {Lipsitch, Marc and Tchetgen Tchetgen, Eric and Cohen, Ted},
+  title = {Negative controls: a tool for detecting confounding and bias in observational studies},
+  journal = {Epidemiology},
+  year = {2010},
+  volume = {21},
+  number = {3},
+  pages = {383--388},
+  doi = {10.1097/EDE.0b013e3181d61eeb}
+}
+
+@article{westreich2010positivity,
+  author = {Westreich, Daniel and Cole, Stephen R.},
+  title = {Invited commentary: positivity in practice},
+  journal = {American Journal of Epidemiology},
+  year = {2010},
+  volume = {171},
+  number = {6},
+  pages = {674--677},
+  doi = {10.1093/aje/kwp436}
+}
+
+@article{rubin1974,
+  author = {Rubin, Donald B.},
+  title = {Estimating causal effects of treatments in randomized and nonrandomized studies},
+  journal = {Journal of Educational Psychology},
+  year = {1974},
+  volume = {66},
+  number = {5},
+  pages = {688--701},
+  doi = {10.1037/h0037350}
+}
+
+@book{pearl2009causality,
+  author = {Pearl, Judea},
+  title = {Causality: Models, Reasoning, and Inference},
+  edition = {2nd},
+  publisher = {Cambridge University Press},
+  address = {Cambridge},
+  year = {2009},
+  doi = {10.1017/CBO9780511803161}
+}
+
+@article{greenland1986identifiability,
+  author = {Greenland, Sander and Robins, James M.},
+  title = {Identifiability, exchangeability, and epidemiological confounding},
+  journal = {International Journal of Epidemiology},
+  year = {1986},
+  volume = {15},
+  number = {3},
+  pages = {413--419},
+  doi = {10.1093/ije/15.3.413}
+}
+
+@incollection{robins2009dynamic,
+  author = {Robins, James M. and Hern{\'a}n, Miguel A.},
+  title = {Estimation of the causal effects of time-varying exposures},
+  booktitle = {Longitudinal Data Analysis},
+  editor = {Fitzmaurice, Garrett and Davidian, Marie and Verbeke, Geert and Molenberghs, Geert},
+  publisher = {Chapman \& Hall/CRC},
+  address = {Boca Raton},
+  year = {2009},
+  pages = {553--599},
+  doi = {10.1201/9781420011579.ch23}
+}
+
+@article{hooker2021permutation,
+  author = {Hooker, Giles and Mentch, Lucas and Zhou, Siyu},
+  title = {Unrestricted permutation forces extrapolation: variable importance requires at least one more model, or there is no free variable importance},
+  journal = {Statistics and Computing},
+  year = {2021},
+  volume = {31},
+  number = {6},
+  pages = {82},
+  doi = {10.1007/s11222-021-10057-z},
+  eprint = {1905.03151},
+  archiveprefix = {arXiv}
+}

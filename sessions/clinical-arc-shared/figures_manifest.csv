@@ -1,0 +1,15 @@
+lecture,figure,written_by,shown_on
+L1,fig_L1_who_gets_charted,L1 script,C1 frame 24 (share charted and injury rate by severity stratum)
+L1,fig_L1_intensity_gradient,L1 script,C1 frame 24 (the showdown simulated)
+L1,fig_L1_weights,L1 script,C1 guide (stabilised IPW weights)
+L1,fig_L1_naive_vs_truth,L1 script,C1 frame 24 (crude / stratified / g-comp / IPW vs truth; charted vs delivered)
+L2,fig_L2_propensity,L2 script,C2 frame 9 (propensity histogram with the 1st percentile)
+L2,fig_L2_estimates_vs_truth,L2 script,C2 frames 11 and 25 (point and longitudinal panels)
+L2,fig_L2_ess_by_node,L2 script,C2 frame 31 (cumulative weights and ESS per node)
+L3,fig_L3_cate_by_mobility,L3 script,C3 frame 13
+L3,fig_L3_toc,L3 script,C3 frame 13 (TOC curves; modifier vs none)
+L3,fig_L3_vte,L3 script,C3 guide (naive / corrected / one-step / oracle VTE)
+L3,fig_L3_tevim,L3 script,C3 frame 28 (modifier vs none)
+L3,fig_L3_bite_vs_response,L3 extended,C3 guide
+L3,fig_L3_supported,L3 extended,C3 guide
+L3,fig_L3_excursion,L3 extended,C3 frame 35 (death negative control at u 0 and 1)

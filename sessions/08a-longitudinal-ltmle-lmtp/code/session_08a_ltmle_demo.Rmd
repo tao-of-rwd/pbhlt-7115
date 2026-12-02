@@ -1,0 +1,215 @@
+---
+title: "Session 8a: Longitudinal Treatment Strategies with ltmle and lmtp"
+subtitle: "Iterated G-formula, sequential targeting, and modified treatment policies"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    collapsed: false
+    toc_depth: 2
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(123)
+```
+
+# Part 1: Longitudinal Data-Generating Process ($O = (L_1, A_1, L_2, A_2, Y)$)
+
+In **Session 8a**, we extend point-treatment estimation (`Sessions 6a–6b`) to two sequential decision points with **treatment-confounder feedback** ($A_1 \to L_2 \to A_2$):
+
+- $L_1 \sim \mathcal{N}(0, 1)$: baseline clinical severity
+- $A_1 \mid L_1$: Period 1 binary treatment
+- $L_2 = 0.5 L_1 + 0.7 A_1 + \varepsilon_2$: Period 2 clinical state **shifted by prior treatment $A_1$**
+- $A_2 \mid L_1, A_1, L_2$: Period 2 binary treatment
+- $Y \mid L_1, A_1, L_2, A_2$: final binary outcome, where interaction terms $3 L_1 A_1 + 3 L_2 A_2$ make treatment strongly protective when $L_t < 0$ and harmful when $L_t > 0$.
+
+```{r check-packages}
+has_ltmle <- requireNamespace("ltmle", quietly = TRUE)
+has_lmtp  <- requireNamespace("lmtp", quietly = TRUE)
+
+# Select SuperLearner candidates compatible with fractional quasibinomial pseudo-outcomes in ltmle
+sl_lib <- c("SL.glm", "SL.glm.interaction")
+if (requireNamespace("earth", quietly = TRUE)) sl_lib <- c(sl_lib, "SL.earth")
+cat("Active SuperLearner library:", paste(sl_lib, collapse = ", "), "\n")
+```
+
+```{r dgp-functions}
+get_data_observed <- function(n) {
+  L1 <- rnorm(n)
+  A1 <- rbinom(n, 1, plogis(0.01 * L1))
+  L2 <- 0.5 * L1 + 0.7 * A1 + rnorm(n)
+  A2 <- rbinom(n, 1, plogis(0.01 * (L2 + A1 + L1)))
+  Y  <- rbinom(n, 1, plogis(3 * L1 * A1 + 3 * L2 * A2))
+  data.frame(L1 = L1, A1 = A1, L2 = L2, A2 = A2, Y = Y)
+}
+
+get_data_intervene <- function(n, regime = c("always", "never", "dtr_neg_L")) {
+  regime <- match.arg(regime)
+  L1 <- rnorm(n)
+  A1 <- switch(regime,
+    always    = rep(1, n),
+    never     = rep(0, n),
+    dtr_neg_L = as.numeric(L1 < 0)
+  )
+  L2 <- 0.5 * L1 + 0.7 * A1 + rnorm(n)
+  A2 <- switch(regime,
+    always    = rep(1, n),
+    never     = rep(0, n),
+    dtr_neg_L = as.numeric(L2 < 0)
+  )
+  Y <- rbinom(n, 1, plogis(3 * L1 * A1 + 3 * L2 * A2))
+  data.frame(L1 = L1, A1 = A1, L2 = L2, A2 = A2, Y = Y)
+}
+```
+
+## Compute Simulated Oracle Ground Truth ($N = 500{,}000$)
+
+```{r oracle-truth}
+set.seed(123)
+truth_11  <- mean(get_data_intervene(5e5, "always")$Y)
+set.seed(123)
+truth_00  <- mean(get_data_intervene(5e5, "never")$Y)
+set.seed(123)
+truth_dtr <- mean(get_data_intervene(5e5, "dtr_neg_L")$Y)
+truth_ate <- truth_11 - truth_00
+
+cat(sprintf("Oracle E[Y^(1,1)] (Always treat): %.4f\n", truth_11))
+cat(sprintf("Oracle E[Y^(0,0)] (Never treat):  %.4f\n", truth_00))
+cat(sprintf("Oracle Static ATE (1,1) - (0,0):  %+.4f\n", truth_ate))
+cat(sprintf("Oracle E[Y^d] (Treat if L_t < 0): %.4f\n", truth_dtr))
+```
+
+---
+
+# Part 2: Backward Sequential G-Computation & LTMLE From Scratch (Base R)
+
+Before calling `ltmle` or `lmtp`, let us execute the **two-step backward LTMLE algorithm** directly in 25 lines of base R so the mechanics of Frame 12 are completely transparent:
+
+```{r manual-ltmle}
+set.seed(123)
+df <- get_data_observed(n = 4000)
+
+manual_ltmle_2step <- function(dat, rule_fn) {
+  d1 <- rule_fn(dat$L1)
+  g1 <- pmin(pmax(fitted(glm(A1 ~ L1, data = dat, family = binomial())), 0.01), 0.99)
+  g2 <- pmin(pmax(fitted(glm(A2 ~ L1 + A1 + L2, data = dat, family = binomial())), 0.01), 0.99)
+
+  # Step 1 (Period t = 2): Fit Q2 with interactions, compute cumulative clever weight H2, fluctuate
+  q2_fit <- glm(Y ~ (L1 + L2) * (A1 + A2), data = dat, family = binomial())
+  d2_obs <- rule_fn(dat$L2)
+  dat_a2 <- transform(dat, A2 = d2_obs)
+
+  Q2_obs <- pmin(pmax(predict(q2_fit, newdata = dat, type = "response"), 1e-4), 1 - 1e-4)
+  Q2_d2  <- pmin(pmax(predict(q2_fit, newdata = dat_a2, type = "response"), 1e-4), 1 - 1e-4)
+
+  g1_d1 <- ifelse(d1 == 1, g1, 1 - g1)
+  g2_d2 <- ifelse(d2_obs == 1, g2, 1 - g2)
+  H2 <- as.numeric(dat$A1 == d1 & dat$A2 == d2_obs) / (g1_d1 * g2_d2)
+
+  eps2 <- coef(suppressWarnings(glm(dat$Y ~ -1 + offset(qlogis(Q2_obs)) + H2, family = binomial())))[1]
+  Q2_star_d2 <- plogis(qlogis(Q2_d2) + eps2 * (1 / (g1_d1 * g2_d2)))
+
+  # Step 2 (Period t = 1): Regress pseudo-outcome Q2_star_d2 on (L1, A1), fluctuate with H1
+  q1_fit <- suppressWarnings(glm(Q2_star_d2 ~ L1 * A1, data = dat, family = quasibinomial()))
+  Q1_obs <- pmin(pmax(predict(q1_fit, newdata = dat, type = "response"), 1e-4), 1 - 1e-4)
+  Q1_d1  <- pmin(pmax(predict(q1_fit, newdata = transform(dat, A1 = d1), type = "response"), 1e-4), 1 - 1e-4)
+
+  H1 <- as.numeric(dat$A1 == d1) / g1_d1
+  eps1 <- coef(suppressWarnings(glm(Q2_star_d2 ~ -1 + offset(qlogis(Q1_obs)) + H1, family = quasibinomial())))[1]
+  Q1_star_d1 <- plogis(qlogis(Q1_d1) + eps1 * (1 / g1_d1))
+
+  mean(Q1_star_d1)
+}
+
+est_man_11  <- manual_ltmle_2step(df, function(L) rep(1, length(L)))
+est_man_00  <- manual_ltmle_2step(df, function(L) rep(0, length(L)))
+est_man_dtr <- manual_ltmle_2step(df, function(L) as.numeric(L < 0))
+
+cat(sprintf("Manual 2-step LTMLE: E[Y^(1,1)] = %.3f | E[Y^(0,0)] = %.3f | E[Y^d] = %.3f\n",
+            est_man_11, est_man_00, est_man_dtr))
+```
+
+---
+
+# Part 3: Estimation with the `ltmle` Package
+
+```{r ltmle-pkg}
+if (has_ltmle) {
+  res_11 <- ltmle::ltmle(
+    df, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"), Ynodes = "Y",
+    abar = c(1, 1), SL.library = sl_lib, SL.cvControl = list(V = 5)
+  )
+  res_00 <- ltmle::ltmle(
+    df, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"), Ynodes = "Y",
+    abar = c(0, 0), SL.library = sl_lib, SL.cvControl = list(V = 5)
+  )
+  d_mat <- cbind(as.numeric(df$L1 < 0), as.numeric(df$L2 < 0))
+  res_d <- ltmle::ltmle(
+    df, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"), Ynodes = "Y",
+    abar = d_mat, SL.library = sl_lib, SL.cvControl = list(V = 5)
+  )
+  res_ate <- ltmle::ltmle(
+    df, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"), Ynodes = "Y",
+    abar = list(c(1, 1), c(0, 0)), SL.library = sl_lib, SL.cvControl = list(V = 5)
+  )
+
+  ltmle_tbl <- data.frame(
+    Estimand = c("E[Y^(1,1)]", "E[Y^(0,0)]", "E[Y^d] (L_t < 0)", "Static ATE"),
+    Oracle_Truth = round(c(truth_11, truth_00, truth_dtr, truth_ate), 3),
+    ltmle_Estimate = round(c(
+      summary(res_11)$treatment$estimate,
+      summary(res_00)$treatment$estimate,
+      summary(res_d)$treatment$estimate,
+      summary(res_ate)$effect.measures$ATE$estimate
+    ), 3)
+  )
+  print(ltmle_tbl, row.names = FALSE)
+} else {
+  cat("Install `ltmle` (`install.packages('ltmle')`) to run Part 3 package wrappers.\n")
+}
+```
+
+---
+
+# Part 4: Policy Estimation with `lmtp`
+
+The `lmtp` package specifies static, dynamic, and modified treatment policies through a single `shift(data, trt)` interface:
+
+```{r lmtp-pkg}
+if (has_lmtp) {
+  policy_dtr <- function(data, trt) {
+    if (trt == "A1") return(as.numeric(data$L1 < 0))
+    if (trt == "A2") return(as.numeric(data$L2 < 0))
+  }
+
+  lmtp_fit <- lmtp::lmtp_tmle(
+    df,
+    trt = c("A1", "A2"),
+    outcome = "Y",
+    time_vary = list(c("L1"), c("L2")),
+    shift = policy_dtr,
+    outcome_type = "binomial",
+    mtp = FALSE,
+    learners_outcome = sl_lib,
+    learners_trt = sl_lib,
+    folds = 5
+  )
+  print(lmtp_fit)
+} else {
+  cat("Install `lmtp` (`install.packages('lmtp')`) to run Part 4 policy wrappers.\n")
+}
+```
+
+# Summary Comparison: `ltmle` vs. `lmtp`
+
+| Capability | `ltmle` | `lmtp` |
+| :--- | :--- | :--- |
+| Static regimes ($\bar{a} = (1, 1)$) | `abar = c(1, 1)` | `shift` returns constants |
+| Deterministic dynamic rules | `abar` $n \times K$ matrix | `shift(data, trt)` (`mtp = FALSE`) |
+| Modified treatment policies (`MTP`) | Unsupported | `mtp = TRUE` + natural-value `shift` |
+| Continuous treatments | Binary discretization required | Native density-ratio support |
+| Marginal structural models | `ltmleMSM()` | Policy grid contrasts |

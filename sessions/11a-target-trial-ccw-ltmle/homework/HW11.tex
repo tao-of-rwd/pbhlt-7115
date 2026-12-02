@@ -1,0 +1,175 @@
+\documentclass[11pt]{amsart}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\geometry{letterpaper, margin=1in}
+
+\title{PBHLT 7115: Causal Methods in Public Health}
+\author{Homework 11: Immortal Time Bias, CCW, and LTMLE}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\noindent\textbf{Data:} \texttt{synth\_Meringe.csv} (200 synthetic lung cancer patients, adapted from Maringe et al., 2020). Starter code is provided in \texttt{HW11\_companion.Rmd}.
+
+\bigskip
+
+\noindent\textbf{Context:} You are evaluating whether surgical resection within 6 months of diagnosis improves 1-year survival in non-small cell lung cancer (NSCLC). Patients coded with \texttt{surgery = 1} had to survive from diagnosis until their operation date (\texttt{timetosurgery}), creating a textbook immortal-time trap.
+
+\bigskip
+
+\noindent\textbf{Variables:}
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Variable} & \textbf{Description} \\
+\midrule
+\texttt{surgery} & 1 = received surgery, 0 = no surgery \\
+\texttt{timetosurgery} & Days from diagnosis to surgery (\texttt{NA} if no surgery) \\
+\texttt{death} & 1 = died within 1-year follow-up, 0 = alive \\
+\texttt{fup\_obs} & Observed follow-up time in days (max 365.24) \\
+\texttt{age} & Age at diagnosis (years) \\
+\texttt{sex} & 1 = male, 2 = female \\
+\texttt{charlson} & Charlson comorbidity index (0, 1, 2) \\
+\texttt{perf} & Performance status (0 = good, 1, 2 = poor) \\
+\texttt{stage} & Cancer stage (1, 2) \\
+\texttt{deprivation} & Area deprivation score (0--1) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ============================================================
+\newpage
+\section{Part 1: The Na\"ive Analysis}
+
+\textbf{1.1} Load the synthetic cohort, clean impossible post-death surgery dates, and inspect crude mortality by observed surgery group.
+
+\begin{verbatim}
+library(survival)
+
+d <- read.csv("synth_Meringe.csv")
+
+# Data cleaning: patients who died before their scheduled surgery
+# date could not have received surgery
+fix <- which(d$surgery == 1 & !is.na(d$timetosurgery) &
+               d$fup_obs < d$timetosurgery)
+d$surgery[fix] <- 0L
+d$timetosurgery[fix] <- NA
+
+table(d$surgery, d$death)
+tapply(d$death, d$surgery, mean)
+\end{verbatim}
+
+\medskip
+Report the 1-year mortality proportions:
+
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+\textbf{Group} & \textbf{1-Year Mortality Proportion} \\
+\midrule
+Surgery     & \underline{\hspace{3cm}} \\
+No surgery  & \underline{\hspace{3cm}} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\bigskip
+
+\textbf{1.2} Fit a na\"ive Cox proportional hazards model for observed surgery.
+
+\begin{verbatim}
+naive_fit <- coxph(Surv(fup_obs, death) ~ surgery, data = d)
+summary(naive_fit)
+\end{verbatim}
+
+\medskip
+Report the na\"ive hazard ratio for surgery: \underline{\hspace{3cm}}
+
+\bigskip
+
+\textbf{1.3} Why is this na\"ive hazard ratio structurally biased even after adjusting for baseline covariates? Identify whether this corresponds to Panel~A (selection bias) or Panel~B (misclassification bias) in Hern\'{a}n et al.\ (2024), and explain the collider path involved.
+
+\vspace{2.5cm}
+
+% ============================================================
+\newpage
+\section{Part 2: Clone-Censor-Weight (CCW)}
+
+Correct for immortal time bias using a 6-month (180-day) grace period for surgical initiation via the \texttt{survivalCCW} workflow.
+
+\bigskip
+
+\textbf{2.1 Prepare.} Ensure integer/character column types expected by \texttt{survivalCCW}.
+
+\begin{verbatim}
+library(survivalCCW)
+
+d$id            <- as.character(seq_len(nrow(d)))
+d$death         <- as.integer(d$death)
+d$surgery       <- as.integer(d$surgery)
+d$sex           <- as.integer(d$sex)
+d$charlson      <- as.integer(d$charlson)
+d$perf          <- as.integer(d$perf)
+d$stage         <- as.integer(d$stage)
+d$timetosurgery <- as.integer(d$timetosurgery)
+\end{verbatim}
+
+\medskip
+
+\textbf{2.2 Clone.} Duplicate every eligible patient at $t_0 = 0$ with a 180-day grace window (\texttt{ced\_window = 180}).
+
+\begin{verbatim}
+clones <- create_clones(
+  df               = d,
+  id               = "id",
+  event            = "death",
+  time_to_event    = "fup_obs",
+  exposure         = "surgery",
+  time_to_exposure = "timetosurgery",
+  ced_window       = 180
+)
+\end{verbatim}
+
+How many rows does \texttt{clones} contain? \underline{\hspace{2.5cm}}
+
+\bigskip
+
+\textbf{2.3 Cast to counting-process format.} Expand cloned records to start-stop intervals so artificial censoring occurs at the exact deviation time.
+
+\begin{verbatim}
+clones_long <- cast_clones_to_long(clones)
+head(clones_long)
+\end{verbatim}
+
+How many person-interval rows does \texttt{clones\_long} contain? \underline{\hspace{2.5cm}}
+
+\bigskip
+
+\textbf{2.4 Weight and Estimate.} Compute IPCW weights and fit the weighted Cox model clustered on \texttt{id}.
+
+\begin{verbatim}
+ccw_covs <- c("age", "sex", "perf", "stage", "deprivation", "charlson")
+clones_weighted <- generate_ccw(clones_long, predvars = ccw_covs)
+
+ccw_model <- coxph(
+  Surv(t_start, t_stop, outcome) ~ clone,
+  data    = clones_weighted,
+  weights = weight_cox,
+  cluster = id
+)
+summary(ccw_model)
+\end{verbatim}
+
+\medskip
+Report the CCW-adjusted hazard ratio and robust 95\% CI: \underline{\hspace{4.5cm}}
+
+\bigskip
+
+\textbf{2.5 Conceptual Synthesis.} Explain in 3--5 sentences: (a) how baseline cloning and protocol censoring remove immortal time, (b) what bias IPCW corrects after censoring, and (c) what additional statistical protection \texttt{LTMLE} provides over CCW when estimating the same 1-year survival contrast.
+
+\end{document}

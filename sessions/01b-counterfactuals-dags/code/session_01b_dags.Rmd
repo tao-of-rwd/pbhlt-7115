@@ -1,0 +1,215 @@
+---
+title: "Counterfactuals, DAGs, and Adjustment Sets in Base R"
+subtitle: "PBHLT 7115: Session 01b"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 7.5, fig.height = 4.8)
+
+library(dagitty)
+library(ggdag)
+library(dplyr)
+library(tibble)
+library(ggplot2)
+library(broom)
+library(knitr)
+
+scm_candidates <- c(
+  "../../../course/shared-sim/base_r_scm.R",
+  "course/shared-sim/base_r_scm.R"
+)
+scm_path <- scm_candidates[file.exists(scm_candidates)][1]
+if (is.na(scm_path)) {
+  stop("Cannot locate course/shared-sim/base_r_scm.R")
+}
+source(scm_path)
+
+theme_set(theme_minimal(base_size = 12))
+set.seed(7115)
+```
+
+# Part 1: Drawing and Querying DAGs with `dagitty` and `ggdag`
+
+Directed Acyclic Graphs encode qualitative domain assumptions about which variables directly affect others. Once we commit to a graph, `dagitty` applies graphical criteria algorithmically to list open backdoor paths and minimally sufficient adjustment sets.
+
+## 1.1 Confounding Fork ($A \leftarrow L \rightarrow Y$)
+
+```{r simple-fork}
+fork_dag <- dagify(
+  Y ~ A + L,
+  A ~ L,
+  exposure = "A",
+  outcome = "Y",
+  coords = list(
+    x = c(A = 1, L = 2, Y = 3),
+    y = c(A = 0, L = 1, Y = 0)
+  )
+)
+
+ggdag(fork_dag, text = FALSE) +
+  geom_dag_point(shape = 21, size = 14, fill = "#0891b2", color = "#0a1628") +
+  geom_dag_text(color = "white", size = 4) +
+  theme_dag() +
+  labs(title = "Confounding Fork: L Causes Both A and Y")
+
+adjustmentSets(fork_dag, exposure = "A", outcome = "Y", type = "minimal")
+```
+
+To identify the total causal effect of $A$ on $Y$, we must condition on $L$ to block the non-causal backdoor path $A \leftarrow L \rightarrow Y$.
+
+## 1.2 Selection Collider ($A \rightarrow C \leftarrow Y$)
+
+```{r collider-dag}
+collider_dag <- dagify(
+  C ~ A + Y,
+  exposure = "A",
+  outcome = "Y",
+  coords = list(
+    x = c(A = 1, C = 2, Y = 3),
+    y = c(A = 1, C = 0, Y = 1)
+  )
+)
+
+ggdag(collider_dag, text = FALSE) +
+  geom_dag_point(shape = 21, size = 14, fill = "#950606", color = "#0a1628") +
+  geom_dag_text(color = "white", size = 4) +
+  theme_dag() +
+  labs(title = "Collider Structure: C Is a Common Effect of A and Y")
+
+adjustmentSets(collider_dag, exposure = "A", outcome = "Y", type = "minimal")
+```
+
+Here `adjustmentSets()` returns `{}` (the empty set). The path $A \rightarrow C \leftarrow Y$ is already blocked at the collider $C$. Conditioning on $C$ (or restricting the analysis to $C = 1$, such as hospitalized patients only) opens a spurious association between $A$ and $Y$.
+
+## 1.3 Multi-Path Clinical Graph (Confounders, Mediator, and Collider Together)
+
+```{r multi-path-dag}
+clinical_dag <- dagify(
+  Y ~ A + W2 + M,
+  A ~ W1 + W2,
+  M ~ A + W1,
+  S ~ A + Y,
+  exposure = "A",
+  outcome = "Y",
+  labels = c(
+    A = "Treatment (A)",
+    Y = "Outcome (Y)",
+    W1 = "History (W1)",
+    W2 = "Severity (W2)",
+    M = "Mediator (M)",
+    S = "Selection Collider (S)"
+  ),
+  coords = list(
+    x = c(W1 = 0.5, A = 1.0, W2 = 2.0, M = 2.5, S = 2.5, Y = 4.0),
+    y = c(W1 = 1.0, A = 0.0, W2 = 1.3, M = -0.3, S = -1.1, Y = 0.0)
+  )
+)
+
+ggdag_adjustment_set(clinical_dag, exposure = "A", outcome = "Y") +
+  theme_dag() +
+  labs(title = "Minimally Sufficient Adjustment Sets for Total Effect of A on Y")
+
+paths_info <- paths(clinical_dag, from = "A", to = "Y")
+tibble(Path = paths_info$paths, Open_Unadjusted = paths_info$open) %>%
+  kable(caption = "All Paths Between A and Y Before Conditioning")
+
+min_sets <- adjustmentSets(clinical_dag, exposure = "A", outcome = "Y", type = "minimal")
+tibble(
+  Set_ID = seq_along(min_sets),
+  Variables = vapply(min_sets, function(x) paste(x, collapse = ", "), character(1))
+) %>%
+  kable(caption = "Minimal Sufficient Adjustment Sets Returned by DAGitty")
+```
+
+Notice why `M` and `S` are excluded from every minimal sufficient adjustment set for the total effect:
+
+- Conditioning on `M` blocks the causal pathway $A \rightarrow M \rightarrow Y$ (overadjustment).
+- Conditioning on `S` opens the non-causal collider path $A \rightarrow S \leftarrow Y$ (selection bias).
+
+# Part 2: Ladder Rung 1 vs. Rung 2 on a Public-Health Surveillance DAG
+
+Consider a state immunization dashboard tracking county-level school outreach campaigns (`Outreach`), seasonal viral circulation (`Season`), parent clinic visits (`VaxUptake`), and pediatric emergency visits (`EDVisits`).
+
+```{r surveillance-dag}
+surv_dag <- dagify(
+  Outreach ~ Season,
+  VaxUptake ~ Outreach + Season,
+  EDVisits ~ VaxUptake + Season,
+  exposure = "VaxUptake",
+  outcome = "EDVisits",
+  coords = list(
+    x = c(Season = 2, Outreach = 1, VaxUptake = 1.5, EDVisits = 3.2),
+    y = c(Season = 1.2, Outreach = 0.2, VaxUptake = 0, EDVisits = 0)
+  )
+)
+
+adjustmentSets(surv_dag, exposure = "VaxUptake", outcome = "EDVisits", type = "minimal")
+```
+
+- **Rung 1 ($P(\text{EDVisits} \mid \text{VaxUptake})$):** Leaves `Season` unadjusted; high vaccine uptake weeks co-occur with high ED visit weeks.
+- **Rung 2 ($P(\text{EDVisits} \mid do(\text{VaxUptake}))$):** Blocks the backdoor path through `Season` so the protective effect of immunization is isolated from seasonal viral surges.
+
+# Part 3: Verifying DAG Implications with Base-R Structural Equations
+
+Using `simulate_three_structures()` from `course/shared-sim/base_r_scm.R`, we generate $n = 5{,}000$ synthetic observations for a confounding fork (true ATE $= 2.0$), a mediation chain (true total ATE $= 2.8$, direct effect $= 1.0$), and a pure collider (true ATE $= 0.0$) to confirm every graphical prediction numerically.
+
+```{r verify-simulations}
+tri <- simulate_three_structures(n = 5000L, seed = 7115L)
+
+verification_tbl <- bind_rows(
+  tibble(
+    Structure = "1. Fork (L -> A, L -> Y, A -> Y)",
+    Model = c("Naive: Y ~ A", "Adjusted: Y ~ A + L"),
+    Oracle_Target = 2.0,
+    Estimate = c(
+      coef(lm(Y ~ A, data = tri$fork))[["A"]],
+      coef(lm(Y ~ A + L, data = tri$fork))[["A"]]
+    )
+  ),
+  tibble(
+    Structure = "2. Chain (A -> M -> Y + direct A -> Y)",
+    Model = c("Total Effect: Y ~ A", "Overadjusted on Mediator: Y ~ A + M"),
+    Oracle_Target = c(2.8, 2.8),
+    Estimate = c(
+      coef(lm(Y ~ A, data = tri$chain))[["A"]],
+      coef(lm(Y ~ A + M, data = tri$chain))[["A"]]
+    )
+  ),
+  tibble(
+    Structure = "3. Collider (A -> C <- Y, no A -> Y)",
+    Model = c("Unadjusted: Y ~ A", "Conditioned on Collider: Y ~ A + C"),
+    Oracle_Target = 0.0,
+    Estimate = c(
+      coef(lm(Y ~ A, data = tri$collider))[["A"]],
+      coef(lm(Y ~ A + C, data = tri$collider))[["A"]]
+    )
+  )
+) %>%
+  mutate(Bias = Estimate - Oracle_Target)
+
+kable(
+  verification_tbl,
+  digits = 3,
+  caption = "Simulated Verification of DAG Adjustment Rules in Base R (n = 5,000)"
+)
+```
+
+```{r fork-density-plot}
+ggplot(tri$fork, aes(x = L, fill = factor(A, labels = c("Untreated (A=0)", "Treated (A=1)")))) +
+  geom_density(alpha = 0.55) +
+  scale_fill_manual(values = c("#0891b2", "#e07020")) +
+  labs(
+    title = "Confounder Imbalance in the Simulated Fork",
+    subtitle = "Treated units have higher baseline L, biasing the unadjusted comparison upward",
+    x = "Confounder L",
+    y = "Density",
+    fill = "Arm"
+  )
+```

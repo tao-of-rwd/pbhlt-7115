@@ -1,0 +1,104 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath, amssymb, booktabs, enumitem, xcolor, graphicx, fancyhdr, hyperref}
+
+\pagestyle{fancy}
+\setlength{\headheight}{15pt}
+\fancyhead[L]{\IfFileExists{../slides/images/U_Logo.png}{\includegraphics[height=0.35cm]{../slides/images/U_Logo.png}\hspace{0.2cm}}{}\small PBHLT 7115}
+\fancyhead[R]{\small Session 15a Study Guide (\texttt{CP6})}
+\fancyfoot[C]{\thepage}
+
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{didpurple}{RGB}{120, 60, 150}
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+
+\title{Study Guide: Session 15a \\ \Large Right Data, Clever Identifiability, and the Unit of Analysis}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\section{Why Unit of Analysis Dictates the Method}
+
+When evaluating state laws (such as repealing non-medical kindergarten vaccine exemptions), millions of children enroll each fall, yet \textbf{policy is assigned at the state-year level} ($N \approx 50$ states, with $G_1 = 4$ full repealers: CA 2016, NY 2019, CT 2021, ME 2021).
+
+\begin{center}
+\small
+\begin{tabular}{p{3.0cm}p{5.5cm}p{5.5cm}}
+\toprule
+\textbf{Dimension} & \textbf{Individual RWE (TMLE / LTMLE)} & \textbf{State Policy Panel (Econ Quasi-Exp.)} \\
+\midrule
+Effective sample size & Large $n$ independent patients ($10^3$--$10^6$) & Small $N \approx 50$ clusters ($G_1 = 4$ treated) \\
+SUTVA / Interference & Violated individually under herd immunity & Contained inside state-cohort aggregate \\
+Unmeasured $U_s$ & Biases cross-sectional adjustment & Time-invariant $U_s$ differenced out over $T$ \\
+Positivity $g(W)$ & Smooth overlap across rich patient $W_i$ & Propensity $P(A_s=1 \mid W_s)$ collapses ($\mathrm{ESS}=2.89$) \\
+Primary credibility & Doubly robust $Q_n, g_n$ + E-value & Pre-trends, negative controls, permutation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Right Data First: Four Surveillance Hygiene Checks (Step 3)}
+
+Using Yale \textbf{PopHIVE} (\texttt{DOI: 10.5281/zenodo.17345935}, CDC SchoolVaxView 2009--2025):
+\begin{enumerate}[nosep]
+  \item \textbf{Unpack aggregate numerators (``Squeezing the Balloon''):} Default \texttt{full\_exempt} combines medical and non-medical exemptions. Repealing personal exemptions quadrupled empirical medical exemptions in CA ($0.2\% \to 0.8\%$ prior to SB 276) and tripled them in ME ($0.5\% \to 1.5\%$), whereas strict NY review kept medical exemptions flat ($0.1\%$). County files report non-medical exemptions only and must stay separate from state totals.
+  \item \textbf{Explicit reshape keys:} Stratum-specific metadata (\texttt{percent\_surveyed} populated only on \texttt{full\_exempt}) silently splits \texttt{pivot\_wider()} rows unless \texttt{id\_cols = c(geography, year, N)} is locked.
+  \item \textbf{String codes \& survey design:} Raw immunization extracts carry \texttt{"NReq"} strings and combine full school censuses ($100\%$) with cluster samples (\texttt{percent\_surveyed} $< 35\%$).
+  \item \textbf{Statutory enactment vs.\ cohort eligibility:} CT HB 6423 passed April 2021 while grandfathering pre-K enrollees in 2021--22; full kindergarten impact arrived in 2022--23.
+\end{enumerate}
+
+\section{Key Estimands and Identification Strategies (Steps 4 to 7)}
+
+\subsection*{1. Staggered Cohort Event Study (Sun \& Abraham 2021) + Fisher Permutation}
+Interaction-weighted event studies (\texttt{fixest::sunab}) estimate clean cohort-by-relative-time effects $\delta_{g,k}$ relative to $k = -1$ strictly against never-repealed donor states ($g = \infty$), avoiding Goodman-Bacon negative weights:
+\[
+Y_{st} = \alpha_s + \lambda_t + \sum_{g \in \mathcal{G}} \sum_{k \neq -1} \delta_{g,k} \, \mathbb{I}(G_s = g) \cdot \mathbb{I}(t - g = k) + \varepsilon_{st}
+\]
+With few treated clusters ($G_1 = 4$), pair clustered SEs with \textbf{exact Fisher randomization (placebo-in-space) inference}: permute repeal dates across donor states and compare $\hat{\tau}_{\text{obs}}$ to the exact permutation distribution.
+
+\subsection*{2. Within-Cohort Negative-Control Outcome / Triple-Difference (DDD)}
+Washington's \texttt{HB 1638} (2019) repealed personal exemptions \textit{exclusively for MMR}, leaving DTaP exemptions legal in the \textit{same} kindergartners. Differencing MMR ($v=1$) against DTaP ($v=0$) within state-year absorbs COVID closures, survey shifts, and general hesitancy shocks ($\alpha_{st}$):
+\[
+Y_{svt} = \alpha_{st} + \gamma_{sv} + \theta_{vt} + \tau_{\text{DDD}} \, \big(\text{WA}_s \times \text{Post2019}_t \times \text{MMR}_v\big) + \varepsilon_{svt}
+\]
+
+\section{PopHIVE MCP, Checkpoint 6 (\texttt{CP6}), and Reproducible R Workflow}
+
+\noindent\textbf{Zero-Key MCP Connection} (\url{https://www.pophive.org/ai-access}) \& \textbf{Causal Navigator} (\url{https://navigator.tao-rwd.com}):
+\begin{itemize}[nosep, leftmargin=1.4em]
+  \item \footnotesize \textbf{PopHIVE MCP:} \texttt{https://mcp.pophive.org/mcp} \quad \textbar{} \quad \textbf{Navigator MCP:} \texttt{https://api.tao-rwd.com/api/copilot/mcp}
+  \item \footnotesize \textbf{Checkpoint 6 (\texttt{CP6}):} Complete Steps 1 to 8 in Causal Navigator, contrasting panel designs vs.\ individual estimators and recording data provenance (\texttt{DOI: 10.5281/zenodo.17345935}) for Week 16 IMRAD briefings.
+\end{itemize}
+
+\vspace{-0.15cm}
+\footnotesize
+\begin{verbatim}
+library(nanoparquet); library(dplyr); library(tidyr); library(fixest)
+
+# 1. Pull harmonized PopHIVE Parquet directly
+u <- paste0("https://raw.githubusercontent.com/PopHIVE/Ingest/main/data/",
+            "bundle_childhood_immunizations/dist/schoolvaxview_exemptions.parquet")
+download.file(u, tf <- tempfile(fileext = ".parquet"), mode = "wb", quiet = TRUE)
+ex <- read_parquet(tf) |>
+  mutate(year = as.integer(substr(as.character(time), 1, 4))) |>
+  filter(geography != "00") |>
+  pivot_wider(id_cols = c(geography, year, N), names_from = vax,
+              values_from = value, values_fn = first)
+
+# 2. Staggered Sun-Abraham event study (clean donor pool, cohort = 10000 for never)
+m_sa <- feols(full_exempt ~ sunab(cohort, year) | geography + year,
+              data = repeal_panel, cluster = ~geography)
+summary(m_sa, agg = "att")
+
+# 3. Saturated Triple-Difference (WA x Post2019 x MMR vs. DTaP negative control)
+m_ddd <- feols(val ~ is_wa:post19:is_mmr | state^year + state^vax + vax^year,
+               data = wa_ddd_panel, cluster = ~state)
+\end{verbatim}
+\normalsize
+\vspace{-0.2cm}
+\noindent{\footnotesize \textit{Attribution:} CDC SchoolVaxView via PopHIVE, Yale SPH (\texttt{DOI: 10.5281/zenodo.17345935}).}
+
+\end{document}

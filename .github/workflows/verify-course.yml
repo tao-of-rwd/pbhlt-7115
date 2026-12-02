@@ -1,0 +1,21 @@
+name: Verify Public Course Repository
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  public-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        run: python -m unittest discover -s tools/tests -v
+      - name: Run public-readiness privacy and manifest gate
+        run: python tools/validate_public_repo.py --require-manifest
+      - name: Verify curriculum sync with index.html and brand exporter
+        run: python tools/sync_brand_manifest.py --check

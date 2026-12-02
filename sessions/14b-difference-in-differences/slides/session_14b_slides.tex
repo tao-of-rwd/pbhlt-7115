@@ -1,0 +1,589 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+
+% Topic-specific colors
+\definecolor{didpurple}{RGB}{120, 60, 150}
+\definecolor{expansionblue}{RGB}{30, 100, 180}
+\definecolor{controlred}{RGB}{190, 60, 60}
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{rddred}{RGB}{190, 0, 0}
+\definecolor{cutoffgold}{RGB}{218, 165, 32}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+\title{Difference-in-Differences and Staggered Rollouts}
+\subtitle{Comparing changes across groups, event studies, and forbidden comparisons}
+\author{PBHLT 7115 $\cdot$ Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% TITLE SLIDE
+% ============================================================
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% CONTEXT
+% ============================================================
+
+\begin{frame}{From Cutoffs to Group-by-Time Panels}
+
+Session 14a examined two designs built around \textbf{cutoffs}:
+\begin{itemize}
+\setlength{\itemsep}{4pt}
+  \item \textcolor{itsblue}{\textbf{ITS}}: a single series interrupted at calendar time $t^*$
+  \item \textcolor{rddred}{\textbf{RDD}}: contemporaneous individuals split at score threshold $X_i = c$
+\end{itemize}
+
+\vspace{0.3cm}
+
+Today we examine \textcolor{didpurple}{\textbf{Difference-in-Differences (DiD)}} along Roadmap Steps 3 to 6:
+\begin{itemize}
+\setlength{\itemsep}{4pt}
+  \item Whole jurisdictions adopt a policy on a calendar date without an individual score cutoff
+  \item Untreated jurisdictions provide a contemporaneous comparison trajectory
+  \item Staggered adoption dates introduce hidden weighting traps in standard two-way fixed effects
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% PART 1: 2x2 DIFFERENCE-IN-DIFFERENCES
+% ============================================================
+
+\section{The $2 \times 2$ Difference-in-Differences Framework}
+
+\begin{frame}{Motivating Policy: ACA Medicaid Expansion Cohorts}
+  \begin{figure}
+    \centering
+    \includegraphics[width=0.86\linewidth]{images/aca_expansion_cohorts.png}
+  \end{figure}
+  {\scriptsize\color{confoundergray} Simulated state-panel benchmark calibrated to U.S.\ Census SAHIE uninsured trajectories across 2014 expanders, 2015--2019 late expanders, and non-expansion states.}
+\end{frame}
+
+\begin{frame}{State Panel Structure: Census SAHIE (2010 to 2019)}
+
+In January 2014, the Affordable Care Act enabled states to expand Medicaid eligibility to low-income adults up to $138\%$ of the federal poverty level.
+
+\vspace{0.4cm}
+
+\begin{itemize}
+\setlength{\itemsep}{7pt}
+  \item \textcolor{expansionblue}{\textbf{2014 Expansion group ($G = 1$):}} 26 states adopting on January 1, 2014
+  \item \textcolor{controlred}{\textbf{Never-expanded group ($G = 0$):}} 17 states remaining unexpanded through 2019
+  \item \textbf{Late expanders:} 7 states adopting between 2015 and 2019 (analyzed in Part 3)
+  \item \textbf{Outcome ($Y_{st}$):} State adult uninsured percentage (U.S. Census SAHIE)
+  \item \textbf{Unit of analysis:} State-year panel ($s = 1,\dots,S$, $t = 2010,\dots,2019$)
+\end{itemize}
+
+\end{frame}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Why compare changes across groups rather than levels?}}
+
+\vspace{0.4cm}
+{\color{confoundergray} Subtracting twice removes baseline state differences and national shocks.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{The $2 \times 2$ Difference-in-Differences Table}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95]
+  % Grid
+  \draw[thick] (0,0) rectangle (9,3.6);
+  \draw[thick] (0,1.8) -- (9,1.8);
+  \draw[thick] (0,2.8) -- (9,2.8);
+  \draw[thick] (3.2,0) -- (3.2,3.6);
+  \draw[thick] (6.1,0) -- (6.1,3.6);
+  % Headers
+  \node[font=\small\bfseries] at (1.6,3.2) {State Group};
+  \node[font=\small\bfseries] at (4.65,3.2) {Pre (2010--2013)};
+  \node[font=\small\bfseries] at (7.55,3.2) {Post (2014--2019)};
+  % Row labels
+  \node[expansionblue, font=\small\bfseries] at (1.6,2.3) {Expansion ($T$)};
+  \node[controlred, font=\small\bfseries] at (1.6,0.9) {Non-Expansion ($C$)};
+  % Cells
+  \node at (4.65,2.3) {$\bar{Y}_{T,\mathrm{pre}}$};
+  \node at (7.55,2.3) {$\bar{Y}_{T,\mathrm{post}}$};
+  \node at (4.65,0.9) {$\bar{Y}_{C,\mathrm{pre}}$};
+  \node at (7.55,0.9) {$\bar{Y}_{C,\mathrm{post}}$};
+  % Braces
+  \draw[decorate, decoration={brace, amplitude=4pt}, thick, didpurple]
+    (9.25,2.65) -- (9.25,1.95);
+  \node[didpurple, font=\small, right] at (9.45,2.3) {$\Delta_T = \bar{Y}_{T,\mathrm{post}} - \bar{Y}_{T,\mathrm{pre}}$};
+  \draw[decorate, decoration={brace, amplitude=4pt}, thick, didpurple]
+    (9.25,1.25) -- (9.25,0.55);
+  \node[didpurple, font=\small, right] at (9.45,0.9) {$\Delta_C = \bar{Y}_{C,\mathrm{post}} - \bar{Y}_{C,\mathrm{pre}}$};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2cm}
+
+\[
+\hat{\tau}_{\mathrm{DiD}} = \Delta_T - \Delta_C = (\bar{Y}_{T,\mathrm{post}} - \bar{Y}_{T,\mathrm{pre}}) - (\bar{Y}_{C,\mathrm{post}} - \bar{Y}_{C,\mathrm{pre}})
+\]
+
+\end{frame}
+
+\begin{frame}{What Double Differencing Eliminates}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, thick, rounded corners, minimum width=3.2cm, minimum height=1.5cm, align=center, font=\small},
+  >=Stealth
+]
+  \node[box, fill=controlred!10] (raw) at (0,0) {\textbf{Cross-Section Post}\\$\bar{Y}_{T,\mathrm{post}} - \bar{Y}_{C,\mathrm{post}}$\\Biased by baseline\\state differences};
+  \node[box, fill=expansionblue!10] (pre) at (4.8,0) {\textbf{Treated Pre-Post}\\$\bar{Y}_{T,\mathrm{post}} - \bar{Y}_{T,\mathrm{pre}}$\\Biased by national\\economic recovery};
+  \node[box, fill=didpurple!10] (did) at (9.6,0) {\textbf{Double Difference}\\$\Delta_T - \Delta_C$\\Eliminates both\\additive biases};
+  \draw[->, thick] (raw) -- (pre) node[midway, above, font=\scriptsize\bfseries] {Subtract pre};
+  \draw[->, thick] (pre) -- (did) node[midway, above, font=\scriptsize\bfseries] {Subtract $\Delta_C$};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.4cm}
+
+Double differencing cancels two distinct confounding sources:
+\begin{itemize}
+\setlength{\itemsep}{4pt}
+  \item \textbf{Time-invariant state differences:} historical demographics, baseline coverage, labor structure
+  \item \textbf{Common calendar shocks:} ACA Marketplace rollout and macroeconomic recovery hitting all states
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Target Causal Estimand: ATT (Roadmap Step 1 \& Step 5)}
+
+DiD targets the \textbf{Average Treatment Effect on the Treated ($\mathrm{ATT}$)} in the post-policy period:
+\[
+\tau_{\mathrm{ATT}} = E\big[Y_{s,1}(1) - Y_{s,1}(0) \;\big|\; G_s = 1\big]
+\]
+
+\vspace{0.2cm}
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item $E[Y_{s,1}(1) \mid G_s = 1]$ is directly observed in post-2014 expansion states
+  \item $E[Y_{s,1}(0) \mid G_s = 1]$ is the \textbf{unobserved counterfactual} post-2014 uninsured rate had expansion states remained unexpanded
+  \item Under \textbf{parallel trends}, the untreated states' change supplies the missing counterfactual drift:
+\end{itemize}
+\[
+E\big[Y_{s,1}(0) - Y_{s,0}(0) \;\big|\; G_s = 1\big] = E\big[Y_{s,1}(0) - Y_{s,0}(0) \;\big|\; G_s = 0\big]
+\]
+
+\end{frame}
+
+\begin{frame}{Visualizing the Counterfactual Trajectory}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.82]
+  % Axes
+  \draw[->, thick] (0,0) -- (10,0) node[right] {\small Year};
+  \draw[->, thick] (0,0) -- (0,5.3) node[above] {\small Uninsured \%};
+  % Pre-period: parallel lines
+  \draw[controlred, very thick] (1,4.2) -- (4,3.7);
+  \draw[expansionblue, very thick] (1,3.1) -- (4,2.6);
+  % Post-period
+  \draw[controlred, very thick] (4,3.7) -- (8.2,3.0);
+  \draw[expansionblue, very thick] (4,2.6) -- (8.2,1.1);
+  % Counterfactual (dashed)
+  \draw[expansionblue, thick, dashed] (4,2.6) -- (8.2,1.9);
+  % Policy line
+  \draw[cutoffgold, line width=2pt, dashed] (4,-0.2) -- (4,5.0);
+  \node[cutoffgold, font=\small\bfseries] at (4,5.25) {2014 Expansion};
+  % ATT gap
+  \draw[<->, didpurple, very thick] (7.5,2.02) -- (7.5,1.22);
+  \node[didpurple, font=\small\bfseries, right] at (7.65,1.62) {$\tau_{\mathrm{ATT}}$};
+  % Legend
+  \draw[controlred, very thick] (6.1,4.8) -- (6.9,4.8); \node[right, font=\small] at (6.9,4.8) {Non-Expansion ($G=0$)};
+  \draw[expansionblue, very thick] (6.1,4.3) -- (6.9,4.3); \node[right, font=\small] at (6.9,4.3) {Expansion ($G=1$)};
+  \draw[expansionblue, thick, dashed] (6.1,3.8) -- (6.9,3.8); \node[right, font=\small] at (6.9,3.8) {Untreated Counterfactual};
+\end{tikzpicture}
+\end{center}
+
+{\small Parallel trends allows baseline levels to differ freely while requiring equal counterfactual slopes.}
+
+\end{frame}
+
+\begin{frame}{Connecting the $2 \times 2$ Table to Interaction Regression}
+
+In a balanced two-group panel, OLS with an interaction recovers the exact $2 \times 2$ contrast:
+\[
+Y_{st} = \alpha + \beta_1 \, \mathrm{Post}_t + \beta_2 \, \mathrm{Expansion}_s + \beta_3 \, (\mathrm{Post}_t \times \mathrm{Expansion}_s) + \varepsilon_{st}
+\]
+
+\vspace{0.2cm}
+
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Cell Mapping} & \textbf{Substantive Meaning} \\
+\midrule
+$\alpha$ & $\bar{Y}_{C,\mathrm{pre}}$ & Baseline mean in non-expansion states \\
+$\beta_1$ & $\bar{Y}_{C,\mathrm{post}} - \bar{Y}_{C,\mathrm{pre}}$ & Secular shift shared by control states \\
+$\beta_2$ & $\bar{Y}_{T,\mathrm{pre}} - \bar{Y}_{C,\mathrm{pre}}$ & Pre-2014 level gap between state groups \\
+$\beta_3$ & $\Delta_T - \Delta_C$ & \textbf{Difference-in-Differences ATT estimate} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Two-Way Fixed Effects and Clustered Inference}
+
+With multi-year state panels, we absorb state intercepts $\alpha_s$ and year shocks $\gamma_t$ via \textbf{Two-Way Fixed Effects (TWFE)}:
+\[
+Y_{st} = \alpha_s + \gamma_t + \beta_3 \, D_{st} + \varepsilon_{st}, \qquad D_{st} = \mathrm{Post}_t \times \mathrm{Expansion}_s
+\]
+
+\vspace{0.3cm}
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item In a single-adoption-date $2 \times 2$ panel, $\hat{\beta}_3$ from TWFE equals the interaction OLS coefficient identically
+  \item State outcomes correlate across years within the same state (Bertrand, Duflo, and Mullainathan, 2004)
+  \item Always cluster standard errors at the \textbf{policy-assignment unit} (\texttt{cluster = \textasciitilde{}state\_fips} in \texttt{fixest::feols})
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Census SAHIE Result: 2014 Expansion vs.\ Never-Expanded}
+
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\begin{tikzpicture}[scale=0.68]
+  \draw[->, thick] (0,0) -- (8.6,0) node[right] {\scriptsize Year};
+  \draw[->, thick] (0,0) -- (0,4.8) node[above] {\scriptsize Uninsured \%};
+  \foreach \x/\l in {0.5/2010, 2.2/2012, 3.9/2014, 5.6/2016, 7.3/2018} {
+    \node[below, font=\tiny] at (\x,-0.1) {\l};
+  }
+  \draw[controlred, very thick] (0.5,4.2) -- (1.35,4.1) -- (2.2,4.0) -- (3.05,3.9) -- (3.9,3.2) -- (4.75,2.8) -- (5.6,2.6) -- (6.45,2.6) -- (7.3,2.7) -- (8.0,2.8);
+  \draw[expansionblue, very thick] (0.5,3.4) -- (1.35,3.3) -- (2.2,3.2) -- (3.05,3.1) -- (3.9,2.0) -- (4.75,1.5) -- (5.6,1.3) -- (6.45,1.3) -- (7.3,1.35) -- (8.0,1.4);
+  \draw[cutoffgold, thick, dashed] (3.48,0) -- (3.48,4.6);
+  \node[cutoffgold, font=\tiny\bfseries] at (3.48,4.8) {2014};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.44\textwidth}
+\textbf{Empirical Census SAHIE summary} (\texttt{session\_14b\_did.Rmd}):
+\vspace{0.2cm}
+\begin{itemize}
+\setlength{\itemsep}{5pt}
+  \item Pre-2014 trajectories move nearly in lockstep across both state groups
+  \item In 2014, both groups drop as ACA exchanges open, and expansion states drop substantially further
+  \item Double differencing isolates the extra Medicaid-specific reduction
+\end{itemize}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+% ============================================================
+% PART 2: PARALLEL TRENDS, SCALE, AND EVENT STUDIES
+% ============================================================
+
+\section{Scrutinizing Parallel Trends and Event Studies}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Parallel pre-trends are informative, yet post-policy counterfactuals remain unseen.}}
+
+\vspace{0.4cm}
+{\color{confoundergray} Probing parallel trends, functional form, and dynamic effects.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Parallel vs.\ Diverging Pre-Trends}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{outcomegreen}{Parallel Pre-Trends}}
+
+\vspace{0.15cm}
+\begin{tikzpicture}[scale=0.55]
+  \draw[->, thick] (0,0) -- (6,0);
+  \draw[->, thick] (0,0) -- (0,3.8);
+  \draw[controlred, very thick] (0.5,3.1) -- (3.2,2.6);
+  \draw[expansionblue, very thick] (0.5,2.0) -- (3.2,1.5);
+  \draw[cutoffgold, thick, dashed] (3.2,0) -- (3.2,3.5);
+\end{tikzpicture}
+
+Pre-policy slopes match closely, lending credibility to counterfactual trend stability.
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{\textcolor{uteahred}{Diverging Pre-Trends}}
+
+\vspace{0.15cm}
+\begin{tikzpicture}[scale=0.55]
+  \draw[->, thick] (0,0) -- (6,0);
+  \draw[->, thick] (0,0) -- (0,3.8);
+  \draw[controlred, very thick] (0.5,3.1) -- (3.2,2.9);
+  \draw[expansionblue, very thick] (0.5,2.8) -- (3.2,1.4);
+  \draw[cutoffgold, thick, dashed] (3.2,0) -- (3.2,3.5);
+\end{tikzpicture}
+
+Treated states were already falling faster prior to 2014; naive DiD conflates pre-existing drift with policy impact.
+\end{column}
+\end{columns}
+
+\vspace{0.35cm}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small Pre-trend checks assess pre-treatment trajectory alignment; post-treatment shocks coinciding with adoption can still violate Step 4 exchangeability of changes.}}
+
+\end{frame}
+
+\begin{frame}{Scale Dependence and Anticipation (Step 4)}
+
+Two subtler identification checks belong in every Causal Navigator Step 4 audit:
+
+\vspace{0.3cm}
+
+\begin{enumerate}
+\setlength{\itemsep}{8pt}
+  \item \textbf{Functional-form scale dependence (Roth et al., 2023):}
+    \begin{itemize}
+      \item {\small Parallel trends in \textbf{percentage points} ($Y$) generally cannot hold simultaneously with parallel trends in \textbf{log rates} ($\log Y$) when baseline levels differ substantially across groups}
+      \item {\small Inspect whether treated and control baseline distributions sit in comparable ranges}
+    \end{itemize}
+  \item \textbf{No anticipation (Ashenfelter's dip):}
+    \begin{itemize}
+      \item {\small If hospitals, clinics, or households alter enrollment in $t = -1$ after legislation passes, normalizing to $t = -1$ biases post-policy estimates}
+    \end{itemize}
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Dynamic Event-Study Specification}
+
+Replace the single $\mathrm{Post}_t$ indicator with relative-year leads and lags around policy year $G_s = 2014$ (normalizing $k = -1$ to zero):
+\[
+Y_{st} = \alpha_s + \gamma_t + \sum_{k \neq -1} \delta_k \, \mathbf{1}[t - 2014 = k] \cdot \mathrm{Expansion}_s + \varepsilon_{st}
+\]
+
+\vspace{0.25cm}
+\begin{itemize}
+\setlength{\itemsep}{5pt}
+  \item \textbf{Pre-policy leads ($k \le -2$):} placebo falsification checks; near-zero estimates support pre-trend alignment
+  \item \textbf{Reference period ($k = -1$, year 2013):} normalized to $\delta_{-1} = 0$
+  \item \textbf{Post-policy lags ($k \ge 0$):} trace whether policy impact appears immediately or builds over time
+\end{itemize}
+
+\vspace{0.15cm}
+\begin{center}
+\texttt{feols(pct\_uninsured \textasciitilde{} i(rel\_year, expansion, ref = -1) | state\_fips + year)}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Reading an Event-Study Plot}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.78]
+  \draw[->, thick] (0,0) -- (10.2,0) node[right] {\small Event time $k$};
+  \draw[->, thick] (0,0) -- (0,4.6) node[above] {\small $\hat{\delta}_k$ (pp)};
+  \draw[confoundergray, dashed] (0,3.0) -- (10,3.0);
+  \node[left, font=\scriptsize] at (0,3.0) {$0$};
+  \foreach \x/\l in {1/-4, 2.2/-3, 3.4/-2, 4.6/-1, 5.8/0, 7.0/+1, 8.2/+2, 9.4/+3} {
+    \node[below, font=\scriptsize] at (\x,-0.1) {\l};
+  }
+  % Leads
+  \foreach \x/\y in {1/3.05, 2.2/2.95, 3.4/3.02} {
+    \fill[confoundergray] (\x,\y) circle (3pt);
+    \draw[confoundergray, thick] (\x,\y-0.35) -- (\x,\y+0.35);
+  }
+  % Ref
+  \fill[cutoffgold] (4.6,3.0) circle (3.4pt);
+  % Lags
+  \foreach \x/\y in {5.8/1.9, 7.0/1.35, 8.2/1.15, 9.4/1.10} {
+    \fill[didpurple] (\x,\y) circle (3pt);
+    \draw[didpurple, thick] (\x,\y-0.4) -- (\x,\y+0.4);
+  }
+  \draw[cutoffgold, thick, dashed] (5.2,0.2) -- (5.2,4.4);
+  \node[confoundergray, font=\scriptsize, align=center] at (2.2,4.1) {Pre-policy leads\\hover near zero};
+  \node[didpurple, font=\scriptsize, align=center] at (7.8,4.1) {Dynamic treatment effect\\deepens over post-years};
+\end{tikzpicture}
+\end{center}
+
+{\small Event studies diagnose pre-trend drift and reveal gradual implementation ramps that a pooled $2 \times 2$ mean hides.}
+
+\end{frame}
+
+% ============================================================
+% PART 3: STAGGERED ADOPTION & GOODMAN-BACON
+% ============================================================
+
+\section{Staggered Adoption and Forbidden Comparisons}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What goes wrong when states adopt in staggered waves?}}
+
+\vspace{0.4cm}
+{\color{confoundergray} Goodman-Bacon (2021) and why static TWFE uses already-treated states as controls.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Staggered Rollouts Across Jurisdictions}
+
+Public-health policies rarely turn on everywhere in the same year:
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{Medicaid expansion:} 26 states in 2014; PA, IN, AK in 2015; MT, LA in 2016; VA, ME in 2019
+  \item \textbf{School vaccine-exemption repeals (Session 15a):} California (2016), Maine (2021), New York (2019), Washington MMR-only (2019)
+\end{itemize}
+
+\vspace{0.3cm}
+Researchers historically ran a single static TWFE regression across all states:
+\[
+Y_{st} = \alpha_s + \gamma_t + \beta_{\mathrm{TWFE}} \, D_{st} + \varepsilon_{st}
+\]
+Under staggered adoption with dynamic or heterogeneous effects, $\hat{\beta}_{\mathrm{TWFE}}$ can be severely biased or even \textbf{flip sign}.
+
+\end{frame}
+
+\begin{frame}{Goodman-Bacon (2021) Decomposition}
+
+Goodman-Bacon proved that $\hat{\beta}_{\mathrm{TWFE}}$ equals a variance-weighted average of \textbf{every possible $2 \times 2$ DiD} in the panel:
+
+\vspace{0.25cm}
+\begin{enumerate}
+\setlength{\itemsep}{6pt}
+  \item \textcolor{outcomegreen}{\textbf{Clean: Early Adopters vs.\ Never-Treated}} (valid untreated baseline)
+  \item \textcolor{outcomegreen}{\textbf{Clean: Late Adopters vs.\ Never-Treated}} (valid untreated baseline)
+  \item \textcolor{outcomegreen}{\textbf{Clean: Early vs.\ Late Adopters (before Late adopts)}} (Late is still untreated)
+  \item \textcolor{uteahred}{\textbf{Forbidden: Late Adopters vs.\ Already-Treated Early Adopters}}
+    \begin{itemize}
+      \item {\small Early adopters' post-treatment trajectory serves as the ``control'' trend for Late adopters!}
+    \end{itemize}
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Why Forbidden Comparisons Produce Negative Weights}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.78]
+  \draw[->, thick] (0,0) -- (9.5,0) node[right] {\small Year};
+  \draw[->, thick] (0,0) -- (0,4.6) node[above] {\small Outcome};
+  % Never treated
+  \draw[confoundergray, thick, dashed] (0.6,3.8) -- (8.8,3.8) node[right, font=\scriptsize] {Never-treated};
+  % Early adopter (adopts at t=2.5, dynamic ramp)
+  \draw[expansionblue, very thick] (0.6,3.5) -- (2.5,3.5) -- (4.5,2.6) -- (8.8,1.2) node[right, font=\scriptsize] {Early adopter (ramping effect)};
+  % Late adopter (adopts at t=5.5, jump)
+  \draw[didpurple, very thick] (0.6,3.2) -- (5.5,3.2) -- (5.5,2.3) -- (8.8,2.0) node[right, font=\scriptsize] {Late adopter};
+  % Vertical lines
+  \draw[cutoffgold, dashed, thick] (2.5,0) -- (2.5,4.3) node[above, font=\tiny] {Early $G_1$};
+  \draw[uteahred, dashed, thick] (5.5,0) -- (5.5,4.3) node[above, font=\tiny] {Late $G_2$};
+  % Highlight window
+  \fill[uteahred!10] (4.0,0.1) rectangle (8.5,4.1);
+  \node[uteahred, font=\scriptsize\bfseries, align=center] at (6.3,4.35) {Contaminated window: Early is still falling!};
+\end{tikzpicture}
+\end{center}
+
+{\small When Early adopters' treatment effect grows over time, subtracting Early's steep decline from Late's change attenuates or reverses the estimated benefit.}
+
+\end{frame}
+
+\begin{frame}{Heterogeneity-Robust Staggered Estimators (Step 6)}
+
+Modern staggered DiD estimators eliminate forbidden comparisons by restricting every cohort contrast to \textbf{clean not-yet-treated or never-treated controls}:
+
+\vspace{0.3cm}
+\begin{itemize}
+\setlength{\itemsep}{8pt}
+  \item \textbf{Sun \& Abraham (2021) interaction-weighted estimator (\texttt{fixest::sunab}):}
+    \begin{itemize}
+      \item {\small Estimates cohort-by-relative-time effects $\mathrm{CATT}_{g,k}$ against never-treated states, then aggregates with clean cohort shares}
+      \item {\small Syntax: \texttt{feols(Y \textasciitilde{} sunab(cohort\_year, year) | state + year, data = df)}}
+    \end{itemize}
+  \item \textbf{Callaway \& Sant'Anna (2021) group-time ATT (\texttt{did::att\_gt}):}
+    \begin{itemize}
+      \item {\small Doubly robust propensity + outcome regression adjustment for covariates $W_s$ across $(g,t)$ cells}
+    \end{itemize}
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{DiD Step 4 Identifiability Checklist}
+
+\begin{enumerate}
+\setlength{\itemsep}{8pt}
+  \item \textbf{Parallel counterfactual trends} (on the chosen outcome scale, conditional on covariates if needed)
+  \item \textbf{No anticipation} prior to formal enactment ($k < 0$)
+  \item \textbf{Stable group composition} (no policy-induced selective migration across state borders)
+  \item \textbf{No cross-border interference / spillovers} (control states unaffected by treated states' policy)
+  \item \textbf{Clean comparison cohorts} (\texttt{sunab} or \texttt{att\_gt} whenever adoption timing is staggered)
+\end{enumerate}
+
+\end{frame}
+
+\begin{frame}{Quasi-Experimental Toolkit: ITS vs.\ RDD vs.\ DiD}
+
+\begin{center}
+\small
+\begin{tabular}{p{2.7cm} p{3.0cm} p{3.0cm} p{3.2cm}}
+\toprule
+& \textbf{\textcolor{itsblue}{ITS}} & \textbf{\textcolor{rddred}{RDD}} & \textbf{\textcolor{didpurple}{DiD / \texttt{sunab}}} \\
+\midrule
+\textbf{Assignment axis} & Calendar break $t^*$ & Score threshold $X_i = c$ & Group $\times$ calendar time \\
+\textbf{Untreated control?} & None (pre-trend only) & Local below $c$ & Never / not-yet-treated \\
+\textbf{Target estimand} & Break shift $\beta_2, \beta_3$ & Cutoff LATE at $c$ & Post-policy $\mathrm{ATT}$ \\
+\textbf{Core assumption} & No shock at $t^*$ & Continuity at $c$ & Parallel trends \\
+\textbf{Primary R tool} & \texttt{nlme::gls} & \texttt{rdrobust} & \texttt{fixest::feols / sunab} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Bridge to Session 15a: Live Policy Streams on PopHIVE}
+
+Next session (\textbf{15a: Right Data, Clever Identifiability, and the Unit of Analysis}) puts staggered DiD to the test on live public-health surveillance:
+
+\vspace{0.3cm}
+\begin{itemize}
+\setlength{\itemsep}{6pt}
+  \item \textbf{Question:} Did repealing non-medical school vaccine exemptions raise kindergarten MMR uptake?
+  \item \textbf{Small treated count ($G_1 = 4$ states among $N = 50$):} why asymptotic cluster SEs over-reject and how exact Fisher permutation restores valid inference
+  \item \textbf{Squeezing the balloon:} uncovering personal-to-medical exemption substitution in Yale PopHIVE Parquet streams
+  \item \textbf{Within-child Triple-Difference:} exploiting Washington's 2019 MMR-only repeal with DTaP as a built-in negative control (\textbf{Checkpoint 6})
+\end{itemize}
+
+\end{frame}
+
+\end{document}

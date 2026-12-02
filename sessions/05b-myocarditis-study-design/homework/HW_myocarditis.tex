@@ -1,0 +1,49 @@
+\documentclass[11pt,a4paper]{amsart}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,booktabs,enumitem}
+\usepackage[colorlinks=true,urlcolor=blue]{hyperref}
+\title{PBHLT 7115: Causal Methods in Public Health}
+\author{Homework 5b: Myocarditis Study Design \& Checkpoint 2 (\texttt{CP2})}
+\date{Spring 2027}
+\begin{document}
+\maketitle
+Use the Session 05b slides, study guide, and \texttt{code/myocarditis\_workshop.R}. All workshop data are synthetic.
+
+\section{From a Planning Aim to a Well-Defined Target}
+A study team wants to characterize long-term outcomes of myocarditis following vaccination and compare them with outcomes of other myocarditis cases.
+\begin{enumerate}[label=\alph*.]
+\item Specify eligibility, index date, one outcome, a follow-up horizon, and a target quantity. State whether your target is descriptive or causal.
+\item Draw a graph with vaccination ($V$), myocarditis ($M$), another cause of myocarditis ($U$), and a later outcome ($L$). Explain the collider/selection problem created by restricting to myocarditis cases ($M=1$).
+\item Describe how you would handle death and incomplete follow-up without silently changing the target estimand.
+\end{enumerate}
+\vspace{1.4in}
+
+\section{Case-Finding Validation}
+The team reviews only records flagged positive by its EHR algorithm. Explain which performance measure it can estimate from that sample and what additional sampling is needed to estimate sensitivity. Name one reason algorithm performance may differ across vaccination groups or calendar periods.
+\vfill
+\newpage
+
+\section{Conditional Likelihood and Synthetic Workshop}
+\begin{enumerate}[label=\alph*.]
+\item Run \texttt{Rscript code/myocarditis\_workshop.R}. Report the simulated 7-day estimates with and without calendar adjustment. Explain why a within-person design does not automatically control this confounder.
+\item Derive the conditional probability of an event in a risk window of length $d_1$ versus a baseline period of length $d_0$, assuming no calendar effect and relative incidence $r$.
+\item Calculate this probability for $d_1=7$, $d_0=173$, and $r=2.5$. Explain why $r$ differs from the probability ratio between these two unequal-duration periods.
+\item Explain why fitting a single 30-day window changes the question in this simulation. Is $2.5$ still the common generating multiplier across all 30 days?
+\item What further information would be needed to estimate excess cases per million doses? State one compatibility assumption for combining an SCCS relative incidence with an external baseline rate.
+\end{enumerate}
+\vfill
+\newpage
+
+\section{Mechanistic Evidence and the Next Study}
+Read the Stanford Medicine report (December 10, 2025) and the abstract of Cao et al., \emph{Science Translational Medicine}, \texttt{doi:10.1126/scitranslmed.adq0143}.
+\begin{enumerate}[label=\alph*.]
+\item Separate the human observational component from the experimental component. Identify the intervention and outcome in one experiment.
+\item Write one supported mechanistic claim and one clinical claim that would require additional human evidence.
+\item Propose the next study for one unresolved question. Specify the target population, intervention or exposure, comparator, and outcome.
+\end{enumerate}
+\vspace{0.8in}
+
+\section{One-Page Study Brief \& Navigator Checkpoint 2 (\texttt{CP2})}
+Choose case validation, short-term incidence, or long-term prognosis. Submit a one-page brief stating the decision context, target estimand, unit of analysis and design fit (Roadmap Steps 1, 3, and 5 at \url{https://navigator.tao-rwd.com}), data requirements, principal threat, and a concrete response, concluding with one sentence on what preclinical mechanistic evidence contributes to your chosen question.
+\vfill
+\end{document}

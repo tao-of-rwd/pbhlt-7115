@@ -1,0 +1,1346 @@
+% Session 1b: Counterfactuals and DAGs
+% Causal Methods in Public Health
+% HANDOUT VERSION - all content visible
+\documentclass[aspectratio=169]{beamer}
+
+% Theme and packages
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,arrows}
+\usepackage[numbers]{natbib}
+\usepackage{listings}
+\usepackage{pgfpages}
+
+% R code highlighting
+\lstset{
+  language=R,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{red},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!10}
+}
+
+\title[Counterfactuals \& DAGs]{Public Health 7115\\Causal Methods in Public Health}
+\subtitle{Session 1b: Counterfactuals and DAGs}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 1, Session 1b}
+
+\definecolor{accent}{HTML}{4A9EFF}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+% No slide numbers in footline
+\setbeamertemplate{footline}{}
+
+\newcounter{savedframenumber}
+
+\begin{document}
+
+% ========================================
+% TITLE SLIDE
+% ========================================
+\begin{frame}[plain]
+  \titlepage
+  \begin{textblock*}{3cm}(0.85\paperwidth,0.05\paperheight)
+    % PLACEHOLDER: University logo
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2.5cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ========================================
+% LEARNING OBJECTIVES
+% ========================================
+\begin{frame}{Learning Objectives}
+  \small
+  By the end of this session, you will be able to:
+  \begin{enumerate}
+    \item Define and apply counterfactual notation to express individual and average causal effects
+    \item Explain the three identifiability assumptions (consistency, positivity, conditional exchangeability)
+    \item Construct and interpret Directed Acyclic Graphs (DAGs) for causal inference
+    \item Use DAGitty to identify adjustment sets and check for bias
+    \item Recognize common DAG structures: confounders, colliders, mediators
+  \end{enumerate}
+\end{frame}
+
+% ========================================
+% AGENDA
+% ========================================
+\begin{frame}{Session Outline}
+  \small
+  \begin{itemize}
+    \item Counterfactuals and Causal Effects
+    \item Identifiability Assumptions
+    \item Directed Acyclic Graphs
+    \item DAGitty Hands-On
+    \item  Advanced DAG Applications
+    \item \emph{Have fun discussing causality! :)}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions from last time?}
+  \vfill
+\end{frame}
+
+
+% ========================================
+% PART 1: COUNTERFACTUALS
+% ========================================
+\section{Part 1: Counterfactuals and Causal Effects}
+
+% ----------------------------------------
+\begin{frame}{Intuitive Definition of Causation}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \textbf{Motivating question:}\\
+      When does association imply causation?
+
+      \vspace{1em}
+      \textbf{Example:} ``The drug caused my itching''
+      \begin{itemize}
+        \item Taking the drug $\to$ itching
+        \item Not taking the drug $\to$ no itching
+        \item \alert{(All else being held equal)}
+      \end{itemize}
+
+      \vspace{1em}
+      \textbf{Key insight:} You already understand causation intuitively
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      % PLACEHOLDER: Image of person with itchy rash or medical imagery
+      % \includegraphics[width=\linewidth]{images/itching_example.jpg}
+      \vspace{2em}
+      \colorbox{yellow!20}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          \footnotesize
+          Causation requires comparing\\
+          what \emph{happened} to what\\
+          \emph{would have happened}
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{What If? Introducing Potential Outcomes}
+  \small
+  \textbf{Imagine you have a headache.}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{Scenario 1:} You take a pain reliever.
+          \begin{itemize}
+            \item \alert{Potential Outcome ($Y^1$):} Headache status given you took the pill.
+          \end{itemize}
+    \item \textbf{Scenario 2:} You do NOT take a pain reliever.
+          \begin{itemize}
+            \item \alert{Potential Outcome ($Y^0$):} Headache status given you did NOT take the pill.
+          \end{itemize}
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{Key Idea: Only one scenario actually happens.}
+  \begin{itemize}
+    \item If you take the pill, we \textbf{observe} $Y^1$.
+    \item We can only \textbf{imagine} $Y^0$ (what if you hadn't taken it?). This is the \alert{counterfactual}.
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Potential Outcomes Notation}
+  \begin{block}{Formal Notation}
+    \begin{itemize}
+      \item $Y^1$: Your outcome \textbf{if} treated (e.g., took the pill).
+      \item $Y^0$: Your outcome \textbf{if} untreated (e.g., did NOT take the pill).
+      \item For any person, we observe $Y^A$ where $A$ is the treatment they actually received (0 or 1).
+    \end{itemize}
+  \end{block}
+
+Note: variants in literature include $Y^{[1]}$ and $Y^{[a=1]}$ among others. But It's convinient because we'll never raise things to the 1 or 0 power in this course ;)
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Case Study: Zeus and Hera (Observed)}
+  \small
+  \textbf{Setup:} Two patients awaiting heart transplants
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Patient 1: Zeus}
+      \begin{itemize}
+        \item \textbf{Action:} Receives transplant ($A_Z = 1$)
+        \item \textbf{Outcome:} Dies ($Y_Z = 1$)
+      \end{itemize}
+
+      \vspace{1em}
+      \centering
+      \colorbox{gray!10}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          \footnotesize Did the transplant kill him?
+        }%
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Patient 2: Hera}
+      \begin{itemize}
+        \item \textbf{Action:} Receives transplant ($A_H = 1$)
+        \item \textbf{Outcome:} Lives ($Y_H = 0$)
+      \end{itemize}
+
+      \vspace{1em}
+      \centering
+      \colorbox{gray!10}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          \footnotesize Did the transplant save her?
+        }%
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{2em}
+  \centering
+  \textbf{Problem:} We only see what happened, not what \emph{would have} happened.
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Causal Truth (Counterfactuals)}
+  \small
+  \textbf{Imagine we have a time machine (Counterfactuals):}
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Zeus's Potential Outcomes}
+      \begin{align*}
+        Y_Z^{a=1} &= 1 \quad \text{(dies with transplant)} \\
+        Y_Z^{a=0} &= 0 \quad \text{(lives without)}
+      \end{align*}
+      \alert{\textbf{Effect:}} Transplant caused his death!
+      ($1 - 0 = 1$)
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Hera's Potential Outcomes}
+      \begin{align*}
+        Y_H^{a=1} &= 0 \quad \text{(lives with transplant)} \\
+        Y_H^{a=0} &= 0 \quad \text{(lives without)}
+      \end{align*}
+      \alert{\textbf{Effect:}} Transplant had no effect.
+      ($0 - 0 = 0$)
+    \end{column}
+  \end{columns}
+
+  \vspace{2em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\linewidth}{%
+      \centering
+      \textbf{ different individual causal effects.}
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Counterfactual Notation}
+  \textbf{Formal notation for potential outcomes:}
+
+  \vspace{1em}
+  \begin{block}{Definition}
+    For individual $i$ and treatment $a \in \{0, 1\}$:
+    \begin{itemize}
+      \item $Y_i^{a=1}$ or $Y_i^1$: potential outcome if treated
+      \item $Y_i^{a=0}$ or $Y_i^0$: potential outcome if untreated
+      \item Only one is \textbf{observed}; the other is \textbf{counterfactual}
+    \end{itemize}
+  \end{block}
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{What we observe:}
+      \begin{itemize}
+        \item Treatment: $A_i \in \{0,1\}$
+        \item Outcome: $Y_i$
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{What we wish we had:}
+      \begin{itemize}
+        \item Both $Y_i^{a=1}$ and $Y_i^{a=0}$
+        \item Then: $\tau_i = Y_i^1 - Y_i^0$
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Individual vs. Average Causal Effects}
+  \begin{block}{Individual Causal Effect}
+    $$\tau_i = Y_i^{a=1} - Y_i^{a=0}$$
+    \small
+    A causal effect exists for individual $i$ if $\tau_i \neq 0$
+  \end{block}
+
+  \vspace{0.5em}
+  \alert{\textbf{Problem:}} We can \textbf{never} observe $\tau_i$ (fundamental problem of causal inference)
+
+  \vspace{1em}
+  \begin{block}{Average Causal Effect (ACE)}
+    \begin{align*}
+      \text{ACE} &= E[Y^{a=1}] - E[Y^{a=0}] \quad \text{(continuous)} \\
+      \text{ACE} &= P(Y^{a=1} = 1) - P(Y^{a=0} = 1) \quad \text{(binary)}
+    \end{align*}
+  \end{block}
+
+  \vspace{0.5em}
+  \centering
+  \fcolorbox{yellow!30}{yellow!30}{%
+    \parbox{0.75\linewidth}{%
+      \centering
+      \small
+      Under certain assumptions, we \textbf{can} estimate the ACE from observed data
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Mount Olympus Example}
+  \small
+  \textbf{20 gods with complete counterfactual data:}
+
+  \vspace{0.3em}
+  \begin{center}
+    \footnotesize
+    \begin{tabular}{lccc}
+      \toprule
+      God & $Y^{a=0}$ & $Y^{a=1}$ & Individual Effect \\
+      \midrule
+      Rheia & 0 & 1 & +1 \\
+      Kronos & 1 & 0 & -1 \\
+      Demeter & 0 & 0 & 0 \\
+      Hades & 0 & 0 & 0 \\
+      $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \textbf{Calculate average causal effect:}
+  $$\text{ACE} = P(Y^{a=1} = 1) - P(Y^{a=0} = 1) = \frac{10}{20} - \frac{10}{20} = 0$$
+
+  \vspace{0.3em}
+  \alert{\textbf{Key insight:}} No average effect despite individual effects!
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Discussion: What Troubles You?}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{itemize}
+        \item What feels natural about this definition?
+        \item What troubles you about counterfactual causality?
+        \item Why focus on average effects when individuals vary?
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      % PLACEHOLDER: Discussion or thinking image
+       \includegraphics[width=0.8\linewidth]{images/image42.jpeg}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ========================================
+% PART 2: IDENTIFIABILITY ASSUMPTIONS
+% ========================================
+\section{Part 2: Identifiability Assumptions}
+
+% ----------------------------------------
+\begin{frame}{The Central Theory}
+  \Large
+  \centering
+  \textbf{Main Claim:}
+
+  \vspace{1em}
+  Association \alert{IS} causation\\
+  when identifiability conditions are met
+
+  \vspace{2em}
+  \normalsize
+  This is the astonishing foundation of causal inference
+
+  \vspace{1em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\linewidth}{%
+      \centering
+      Three conditions required:\\
+      1. Consistency \quad 2. Positivity \quad 3. Conditional Exchangeability
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Assumption 1: Consistency}
+  \small
+  \begin{block}{Consistency Assumption}
+    The observed outcome equals the counterfactual outcome for the treatment received:
+    $$Y = Y^A$$
+    where $A$ is the observed treatment
+  \end{block}
+
+  \vspace{0.3em}
+  \textbf{Interpretation:} ``The actual is factual''
+
+  \vspace{0.5em}
+  \textbf{Why it matters:} Links counterfactuals to observed data
+
+  \vspace{0.5em}
+  \textbf{Missing data framing:}
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item $(Y^{obs}, Y^{mis}) = (Y^1, Y^0)$ when $A=1$
+    \item We observe one potential outcome, the other is missing
+  \end{itemize}
+
+  \vspace{0.5em}
+  \alert{\textbf{Cannot be tested}} -- must be assumed based on subject-matter knowledge
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{SUTVA: Stable Unit Treatment Value Assumption}
+  \textbf{Related to consistency:}
+
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item \textbf{No interference:} Individual $i$'s outcome unaffected by others' treatments
+    \item \textbf{Well-defined intervention:} Only one version of each treatment level
+  \end{enumerate}
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Violations:}
+      \begin{itemize}
+        \item Vaccines \& infectious disease
+        \item Social networks
+        \item Classroom interventions
+        \item Spillover effects
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      % PLACEHOLDER: DAG showing interference
+      \centering
+      \begin{tikzpicture}[
+        node distance=1.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=0.8cm, font=\footnotesize}
+      ]
+        \node[var] (a1) {$A_1$};
+        \node[var, right=of a1] (y1) {$Y_1$};
+        \node[var, below=of a1] (a2) {$A_2$};
+        \node[var, right=of a2] (y2) {$Y_2$};
+
+        \draw[->] (a1) -- (y1);
+        \draw[->] (a2) -- (y2);
+        \draw[->, red, thick] (a1) to [bend left=30] (y2);
+        \draw[->, red, thick] (a2) to [bend right=30] (y1);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      \footnotesize Interference paths (red)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Assumption 2: Positivity}
+  \begin{block}{Positivity Assumption}
+    Every covariate pattern has some probability of receiving each treatment:
+    $$P(A = a \mid L = \ell) > 0$$
+    for all $a \in \{0,1\}$ and $\ell \in \mathcal{L}$ with $P(L = \ell) > 0$
+  \end{block}
+
+  \vspace{0.5em}
+  \textbf{Translation:} Need observed data in all strata to estimate effects
+
+  \vspace{1em}
+  \textbf{Good news:} Positivity \alert{CAN be tested} from observed data
+  \begin{itemize}
+    \item Diagnostic plots
+    \item Propensity score distributions
+    \item Covariate overlap checks
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Positivity Example: COVID Treatment}
+  \textbf{Real-world study:}
+  \begin{itemize}
+    \item 8,304 COVID-19 patients
+    \item 150+ covariates
+    \item \alert{Problem:} $P(A=1 \mid W=w) \approx 0$ for some $w$
+  \end{itemize}
+
+  \vspace{.5em}
+  \centering
+  \includegraphics[width=0.6\linewidth]{images/poor_propensity_overlap.png}
+
+  \vspace{.5em}
+  \textbf{Solutions:} Restrict population, simplify covariates, or \emph{reconsider question :)}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Assumption 3: Exchangeability}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Unconditional (RCTs):}
+      $$Y^a \perp\!\!\!\perp A$$
+
+      \vspace{0.5em}
+      Treated and untreated are exchangeable
+
+      \vspace{0.5em}
+      If we swap treatment assignments, outcome distributions don't change
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Conditional (Obs. Studies):}
+      $$Y^a \perp\!\!\!\perp A \mid L$$
+
+      \vspace{0.5em}
+      Exchangeable \textbf{within levels of $L$}
+
+      \vspace{0.5em}
+      Must measure \alert{ALL} confounders
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \textbf{Alternative names:}
+  \begin{itemize}
+    \item ``No unmeasured confounders''
+    \item ``Ignorability given $L$''
+    \item ``Selection on observables''
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why Conditional Exchangeability is Often Heroic}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \textbf{Requirements:}
+      \begin{itemize}
+        \item Must measure \alert{ALL} confounders
+        \item Any unmeasured $U$ causing both $A$ and $Y$ violates assumption
+        \item Cannot be directly tested
+      \end{itemize}
+
+      \vspace{1em}
+      \textbf{How DAGs help:}
+      \begin{itemize}
+        \item Encode beliefs about confounders
+        \item Check if measured $L$ is sufficient
+        \item Identify what's missing
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      % PLACEHOLDER: DAG with unmeasured confounder
+      \begin{tikzpicture}[
+        node distance=2cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1cm, font=\small}
+      ]
+        \node[var] (a) {$A$};
+        \node[var, right=of a] (y) {$Y$};
+        \node[var, above=1cm of $(a)!0.5!(y)$, fill=red!20] (u) {$U$};
+
+        \draw[->] (a) -- (y);
+        \draw[->, red, thick] (u) -- (a);
+        \draw[->, red, thick] (u) -- (y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      \alert{Unmeasured confounder $U$\\
+      violates exchangeability}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions or thoughts?}
+  \vfill
+\end{frame}
+
+
+% ========================================
+% PART 3: DIRECTED ACYCLIC GRAPHS
+% ========================================
+\section{Part 3: Directed Acyclic Graphs (DAGs)}
+
+% ----------------------------------------
+\begin{frame}{Introduction to DAGs}
+  \textbf{What are DAGs?}
+  \begin{itemize}
+    \item Visual representation of \alert{causal assumptions}
+    \item \textbf{Not:} Statistical models or observed associations
+    \item \textbf{Are:} Encoding of your beliefs about how the world works
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{Components:}
+  \begin{itemize}
+    \item \textbf{Nodes:} Variables
+    \item \textbf{Directed edges:} Arrows showing causation
+    \item \textbf{Acyclic:} No cycles allowed ($X \to Y \to X$ is forbidden)
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{yellow!30}{yellow!30}{%
+    \parbox{0.75\linewidth}{%
+      \centering
+      DAGs are tools for \textbf{transparent assumptions},\\
+      not magic bullets for proving causation
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Structure 1: The Confounder (Fork)}
+  \centering
+  \Large\textbf{1. Confounder (Fork)}
+
+  \vspace{1em}
+  \begin{tikzpicture}[
+    node distance=2cm,
+    >=Latex,
+    var/.style={circle, draw, minimum size=1.2cm, font=\large}
+  ]
+    \node[var] (l) {$L$};
+    \node[var, below left=of l] (a) {$A$};
+    \node[var, below right=of l] (y) {$Y$};
+
+    \draw[->, thick] (l) -- (a);
+    \draw[->, thick] (l) -- (y);
+  \end{tikzpicture}
+
+  \vspace{1em}
+  \large
+  $L$ is a common cause of $A$ and $Y$
+
+  \vspace{1em}
+  \alert{Action: Must adjust for $L$}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Structure 2: The Collider (Inverted Fork)}
+  \centering
+  \Large\textbf{2. Collider (Inverted Fork)}
+
+  \vspace{1em}
+  \begin{tikzpicture}[
+    node distance=2cm,
+    >=Latex,
+    var/.style={circle, draw, minimum size=1.2cm, font=\large}
+  ]
+    \node[var] (y) {$Y$};
+    \node[var, above left=of y] (a) {$A$};
+    \node[var, above right=of y] (u) {$U$};
+
+    \draw[->, thick] (a) -- (y);
+    \draw[->, thick] (u) -- (y);
+  \end{tikzpicture}
+
+  \vspace{1em}
+  \large
+  $Y$ is a common effect of $A$ and $U$
+
+  \vspace{1em}
+  \alert{Action: Do NOT adjust for $Y$}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Structure 3: The Mediator (Chain)}
+  \centering
+  \Large\textbf{3. Mediator (Chain)}
+
+  \vspace{1em}
+  \begin{tikzpicture}[
+    node distance=2cm,
+    >=Latex,
+    var/.style={circle, draw, minimum size=1.2cm, font=\large}
+  ]
+    \node[var] (a) {$A$};
+    \node[var, right=of a] (m) {$M$};
+    \node[var, right=of m] (y) {$Y$};
+
+    \draw[->, thick] (a) -- (m);
+    \draw[->, thick] (m) -- (y);
+  \end{tikzpicture}
+
+  \vspace{1em}
+  \large
+  $M$ lies on the causal path from $A$ to $Y$
+
+  \vspace{1em}
+  \alert{Action: Adjusting blocks the causal effect}\footnote{Effect decomposition (we'll discuss later in course)}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Summary of Fundamental Structures}
+  \centering
+  \Large\textbf{Key Insight: Conditioning Reverses Roles!}
+
+  \vspace{2em}
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Structure} & \textbf{Shape} & \textbf{Flow} & \textbf{Conditioning...} \\
+    \midrule
+    Confounder & Fork ($\Lambda$) & Open & \alert{Blocks} path \\
+    Collider & Inverted Fork ($V$) & Blocked & \alert{Opens} path \\
+    Mediator & Chain ($\to \to$) & Open & \alert{Blocks} path \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Confounders: Must Control}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=2.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1.1cm, font=\small}
+      ]
+        \node[var, fill=yellow!30] (l) {$L$};
+        \node[var, below left=1.8cm and 1cm of l] (a) {$A$};
+        \node[var, below right=1.8cm and 1cm of l] (y) {$Y$};
+
+        \draw[->, thick] (l) -- (a);
+        \draw[->, thick] (l) -- (y);
+        \draw[->, blue, very thick] (a) -- (y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      \alert{Backdoor path:} $A \leftarrow L \to Y$
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{Problem:}
+      \begin{itemize}
+        \item $L$ causes both $A$ and $Y$
+        \item Creates spurious association
+        \item Confounds causal effect
+      \end{itemize}
+
+      \vspace{1em}
+      \textbf{Solution:}
+      \begin{itemize}
+        \item Adjust (condition) on $L$
+        \item Closes backdoor path
+        \item Isolates causal effect $A \to Y$
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Colliders: Do NOT Control}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        node distance=2.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1.1cm, font=\small}
+      ]
+        \node[var, fill=red!30] (y) {$Y$};
+        \node[var, above left=1.8cm and 1cm of y] (a) {$A$};
+        \node[var, above right=1.8cm and 1cm of y] (u) {$U$};
+
+        \draw[->, blue, very thick] (a) -- (y);
+        \draw[->, thick] (u) -- (y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      Path $A \to Y \leftarrow U$ is\\
+      \alert{blocked} at collider $Y$
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{Counterintuitive:}
+      \begin{itemize}
+        \item $A$ and $U$ independent marginally
+        \item Conditioning on $Y$ \alert{opens} path
+        \item Creates spurious association
+      \end{itemize}
+
+      \vspace{1em}
+      \textbf{Example: Basketball players}
+      \begin{itemize}
+        \item Height and Speed independent (general pop.)
+        \item Both affect being Pro Player
+        \item Among pros: negative correlation!
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Diabetes Example DAG}
+  \small
+  \textbf{Question:} Effect of Low Education on Diabetes in Index Person
+
+  \vspace{0.2em}
+  \centering
+  \begin{tikzpicture}[
+    scale=0.85, transform shape,
+    node distance=2.0cm,
+    >=Latex,
+    var/.style={rectangle, draw, rounded corners, minimum width=1.8cm, minimum height=0.8cm, font=\footnotesize, align=center}
+  ]
+    \node[var] (mgr) {Mother's\\Genetic Risk};
+    \node[var, below right=1.0cm and 0.8cm of mgr] (md) {Mother's\\Diabetes};
+    \node[var, below left=1.0cm and 0.8cm of mgr] (fi) {Family\\Income};
+    \node[var, below=of fi] (le) {Low\\Education};
+    \node[var, below right=1.0cm and 0.8cm of md] (di) {Diabetes in\\Index Person};
+
+    \draw[->] (mgr) -- (md);
+    \draw[->] (mgr) to [bend left=20] (di);
+    \draw[->] (md) -- (di);
+    \draw[->] (fi) -- (md);
+    \draw[->] (fi) -- (le);
+    \draw[->, blue, very thick] (le) -- (di);
+
+    % Exposure and outcome labels
+    \node[above left=0.1cm of le, font=\tiny, text=blue] {Exposure};
+    \node[above right=0.1cm of di, font=\tiny, text=blue] {Outcome};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \textbf{Minimal sufficient set:} $\{\text{Family Income}\}$
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{d-Separation: The Math Behind DAGs}
+  \begin{block}{d-separation}
+    Two variables $X$ and $Y$ are \textbf{d-separated} by set $\mathbf{L}$ if all paths between them are \textbf{blocked}
+  \end{block}
+
+  \vspace{0.5em}
+  \textbf{A path is blocked if:}
+  \begin{enumerate}
+    \item Contains a non-collider in $\mathbf{L}$, OR
+    \item Contains a collider, and neither it nor its descendants are in $\mathbf{L}$
+  \end{enumerate}
+
+  \vspace{1em}
+  \textbf{Key property:}
+  $$\text{d-sep}(X, Y \mid \mathbf{L}) \implies X \perp\!\!\!\perp Y \mid \mathbf{L}$$
+
+  \vspace{0.5em}
+  \centering
+  \small
+  If faithful to the DAG, d-separation implies conditional independence
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Backdoor Criterion}
+  \small
+  \textbf{Goal:} Identify what to adjust for to estimate causal effect of $A$ on $Y$
+
+  \vspace{.3em}
+  \begin{block}{Backdoor Criterion}
+    Set $\mathbf{L}$ satisfies the backdoor criterion if:
+    \begin{enumerate}\setlength{\itemsep}{0pt}
+      \item $\mathbf{L}$ blocks all backdoor paths from $A$ to $Y$
+      \item No variable in $\mathbf{L}$ is a descendant of $A$
+    \end{enumerate}
+  \end{block}
+
+  \vspace{.3em}
+  \textbf{Backdoor path:} Path from $A$ to $Y$ that starts with arrow \emph{into} $A$
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item e.g., $A \leftarrow L \to Y$
+    \item Not $A \to M \to Y$ (frontdoor)
+  \end{itemize}
+
+  \vspace{.3em}
+  \textbf{If backdoor criterion satisfied:}
+  $$E[Y^a] = \sum_\ell E[Y \mid A=a, L=\ell] \cdot P(L=\ell)$$
+\end{frame}
+
+% ========================================
+% PART 4: DAGitty HANDS-ON
+% ========================================
+\section{Part 4: DAGitty Hands-On}
+
+% ----------------------------------------
+\begin{frame}{DAGitty: A Practical Tool}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{DAGitty} (\url{www.dagitty.net})
+
+      \vspace{0.5em}
+      Free browser-based tool for:
+      \begin{itemize}
+        \item Drawing DAGs
+        \item Identifying adjustment sets
+        \item Checking testable implications
+        \item Exporting code/images
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{images/Dagitty.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{DAGitty in R}
+  \Large
+  \textbf{Also available as R package:}
+
+  \vspace{1em}
+  \normalsize
+  \begin{lstlisting}[language=R]
+install.packages("dagitty")
+library(dagitty)
+library(ggdag)  # for visualization
+  \end{lstlisting}
+
+  \vspace{1em}
+  Allows you to programmatically define DAGs and integrate causal analysis into your R workflow.
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{DAGitty Code Example}
+  \small
+  \textbf{DAGitty code structure:}
+
+  \vspace{0.5em}
+  \begin{lstlisting}[language=R]
+dag {
+  bb="-0.5,-0.5,0.5,0.5"
+  "Diabetes in Index Person" [outcome,pos="0.227,0.078"]
+  "Low Education" [exposure,pos="-0.156,0.049"]
+  "Family Income" [pos="-0.156,-0.078"]
+  "Mother's Diabetes" [pos="0.050,0.049"]
+  "Mother's Genetic Risk" [pos="0.050,-0.078"]
+
+  "Family Income" -> "Low Education"
+  "Family Income" -> "Mother's Diabetes"
+  "Low Education" -> "Diabetes in Index Person"
+  "Mother's Diabetes" -> "Diabetes in Index Person"
+  "Mother's Genetic Risk" -> "Diabetes in Index Person"
+  "Mother's Genetic Risk" -> "Mother's Diabetes"
+}
+  \end{lstlisting}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Live Demonstration}
+  \Large
+  \centering
+  \textbf{Let's explore DAGitty together!}
+
+  \vspace{2em}
+  \normalsize
+  \begin{enumerate}
+    \item Go to \url{www.dagitty.net}
+    \item Draw the diabetes example
+    \item Set exposure and outcome
+    \item View adjustment sets
+    \item Watch biasing pathways appear/disappear
+  \end{enumerate}
+
+  \vspace{2em}
+  % PLACEHOLDER: QR code to dagitty.net
+  % \includegraphics[width=3cm]{images/dagitty_qr.png}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Hands-On Exercise}
+  \begin{textblock*}{3cm}(0.82\paperwidth,0.12\paperheight)
+    \includegraphics[width=2.8cm]{images/pottery fail.jpg}
+  \end{textblock*}
+  \textbf{Your turn!}
+
+  \vspace{1em}
+  \begin{enumerate}
+    \item Think of your research question
+    \item Draw a simple DAG (3-5 variables)
+    \item Identify:
+    \begin{itemize}
+      \item Exposure
+      \item Outcome
+      \item Confounders
+      \item Potential colliders
+    \end{itemize}
+    \item Use DAGitty to find minimal adjustment sets
+    \item \textbf{Let's look together at some examples}
+  \end{enumerate}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.75\linewidth}{%
+      \centering
+      \small
+      Don't worry about perfection -- focus on making assumptions explicit!
+    }%
+  }
+\end{frame}
+
+% ========================================
+% PART 5: ADVANCED APPLICATIONS
+% ========================================
+\section{Part 5: Advanced DAG Applications}
+
+% ----------------------------------------
+\begin{frame}{Common Pitfall 1: Selection Bias (Berkson's Bias)}
+  \small
+  \textbf{Scenario:} Restricting analysis to observed data ($S=1$)
+
+  \vspace{0.5em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.85, transform shape,
+        node distance=1.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=0.9cm, font=\small}
+      ]
+        \node[var] (a) {$A$};
+        \node[var, right=of a] (y) {$Y$};
+        \node[var, below=1.0cm of $(a)!0.5!(y)$, fill=red!20] (s) {$S$};
+
+        \draw[->, thick] (a) -- (s);
+        \draw[->, thick] (y) -- (s);
+        \draw[->, dashed, red, thick] (a) -- (y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{The Structure of Selection Bias (Hernán):}
+      \begin{itemize}
+        \item $S$: Indicator of selection or "data observed".
+        \item If $A \to S \leftarrow Y$, then $S$ is a collider.
+        \item Conditioning on $S=1$ (by analyzing only the data we have) opens the path.
+      \end{itemize}
+
+      \vspace{0.5em}
+      \alert{\textbf{Result:}} Spurious association between $A$ and $Y$. This is the "Lurking" Berkson's bias often found in hospital-based studies or differential missingness.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Common Pitfall 2: Adjusting for Mediators}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.8, transform shape,
+        node distance=1.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=0.9cm, font=\small}
+      ]
+        \node[var] (x) {$X$};
+        \node[var, right=of x] (m) {$M$};
+        \node[var, right=of m] (y) {$Y$};
+        \node[var, above=0.8cm of m] (u) {$U$};
+
+        \draw[->, blue, very thick] (x) -- (m);
+        \draw[->, blue, very thick] (m) -- (y);
+        \draw[->] (u) -- (m);
+        \draw[->] (u) -- (y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      $M$ is mediator AND collider
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{Want total effect of $X$ on $Y$}
+
+      \vspace{0.5em}
+      \alert{\textbf{Problem with adjusting for $M$:}}
+      \begin{enumerate}
+        \item Blocks causal path $X \to M \to Y$
+        \item Opens backdoor $X \to M \leftarrow U \to Y$
+      \end{enumerate}
+
+      \vspace{1em}
+      \textbf{Solution:}
+      \begin{itemize}
+        \item Don't adjust for $M$ for total effect
+        \item Mediation analysis requires special methods
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Common Pitfall 3: Collider in Complex Structures}
+  \small
+  \textbf{Example: Education and Alzheimer's}
+
+  \vspace{0.5em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.85, transform shape,
+        node distance=1.5cm,
+        >=Latex,
+        var/.style={rectangle, draw, rounded corners, minimum width=1.8cm, minimum height=0.6cm, font=\footnotesize, align=center}
+      ]
+        \node[var] (x) {Education};
+        \node[var, right=of x] (u) {Intellect};
+        \node[var, below=1.0cm of $(x)!0.5!(u)$, fill=red!20] (s) {Selected};
+        \node[var, right=of u] (y) {Alzheimer's};
+
+        \draw[->] (x) -- (s);
+        \draw[->] (u) -- (s);
+        \draw[->] (u) -- (y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Selection criteria:}
+      \begin{enumerate}
+        \item College education, OR
+        \item Memory impairment
+      \end{enumerate}
+
+      \vspace{0.5em}
+      \alert{\textbf{Problem:}}
+      \begin{itemize}
+        \item $S$ is collider
+        \item Restricting to $S=1$ opens path
+        \item Spurious inverse association
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \textbf{Key:} Watch for ``local'' collider structures embedded in larger DAGs
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Useful Application: Instrumental Variables}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.8, transform shape,
+        node distance=1.5cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=0.8cm, font=\small}
+      ]
+        \node[var, fill=green!20] (z) {$Z$};
+        \node[var, right=of z] (x) {$X$};
+        \node[var, right=of x] (y) {$Y$};
+        \node[var, above=0.8cm of $(x)!0.5!(y)$] (u) {$U$};
+
+        \draw[->, very thick] (z) -- (x);
+        \draw[->, blue, very thick] (x) -- (y);
+        \draw[->] (u) -- (x);
+        \draw[->] (u) -- (y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      $Z$ is instrument for $X$
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \textbf{IV requirements:}
+      \begin{enumerate}
+        \item $Z$ and $X$ associated (relevance)
+        \item $Z \to Y$ only through $X$ (exclusion)
+        \item No $Z$-$Y$ confounders (exchangeability)
+      \end{enumerate}
+
+      \vspace{1em}
+      \textbf{Examples:}
+      \begin{itemize}
+        \item Randomization as IV for actual treatment
+        \item Distance to hospital
+        \item Genetic variants (Mendelian randomization)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{R Example: Simulating DAG Structures}
+  \small
+  \textbf{Let's see confounding vs. colliding in action!}
+
+  \vspace{0.5em}
+  \begin{lstlisting}[language=R]
+library(dagitty)
+library(ggdag)
+# Define DAG
+dag <- dagify(
+  Y ~ A + L,
+  A ~ L,
+  exposure = "A",
+  outcome = "Y"
+)
+# Visualize
+ggdag(dag) + theme_dag()
+# Find adjustment sets
+adjustmentSets(dag, exposure = "A", outcome = "Y")
+# Output: { L }
+  \end{lstlisting}
+
+\end{frame}
+
+% ========================================
+% SUMMARY
+% ========================================
+\section{Summary and Wrap-Up}
+
+% ----------------------------------------
+\begin{frame}{Key Takeaways}
+  \begin{enumerate}
+    \item \textbf{Counterfactuals formalize causation}
+    \begin{itemize}
+      \item Individual: $Y_i^{a=1} - Y_i^{a=0}$ (unobservable)
+      \item Average: $E[Y^{a=1}] - E[Y^{a=0}]$ (identifiable under assumptions)
+    \end{itemize}
+
+    \vspace{0.5em}
+    \item \textbf{Three identifiability assumptions}
+    \begin{itemize}
+      \item Consistency: $Y = Y^A$
+      \item Positivity: $P(A=a \mid L=\ell) > 0$
+      \item Conditional exchangeability: $Y^a \perp\!\!\!\perp A \mid L$
+    \end{itemize}
+
+    \vspace{0.5em}
+    \item \textbf{DAGs encode assumptions}
+    \begin{itemize}
+      \item Confounders (adjust)
+      \item Colliders (don't adjust)
+      \item Mediators (special methods)
+    \end{itemize}
+
+    \vspace{0.5em}
+    \item \textbf{DAGitty makes it practical}
+    \begin{itemize}
+      \item Automatic adjustment set identification
+      \item Communication tool
+    \end{itemize}
+  \end{enumerate}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Important Reminders}
+  \Large
+  \centering
+
+  \alert{DAGs cannot \textbf{prove} causation}
+
+  \vspace{1em}
+  \normalsize
+  \begin{itemize}
+    \item DAGs only as good as your assumptions
+    \item ``Garbage in, garbage out'' applies
+    \item Help you think \textbf{clearly} about what you're assuming
+    \item Make assumptions \textbf{transparent} and \textbf{testable}
+  \end{itemize}
+
+  \vspace{1em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.8\linewidth}{%
+      \centering
+      \textbf{Use DAGs to:}\\
+      \small
+      Communicate assumptions $\cdot$ Identify biases $\cdot$ Plan analyses
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Next Session Preview}
+  \textbf{Session 2a:} Advanced DAG Structures and G-Computation
+  \begin{itemize}
+    \item Explicit base-R structural causal models (SCMs) and Credence benchmarks to generate data from DAGs
+    \item Introduction to the ``Full Dataset'' concept
+    \item Introduction to g-computation
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{Readings for next time:}
+  \begin{itemize}
+    \item Hernán and Robins: Chapters 4-6
+    \item Pearl (2009): Chapter 3 (optional)
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% READINGS
+% ========================================
+\begin{frame}{Required Readings}
+  \textbf{For this session:}
+  \begin{itemize}
+    \item Hernán and Robins (2021): Chapters 1-3
+    \item Van der Laan: Foreword and Preface
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% FINAL SLIDE
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions?}
+  \vfill
+\end{frame}
+
+
+
+% ========================================
+% APPENDIX
+% ========================================
+\setcounter{savedframenumber}{\value{framenumber}}
+\appendix
+\setcounter{framenumber}{\value{savedframenumber}}
+\setbeamertemplate{footline}{}
+
+% Optional: Additional slides for Q&A or extra examples
+
+\end{document}

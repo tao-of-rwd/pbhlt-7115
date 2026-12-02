@@ -1,0 +1,397 @@
+\documentclass[11pt,letterpaper]{article}
+% PBHLT 7115 Clinical Arc, lecture C2 study guide. Real-data numbers are
+% transcribed from the repositioning report's committed CSVs; simulated
+% numbers come through the L2 macros and are labelled \simest / \simtruth.
+\input{../../clinical-arc-shared/pbhlt_guide_preamble.tex}
+\rhead{Session 12a (Clinical Arc C2) Study Guide}
+\loadnumbers{../../clinical-arc-shared/numbers_defaults_L2.tex}{../figures/full/numbers_L2.tex}
+
+\title{\textbf{Session 12a (Clinical Arc II) Study Guide}\\[0.3em]
+\large TMLE, LTMLE and LMTP on the Same Question}
+\author{PBHLT 7115: Causal Methods in Public Health (Spring 2027)}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+\keymessage{Adjustment did real work and found no protection; the longitudinal question found none either. The record audits the process, rather than the protection.}
+
+%----------------------------------------------------------------------
+\section{The Setup, and Three Readings}
+%----------------------------------------------------------------------
+
+C1 ended with a crude excess of pressure injuries among ICU patients whose repositioning was charted regularly, a DAG that said confounding by indication, and a measurement node: the database records charting, not turning. C2 puts the confounders in, three times over, with three estimators that are all TMLEs.
+
+\textbf{The point-treatment analysis.} Per landmark stay (injury-free and observed at hour 48), $O = (W, A, Y)$: $W$ the 36 hours-0--48 covariates, $A$ a summary of hours-0--48 charting in one of three codings, $Y$ = HAPrI by hour 384. The estimand is $\psi \equiv \psi_A = E[Y(1)] - E[Y(0)]$ on the injury scale (C1's contrast on the charted $A$), estimated by TMLE \citep{vanderlaan2006tmle,gruber2012tmle,vanderlaan2011targeted} with Super Learner (mean, logistic GLM, lasso) for both $\bar Q$ and $g$ \citep{vanderlaan2007superlearner}.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+exposure (hours 0--48) & $n$ exposed & crude RD & TMLE RD (95\% CI) & RR (95\% CI) \\
+\midrule
+no gap over 6 h (vs a gap over 6 h) & 21{,}339 & $+1.75$ & $+0.55$ ($-0.00$, $+1.10$) & 1.12 (1.00, 1.26) \\
+every gap 3 h or less (vs not) & 3{,}931 & $+2.72$ & $+1.88$ ($+1.08$, $+2.68$) & 1.40 (1.23, 1.58) \\
+most vs fewest chartings (tertiles) & 12{,}823 & $+2.86$ & $+1.17$ ($+0.43$, $+1.91$) & 1.27 (1.08, 1.50) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent RD = risk difference in HAPrI by hour 384 per 100 patients, 31{,}224 landmark stays (21{,}582 for the tertile contrast), 1{,}562 injuries. Positive = more documented repositioning, more injuries. \realcaveat
+
+\textbf{Three readings, in order of importance.}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{The confounding melts.} Adjustment removes 69\% of the crude excess for the no-gap coding, 31\% for every-gap-3-h charting and 59\% for the intensity tertiles. Braden and the measurement counts do the work the DAG said they must.
+  \item \textbf{And yet: no protection in the charted contrast.} After flexible adjustment, no coding dips below the null. The primary coding lands on it: RR 1.12 (1.00 to 1.26).
+  \item \textbf{What remains is indication, not harm.} The residual excess concentrates where indication is strongest (strict charting, RR 1.40, with propensities down to 0.003). Residual indication is a possible explanation, not something the adjustment proves; and the exposure is documentation, not turning delivered.
+\end{enumerate}
+
+\textbf{Positivity at the point.} Read $\hat g$ before $\hat \psi$ \citep{westreich2010positivity}. Smallest and first-percentile propensities per coding: no gap over 6 h, 0.143 and 0.399; every gap 3 h or less, 0.003 and 0.045; intensity tertiles, 0.002 and 0.151.
+
+\textbf{The same machinery on the simulated ICU.} \simest{on \LtwoN\ landmark stays the crude RD is \LtwoCrudeRD\ per 100 and the TMLE RD \LtwoTmleRD\ \LtwoTmleCI, RR \LtwoTmleRR; the smallest propensity is \LtwoGmin.} \simtruth{the point RD is \LtwoTruthPoint\ per 100.} The simulation plants a protective effect of turning that exists only on immobile days, and the crude contrast still runs the wrong way because turning follows perceived risk; the script's TMLE adjusts for $W$ plus the day-1 record $L_1$ (what \texttt{truth\_point()} conditions on). The real cohort shows the first half of that story; nothing in it shows the second. Simulation days 1--6 map to the research decision days 3--8, and outcome day 7 to day 9.
+
+%----------------------------------------------------------------------
+\section{Concepts}
+%----------------------------------------------------------------------
+
+\begin{description}[leftmargin=1.5em, itemsep=3pt]
+  \item[Landmark cohort.] Stays injury-free and observed at a fixed time (hour 48). Eligibility, exposure and covariates are all assessed on hours 0--48, the same window.
+  \item[The frozen exposure, as implemented.] The point TMLE does not freeze care; it summarises two days of charting into one label and never looks at care after hour 48, which responds to the patient. Covariates measured during the exposure window are not clean baseline confounders.
+  \item[Lagged design.] For decision day $t$ the covariates $L_t$ are the day $t-1$ record, the exposure $A_t$ is day $t$'s charting adequacy, and the outcome $Y_{t+1}$ is injury by the end of day $t+1$. Each day's eligibility precedes that day's decision.
+  \item[Exit-day artifact.] Under a flat four-chartings-a-day rule, a patient discharged at 09:00 was coded inadequate: 39\% of exit days reached four chartings against 96\% of other days. Adequacy is now every-6-hours-or-better over the hours actually observed. A structural positivity failure, found by outside review and fixed in the estimand.
+  \item[Natural course.] The ICU as it was, under the stated censoring model; the reference world for every policy contrast.
+  \item[Static regime, dynamic rule, MTP.] Static: $d_t = 1$. Dynamic: $d_t = d(h_t)$, a function of history alone. Modified treatment policy: $d_t = d(a_t, h_t)$, a function of the \emph{natural} exposure and the history \citep{diaz2012mtp,diaz2023lmtp}. The responsive and immobile-days policies are MTPs because on unflagged days they return $a_t$; the Braden rule as a dynamic rule instead \emph{forces} $A_t = 0$ on days with Braden $> 14$. (A stochastic shift of the propensity itself, the incremental propensity score intervention, is a further member of the family \citep{kennedy2019ipsi}; it is not used here.)
+  \item[Cumulative weight.] The clever covariate at node $t$ is a product over nodes $s \le t$ of density ratios $r_s = g^d_s / g_s$. For a binary exposure and a repair rule: on an unflagged day $r_s = 1$; on a flagged day $r_s = \mathbb I(a_s = 1) / \hat g_s(1 \mid h_s)$, which is $1 / \hat g_s$ when the observed $a_s = 1$ and $0$ when $a_s = 0$ \citep{diaz2023lmtp}.
+  \item[Effective sample size.] $\text{ESS}_t = (\sum_i w_{it})^2 / \sum_i w_{it}^2$: the number of equally weighted stays carrying the same information as the weighted sample at node $t$.
+  \item[The eligibility ladder.] Five nested-or-overlapping populations (A--E), each a function of hours-0--48 Braden minima and the Turns-by-Self record; the same TMLE run on each, so each rung estimates $E[Y(1) - Y(0) \mid S = 1]$ for its own $S$.
+\end{description}
+
+%----------------------------------------------------------------------
+\section{Why the Question is Longitudinal}
+%----------------------------------------------------------------------
+
+Turning is a decision remade every shift, in response to the deterioration that also causes injuries. The two-time-point DAG of Session 8a applies with six decision days: $L_1 \to A_1 \to L_2 \to A_2 \to \cdots \to Y$, with the red arrow $A_t \to L_{t+1}$ (today's charting and care shape tomorrow's record: Braden and immobility). $L_2$ is a confounder for $A_2 \to Y$ and a mediator for $A_1 \to Y$; no single regression handles both \citep{robins1986}.
+
+\textbf{The person-day data.} 234{,}643 ICU person-days in the daily grid \citep{johnson2023mimiciv}; decision days $t = 3, \ldots, 8$ with outcomes through day 9; 30{,}907 landmark stays injury-free through day 3; 915 injuries by day 9; censoring at ICU discharge and death, so the estimand lives in a world where patients stay observed through the horizon. \realcaveat
+
+\textbf{The longitudinal structure (report appendix A.2).} Per stay, $L_t$ = the day $t-1$ record (Braden, MAP, ventilation, vasopressors, lab count, device, and the immobility indicator $M_t$); $A_t = \mathbf 1\{\text{Position chartings on day } t \ge \lceil 4 h_t / 24 \rceil\}$ with $h_t$ the hours observed; $C_t = 1$ if the stay is still observed after day $t$ (0 = discharged or died on day $t$; \texttt{lmtp}'s coding, which \texttt{ltmle} receives as a \texttt{censored}/\texttt{uncensored} factor); $Y_{t+1}$ = injury by the end of day $t+1$ (monotone). History $H_t = (W, \bar L_t, \bar A_{t-1})$ with $W$ the full hours-0--48 confounder set.
+
+\textbf{The four worlds (appendix A.3).} A policy $d = (d_3, \ldots, d_8)$ maps history and natural exposure to an intervened exposure $A^d_t = d_t(A_t, H_t)$:
+\begin{align*}
+\text{always: } d_t &\equiv 1; \\
+\text{responsive: } d_t(a_t, h_t) &= \begin{cases} 1 & \text{if } \text{Braden}_t \le 14 \\ a_t & \text{otherwise;} \end{cases} \\
+\text{immobile days: } d_t(a_t, h_t) &= \begin{cases} 1 & \text{if } M_t = 1 \\ a_t & \text{otherwise;} \end{cases}
+\end{align*}
+with the natural course $d_t(a_t, h_t) = a_t$. Estimand per policy, on the survival scale: $\theta_d = P(Y^d_9 = 0)$, injury-free through day 9. Contrasts $\theta_d - \theta_{\text{natural}}$; negative means more injuries than observed care.
+
+%----------------------------------------------------------------------
+\section{Algorithm Boxes}
+%----------------------------------------------------------------------
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 1: point TMLE (Session 6b), as run on the landmark cohort}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Fit $\hat{\bar Q}(a, W) = \hat E[Y \mid A = a, W]$ with Super Learner (mean, GLM, lasso), $V$-fold cross-validation ($V = 10$ in the research run, 5 in the script; in the script $W$ is the baseline set plus the day-1 record).
+  \item Fit $\hat g(W) = \hat P(A = 1 \mid W)$ with the same library; read its minimum and first percentile before anything else.
+  \item Clever covariate as a function of $a$: $H(a, W) = \mathbb I(a = 1) / \hat g(W) - \mathbb I(a = 0) / (1 - \hat g(W))$.
+  \item Fluctuate: fit $\hat \epsilon$ at $a = A$ by logistic regression of $Y$ on $H(A, W)$ with offset $\text{logit}\, \hat{\bar Q}(A, W)$; then $\text{logit}\, \bar Q^*(a, W) = \text{logit}\, \hat{\bar Q}(a, W) + \hat\epsilon H(a, W)$.
+  \item $\hat\psi = \frac{1}{n} \sum_i [\bar Q^*(1, W_i) - \bar Q^*(0, W_i)]$, evaluated with $H(1, W_i)$ and $H(0, W_i)$ (not the observed $H(A_i, W_i)$: the classic bug); variance from the influence curve.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 2: LMTP for a modified treatment policy \citep{diaz2023lmtp,williams2023lmtp}}
+
+\textbf{Input}: wide data $(W, L_3, A_3, C_3, Y_4, \ldots, L_8, A_8, C_8, Y_9)$; a shift function $d_t(a_t, h_t)$; \texttt{mtp = TRUE} when $d_t$ reads $a_t$.
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Density ratios.} For each node $t$, estimate $r_t(a_t, h_t) = g^d_t(a_t \mid h_t) / g_t(a_t \mid h_t)$ by classification (observed vs shifted rows); cumulative weight $w_t = \prod_{s \le t} r_s$, times the censoring weights.
+  \item \textbf{Initialise} $\bar Q_{9} = \mathbf 1\{Y_9 = 0\}$ (survival coding).
+  \item \textbf{For $t = 8$ down to $3$}: regress $\bar Q^*_{t+1}$ on $(h_t, a_t)$, evaluate at $a_t = d_t(a_t, h_t)$, fluctuate along $w_t$ (the clever covariate), pass $\bar Q^*_t$ back.
+  \item \textbf{Output} $\hat \theta_d = \frac1n \sum_i \bar Q^*_3(h_{3,i}, d_3(a_{3,i}, h_{3,i}))$; standard error from the efficient influence function; cross-fit across folds.
+\end{enumerate}
+\textbf{Output in the script}: \texttt{lmtp\_contrast(fit\_d, ref = fit\_natural)} gives $\hat\theta_d - \hat\theta_{\text{natural}}$ on the survival scale.
+\end{minipage}}
+\end{center}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Algorithm 3: the positivity audit for a policy}
+\begin{enumerate}[leftmargin=1.5em]
+  \item Prespecify, before any fit: a per-day floor on $\hat g_t$ (0.05 in the supplement), an ESS floor (5\% of stays), and the trimming quantile (\texttt{.trim = 0.999} primary).
+  \item Fit the daily propensity on held-out stay-days; report its minimum, first percentile and median per policy.
+  \item From the fitted policy, extract the node density ratios, form the cumulative product, and report the 99th percentile and maximum of the final-node weight and the ESS at \emph{every} node.
+  \item Count the days the policy actually changes (its bite); the weights come from those days.
+  \item If any node's ESS is under the floor, report the contrast as \emph{inconclusive}. Run the trimming sensitivity (\texttt{.trim = 0.95}) and report both; do not move the primary trim after seeing the result.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+%----------------------------------------------------------------------
+\section{Results on the Longitudinal Question}
+%----------------------------------------------------------------------
+
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+policy (days 3--8, outcomes through day 9) & injury-free by day 9 (95\% CI) & vs natural, per 100 \\
+\midrule
+natural course & 94.8\% (94.3, 95.3) & N/A \\
+always adequate & 93.9\% (93.3, 94.6) & $-0.83$ ($-1.34$, $-0.33$) \\
+Braden-responsive repair & 94.2\% (93.7, 94.7) & $-0.58$ ($-0.81$, $-0.35$) \\
+adequate on immobile days only & 94.2\% (93.7, 94.7) & $-0.55$ ($-0.76$, $-0.35$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Lagged primary design, lasso-augmented library (the \texttt{\_rich} run), 30{,}907 stays, 915 injuries by day 9, censoring at ICU discharge and death, 5 folds, Markov order 2 on the history. Survival scale: negative = more injuries than observed care. All three full-cohort intervals exclude zero on the non-protective side; always vs responsive is $-0.25$ ($-0.60$, $+0.10$). \realcaveat
+
+\textbf{The ordering is the story.} The less a policy overrides the nurses' revealed judgment, the closer it sits to the natural course. Days that would need repair are disproportionately the days of patients spiraling toward injury: the point-treatment artifact in longitudinal clothes. In the evolving frame, as in the frozen one, every adjusted estimate leans non-protective. If repositioning's protection is real, it lives below the floor of what charting-based exposure can measure.
+
+\textbf{Learner sensitivity.} On the flawed first-pass design, swapping the working-model library for a lasso-augmented one with weights trimmed at the 99th percentile moved the dependent tier's always-adequate contrast from $-2.6$ to $+0.5$ ($-0.1$, $+1.1$) and the completely-immobile tier's from $-3.2$ to $+0.2$ ($-0.7$, $+1.0$), while the full cohort stayed put. On the lagged design the two libraries agree in every tier to a tenth of a point. The learner dependence was a property of the design, not of the data (using SuperLearner from Session 6a).
+
+\textbf{What the script shows.} \simest{on \LtwoNlmtp\ stays, \texttt{ltmle} gives \LtwoLtmleNatural\ percent injury-free by day 7 for the natural course (a sequential g-computation at the observed $A$, \texttt{gcomp = TRUE}, with no valid standard error: \texttt{ltmle} has no natural-course estimand), \LtwoLtmleAlways\ \LtwoLtmleAlwaysCI\ under always adequate and \LtwoLtmleDynamic\ under the Braden rule; \texttt{lmtp} estimates \LtwoLmtpNatural, \LtwoLmtpAlways, \LtwoLmtpResponsive\ and \LtwoLmtpImmobile\ for the natural, always, responsive and immobile-days worlds; contrasts vs natural \LtwoContrastAlways\ \LtwoContrastAlwaysCI, \LtwoContrastResponsive\ and \LtwoContrastImmobile\ per 100. The never regime, shown once as a positivity exhibit, gives \LtwoLtmleNever\ \LtwoLtmleNeverCI.} \simtruth{\LtwoTruthNatural, \LtwoTruthAlways, \LtwoTruthDynamic, \LtwoTruthResponsive\ and \LtwoTruthImmobile\ percent injury-free, from \texttt{truth\_policy()} at $n = 200{,}000$ with censoring removed.} Each estimator is compared only with the truth on its own row of the estimand table, and "within three standard errors" is a compatibility check, not proof of recovery.
+
+\textbf{The library must represent the modification.} In the simulation turning protects only on immobile days. A main-effects learner fits one treatment coefficient, an average over mobile and immobile days. Under \emph{always adequate} that diluted coefficient is applied on every day and the errors roughly cancel; under \emph{adequate on immobile days} it is applied only where the true effect is large, and the estimate is pulled toward zero. \simest{With \texttt{SL.mean} and \texttt{SL.glm} alone the immobile-days contrast is \LtwoContrastImmobileMain\ \LtwoContrastImmobileMainCI\ per 100; with the treatment-by-immobility learner \texttt{SL.glm.trt\_imm} (\texttt{clinical-arc-clinical-arc-shared/pbhlt\_learners.R}) added it is \LtwoContrastImmobile\ \LtwoContrastImmobileCI.} \simtruth{\LtwoTruthContrastImmobile\ per 100.} Double robustness protects you when one nuisance is wrong; it does not rescue a library in which no candidate can express the effect the policy targets. Real libraries handle this with flexible learners (splines, forests, boosting) or with interactions you choose from the clinical question.
+
+%----------------------------------------------------------------------
+\section{Positivity, Cumulatively}
+%----------------------------------------------------------------------
+
+\textbf{The daily propensity} (lasso on half the stay-days, 44{,}828 training rows; the heterogeneity supplement's support rule): minimum 0.11, first percentile 0.39, median 0.92; no stay-day under the 0.05 floor. Every single day looks fine.
+
+\textbf{The cumulative weights.} These are \texttt{lmtp}'s own fitted treatment-and-censoring density-ratio products $w$, read from the supported-shift refits that C3 introduces (stage 3: each policy applied only on stay-days where a frozen lasso propensity's cumulative $1/\hat g$ stays at or under 5; all 30{,}907 stays). The cap defines the supported policy; it is not a trim on $w$:
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+policy & final weight, 99th pct & final weight, max & smallest ESS (of 30{,}907) \\
+\midrule
+always & 18.7 & 80.8 & 1{,}835 \\
+responsive & 14.3 & 134.8 & 1{,}610 \\
+immobile days & 13.9 & 168.2 & 1{,}369 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent The cap bound little: 98.2\% of the enforced stay-days for the always policy stayed under it. \realcaveat
+
+\textbf{Why both can be true.} $(1/0.4)^6 \approx 244$: a patient at the first percentile of the daily propensity on each of six days carries a cumulative weight in the hundreds, although no single day is under any sensible floor. The floor you prespecify per day is not the floor that binds; positivity for a policy is a statement about the product, and about the days the policy touches.
+
+\textbf{Trimming.} \simest{the always fit's smallest per-node ESS is \LtwoEssMinAlways\ of \LtwoNlmtp; the largest cumulative weight \LtwoWeightMaxAlways, 99th percentile \LtwoWeightPninetynine; with \texttt{.trim = 0.95} the always-minus-natural contrast is \LtwoTrimSens\ per 100 against \LtwoContrastAlways\ at \texttt{.trim = 0.999}.} Trimming shrinks the variance and moves the estimand: a trimmed weight is a different policy on the stays it touches. Report both and say which is primary.
+
+%----------------------------------------------------------------------
+\section{Jenny's Question: the Eligibility Ladder}
+%----------------------------------------------------------------------
+
+Turning only matters for patients who cannot reposition themselves, and those are the patients nurses document most carefully. Restrict to them:
+
+\begin{center}
+\footnotesize
+\begin{tabular}{llrrr}
+\toprule
+rung (hours 0--48) & stays & crude RD & TMLE RD (95\% CI) & RR (95\% CI) \\
+\midrule
+A. all landmark stays & 31{,}224 & $+1.75$ & $+0.55$ ($-0.00$, $+1.10$) & 1.12 (1.00, 1.26) \\
+B. mobility 1--2 or bedfast (Jenny's rule) & 29{,}155 & $+1.80$ & $+0.59$ ($-0.00$, $+1.18$) & 1.12 (1.00, 1.26) \\
+C. B and Turns by Self never charted & 16{,}971 & $+0.86$ & $+0.75$ ($-0.17$, $+1.67$) & 1.11 (0.97, 1.27) \\
+D. mobility 1 at some assessment & 7{,}106 & $+1.82$ & $+1.05$ ($-0.47$, $+2.57$) & 1.12 (0.95, 1.32) \\
+E. mobility 1--2 at every assessment (raw rows) & 4{,}931 & $-0.55$ & $+0.53$ ($-1.64$, $+2.71$) & 1.04 (0.87, 1.25) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent Primary coding (no gap over 6 h vs a gap over 6 h), same confounders, learners and seed on each rung; RD per 100 by hour 384. Tier B's crude cells are suppressed in the committed table (the complement would expose sub-11 counts); the crude difference carries no counts. \realcaveat
+
+\textbf{Reading the ladder.} (1) The crude excess halves in tier C before any modeling, $+1.75 \to +0.86$, and TMLE then moves it little: a comparison of two populations, not a decomposition of confounding, but exactly the pattern mobility-related confounding predicts. (2) The adjusted relative risks barely move (1.12, 1.12, 1.11, 1.12, 1.04 down rungs A--E); the risk differences widen and lose precision, and in D and E a small benefit is not excluded. Tier E's RR of 1.04 (0.87 to 1.25) is the most nearly null number in the report. (3) The longitudinal policies rerun on the restricted tiers keep the full-cohort ordering (natural highest, always lowest, the two MTPs between); in tier E, where 93\% of person-days are immobile days, the three policies are nearly one policy; in tiers D and E every contrast's interval includes zero.
+
+\textbf{Eligibility shares the exposure window.} The landmark and every tier are defined on hours 0--48, the same window as the exposure, so the point estimates are adjusted associations within a population defined after treatment began \citep{suissa2008immortal}; tier C conditions on Turns by Self, charted by the same hands as the exposure, a possible collider. The same hours-0--48 Turns by Self item sits inside the 36-covariate $W$ of the primary TMLE, so the collider concern applies to the adjustment as well as to tier C. Tier E (raw Braden rows, no Turn item) and the lagged design, where each day's eligibility precedes that day's decision, are the answers to both. Session 11a turned this into a method (clone, censor, weight, aligned at time zero; \citealp{hernan2016targettrial}).
+
+%----------------------------------------------------------------------
+\section{Assumptions, in Longitudinal Form}
+%----------------------------------------------------------------------
+
+The g-formula identifies every estimand in this guide under the same three conditions, stated per decision day \citep{robins1986,hernan2020whatif}:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Consistency}: $\bar A = d(\bar A, \bar H) \Rightarrow Y = Y^d$. For the charted exposure this is where the arc's binding limitation lives: a patient turned but not charted, or charted on autopilot, is misclassified, and no estimator in C2 can see it.
+  \item \textbf{Sequential exchangeability}: $Y^d \perp (A_t, C_t) \mid H_t$ for all $t$. In the lagged design $H_t$ holds the previous day's record and the full hours-0--48 confounder set; nurse judgment richer than Braden plus measurement counts is the residual indication the report names.
+  \item \textbf{Positivity}, policy-specific: for an MTP the condition is only that the shifted value $d_t(a_t, h_t)$ has positive density where the natural value does, which is weaker than a static regime's requirement over every history. It is cumulative across days, and the audit of \S6 is how you check it.
+  \item \textbf{Censoring}: the longitudinal run censors at ICU discharge and death, a hypothetical world without either; the point analysis treats discharge as injury-free. Both conventions are named in the manifests. Death as a competing event is the principled alternative and is not yet run.
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Comparison Table and the Sign Box}
+%----------------------------------------------------------------------
+
+\begin{center}
+\small
+\begin{tabular}{p{2.6cm}p{3.6cm}p{3.6cm}p{4.2cm}}
+\toprule
+ & \textbf{point TMLE} & \textbf{LTMLE} & \textbf{LMTP} \\
+\midrule
+exposure & one hours-0--48 label & $\bar A = (A_3, \ldots, A_8)$ & $\bar A$ \\
+intervention & $A = 1$ vs $A = 0$ & static \texttt{abar}, dynamic \texttt{rule} & any $d_t(a_t, h_t)$: static, dynamic, MTP \\
+estimand & $E[Y(1)] - E[Y(0)]$, injury scale & $P(Y^{\bar a}_9 = 1)$, event scale & $\theta_d = P(Y^d_9 = 0)$, survival scale \\
+clever covariate & $H(a,W) = \mathbb I(a{=}1)/\hat g - \mathbb I(a{=}0)/(1-\hat g)$ & $\mathbb I(\bar A_t = \bar a_t) / \prod_{s \le t} \hat g_s(a_s \mid W, \bar L_s, \bar A_{s-1})$ & $\prod_{s \le t} r_s$, density ratios \\
+positivity & $0 < g(W) < 1$ & every history under $\bar a$ & policy-specific; weaker for an MTP \\
+censoring & discharge is injury-free & \texttt{Cnodes}, factor \texttt{censored}/\texttt{uncensored} & \texttt{cens}, 0/1 (1 = observed) \\
+learners & \texttt{Q.SL.library}, \texttt{g.SL.library} & \texttt{SL.library} & \texttt{learners\_trt}, \texttt{learners\_outcome} \\
+R call & \texttt{tmle()} & \texttt{ltmle()} & \texttt{lmtp\_tmle()} \\
+real result & $+0.55$ ($-0.00$, $+1.10$) per 100 & not run on the real data & $-0.83$, $-0.58$, $-0.55$ per 100 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{The sign box.} The point TMLE risk difference is on the \textbf{injury} scale: positive = more injuries. The primary coding is $+0.55$ per 100, RR 1.12 (1.00 to 1.26). The LMTP contrasts are on the \textbf{survival} scale: negative = more injuries than observed care. They are $-0.83$ (always), $-0.58$ (responsive) and $-0.55$ (immobile days) per 100. Both lean \textbf{non-protective}. Never flip one to match the other; say which scale you are on every time you print a number. In the code the trap is the same: \texttt{ltmle(survivalOutcome = TRUE)} reports the event probability and \texttt{lmtp\_tmle(outcome\_type = "survival")} the survival probability. \realcaveat
+\end{minipage}}
+\end{center}
+
+%----------------------------------------------------------------------
+\section{R Workflow Summary}
+%----------------------------------------------------------------------
+
+The script \texttt{code/L2\_tmle\_ltmle\_lmtp.R} runs on the simulated ICU of \texttt{clinical-arc-clinical-arc-shared/sim\_icu.R} (\texttt{full}: $n = 5{,}000$, \texttt{lmtp} on a 3{,}000-stay subsample; \texttt{smoke}: $n = 800$). Nothing in it reads the research data.
+
+\subsection*{Point TMLE}
+\begin{verbatim}
+library(tmle)
+SL_LIB  <- c("SL.mean", "SL.glm", "SL.glmnet")
+pt      <- to_point(sim$wide)   # landmark stays; A = A_1; Y = injury by day 7
+W_POINT <- c(W_COLS, paste0(L_COLS, "_1"))   # W plus the day-1 record
+fit <- tmle(Y = pt$Y, A = pt$A, W = pt[, W_POINT], family = "binomial",
+            Q.SL.library = SL_LIB,     # explicit: the default needs dbarts
+            g.SL.library = SL_LIB,
+            V.Q = 5, V.g = 5)
+fit$estimates$ATE$psi; fit$estimates$ATE$CI; fit$estimates$RR$psi
+quantile(fit$g$g1W, c(0, 0.01))        # read g before psi
+\end{verbatim}
+
+\subsection*{\texttt{ltmle}: static regime, dynamic rule, the positivity exhibit}
+\begin{verbatim}
+library(ltmle)
+ids  <- sort(sample(sim$wide$id, 3000))             # the longitudinal subsample
+wide <- sim$wide[match(ids, sim$wide$id), ]
+wl   <- wide[, setdiff(names(wide), "id")]  # time-ordered: W, L_1, A_1, C_1, Y_2
+for (cn in C_NODES)         # 1 = still observed -> factor censored/uncensored
+  wl[[cn]] <- BinaryToCensoring(is.uncensored = wl[[cn]])
+fit_always <- ltmle(wl, Anodes = A_NODES, Cnodes = C_NODES,
+                    Lnodes = unlist(L_NODES), Ynodes = Y_NODES,
+                    survivalOutcome = TRUE, abar = rep(1, 6),
+                    SL.library = c("SL.mean", "SL.glm"),
+                    SL.cvControl = list(V = 3))
+summary(fit_always, estimator = "tmle")   # P(injury by day 7): 100 * (1 - est)
+braden_rule <- function(row) as.numeric(row[BRADEN_COLS] <= 14)   # forces 0 too
+fit_dyn     <- ltmle(wl, ..., rule = braden_rule, ...)
+A_obs <- as.matrix(wide[, A_NODES]); A_obs[is.na(A_obs)] <- 0
+fit_natural <- ltmle(wl, ..., abar = A_obs, gcomp = TRUE, ...)  # g-comp; no SE
+fit_never   <- ltmle(wl, ..., abar = rep(0, 6), ...)   # positivity exhibit only
+\end{verbatim}
+
+\subsection*{\texttt{lmtp}: four worlds}
+\begin{verbatim}
+library(lmtp)
+shift_always     <- function(data, trt) rep(1L, nrow(data))
+shift_responsive <- function(data, trt) {
+  d <- sub("A_", "braden_", trt)
+  ifelse(!is.na(data[[d]]) & data[[d]] <= 14, 1L, data[[trt]]) }
+shift_immobile   <- function(data, trt) {
+  d <- sub("A_", "immobile_", trt)
+  ifelse(!is.na(data[[d]]) & data[[d]] == 1L, 1L, data[[trt]]) }
+future::plan(future::multisession, workers = 4)
+LMTP_LIB <- c("SL.mean", "SL.glm")                # both nuisances
+run <- function(shift, mtp, trim = 0.999)
+  lmtp_tmle(wide, trt = A_NODES, outcome = Y_NODES, baseline = W_COLS,
+            time_vary = L_NODES, cens = C_NODES,  # cens: 1 = still observed
+            shift = shift, mtp = mtp,
+            outcome_type = "survival", folds = 2,
+            learners_trt = LMTP_LIB, learners_outcome = LMTP_LIB,
+            control = lmtp_control(.trim = trim))
+f_nat <- run(NULL, FALSE);             f_alw <- run(shift_always, FALSE)
+f_res <- run(shift_responsive, TRUE);  f_imm <- run(shift_immobile, TRUE)
+lmtp_contrast(f_alw, f_res, f_imm, ref = f_nat)   # survival scale
+\end{verbatim}
+
+\subsection*{Density ratios and ESS}
+\begin{verbatim}
+weight_summary <- function(fit, ess_floor) {
+  r   <- fit$density_ratios                       # stays x decision days
+  cum <- t(apply(r, 1, cumprod))                  # cumulative weights
+  ess <- apply(cum, 2, function(wt) {
+    s <- sum(wt); if (!is.finite(s) || s <= 0) 0 else s^2 / sum(wt^2) })
+  last <- cum[, ncol(cum)]
+  list(ess_by_node = unname(ess), p99 = unname(quantile(last, .99)),
+       max = max(last),
+       inconclusive = any(ess < ess_floor * nrow(r)) || any(!is.finite(ess)))
+}
+weight_summary(f_alw, ess_floor = 0.05)
+run(shift_always, FALSE, trim = 0.95)              # trimming sensitivity
+\end{verbatim}
+
+%----------------------------------------------------------------------
+\section{Key Formulas}
+%----------------------------------------------------------------------
+
+{\small
+\begin{align*}
+\psi &= E[Y(1)] - E[Y(0)] = E\big[E(Y \mid A = 1, W) - E(Y \mid A = 0, W)\big] && \text{point, injury scale} \\
+H(a, W) &= \frac{\mathbb I(a = 1)}{g(W)} - \frac{\mathbb I(a = 0)}{1 - g(W)} && \text{point clever covariate} \\
+\bar Q_t &= E\big[\bar Q_{t+1} \mid W, \bar L_t, \bar A_t\big], \quad \bar Q_{K+1} = Y && \text{iterated expectations} \\
+H_t &= \frac{\mathbb I(\bar A_t = \bar a_t)}{\prod_{s \le t} g_s(a_s \mid W, \bar L_s, \bar A_{s-1})} && \text{LTMLE, static regime} \\
+r_t &= \frac{g^d_t(a_t \mid h_t)}{g_t(a_t \mid h_t)}, \qquad w_t = \prod_{s \le t} r_s && \text{LMTP density ratios} \\
+\theta_d &= P(Y^d_9 = 0), \qquad \text{contrast } \theta_d - \theta_{\text{natural}} && \text{survival scale} \\
+\text{ESS}_t &= \frac{(\sum_i w_{it})^2}{\sum_i w_{it}^2} && \text{effective sample size} \\
+\text{RR} &= \frac{E[Y(1)]}{E[Y(0)]}, \qquad \text{shrinkage} = \frac{\text{RD}_{\text{crude}} - \text{RD}_{\text{TMLE}}}{\text{RD}_{\text{crude}}} && \text{the headline}
+\end{align*}
+}
+
+%----------------------------------------------------------------------
+\section{Exercises}
+%----------------------------------------------------------------------
+
+\begin{exercise}
+The primary point estimate is $+0.55$ per 100 (95\% CI $-0.00$ to $+1.10$), RR 1.12 (1.00 to 1.26). A colleague reads this as ``regular repositioning harms patients''. Give three distinct reasons, each tied to a step of the roadmap, why that reading is not licensed, and state what the estimate does license.
+\end{exercise}
+
+\begin{exercise}
+Write the responsive shift function in R for the simulated layout (nodes \texttt{A\_1}, \ldots, \texttt{A\_6} with \texttt{braden\_t} in the same wide frame). Explain in two sentences why it must run with \texttt{mtp = TRUE}, and what \texttt{lmtp} would do wrong with \texttt{mtp = FALSE}.
+\end{exercise}
+
+\begin{exercise}
+The daily propensity under the support rule has minimum 0.11 and first percentile 0.39, and no stay-day is under the 0.05 floor; yet the always policy's largest cumulative weight is 80.8 and the immobile-days policy's 168.2. Reconcile these numbers with a calculation, and say what a prespecified floor should be a floor on.
+\end{exercise}
+
+\begin{exercise}
+The always policy's smallest per-node ESS is 1{,}835 of 30{,}907 stays. Write the ESS formula, explain what the number means in words, and state whether a 5\% ESS floor would call this fit inconclusive. Then say what it would take for the ESS to reach 30{,}907.
+\end{exercise}
+
+\begin{exercise}
+Restricting to tier C (dependent) cuts the crude risk difference from $+1.75$ to $+0.86$ per 100 while the TMLE estimate moves from $+0.55$ to $+0.75$. Explain why the report calls this ``a comparison of two populations, not a decomposition of confounding'', and write the estimand of the tier-C TMLE.
+\end{exercise}
+
+\begin{exercise}
+Under the first-pass design, 39\% of exit days reached four chartings against 96\% of other days. Explain why this is a positivity failure rather than a confounding problem, why it affected the natural course more than the intervention policies, and how the lagged design's adequacy definition removes it.
+\end{exercise}
+
+\begin{exercise}
+The script runs \texttt{lmtp} with \texttt{folds = 2} and a library of \texttt{SL.mean} and \texttt{SL.glm} for both nuisances, while the point-row \texttt{tmle()} adds \texttt{SL.glmnet}. Say what each choice trades off, what the report found when the library changed on the first-pass design versus the lagged design, and how you would decide whether a learner sensitivity is a finding about the data or about the design.
+\end{exercise}
+
+\begin{exercise}
+The longitudinal run censors at death; the point analysis treats discharge as injury-free. State the estimand each convention targets, say which world is hypothetical, and explain what a competing-risk formulation would estimate instead and why the report lists it first under ``what's next''.
+\end{exercise}
+
+%----------------------------------------------------------------------
+\section{Looking Ahead}
+%----------------------------------------------------------------------
+
+C3 asks the question C2 left open: who, if anyone, responds? Three questions hide in it (does the effect vary; who carries it; can you rank by it), answered in that order with the variance of the treatment effect, causal variable importance and the honest RATE, plus the excursion effect and the death negative control. Session 11a introduced clone-censor-weight for grace-period eligibility windows; Session 12b (C3) tackles VTE, causal forests, RATE, and TE-VIM, leading directly into Week 13 (XAI, SHAP, and CAPRE causal recourse).
+\bibliographystyle{plainnat}
+\bibliography{lectures}
+
+\end{document}

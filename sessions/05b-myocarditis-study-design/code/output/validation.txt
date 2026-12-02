@@ -1,0 +1,5 @@
+All records were generated independently of the course patient files.
+Seed 7115; 2,000 cases; one event per case; days 0-179 inclusive.
+Generating RI 2.5 on days 1-7; calendar multiplier 3 on days 60-119.
+The simulation does not estimate clinical vaccine safety effects.
+Daily/aggregated likelihood equivalence and interval totals verified.

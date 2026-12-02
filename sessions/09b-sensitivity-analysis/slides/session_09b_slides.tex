@@ -1,0 +1,370 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, calc, fit}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+\usepackage{array}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+\definecolor{highlightyellow}{RGB}{255,248,220}
+\definecolor{accentorange}{HTML}{E07020}
+\definecolor{softblue}{RGB}{233,242,251}
+\definecolor{softred}{RGB}{252,236,236}
+\definecolor{softgreen}{RGB}{235,247,235}
+
+\setbeamertemplate{footline}{}
+\setbeamertemplate{navigation symbols}{}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\psicausal}{\psi^{\mathrm{causal}}}
+\newcommand{\psistat}{\psi^{\mathrm{stat}}}
+\newcommand{\psihat}{\hat\psi}
+\newcommand{\gap}{\delta}
+
+\title{Sensitivity Analysis: Quantifying the Causal Gap}
+\subtitle{From Cornfield and Rosenbaum to E-Values, \texttt{sensemakr}, and \texttt{CP4}}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+\section{Three Distinct Objects: Causal Estimand, Statistical Estimand, Estimate}
+% ============================================================
+
+\begin{frame}{Asking ``How Wrong Could Our Causal Claim Be?''}
+
+Across Weeks 4 to 9a, we learned powerful estimators (\texttt{IPW}, \texttt{G-comp}, \texttt{TMLE}, \texttt{DoubleML}, \texttt{LTMLE}, \texttt{LMTP}) that extract maximum signal from observed covariates $W$.
+
+\vspace{0.3cm}
+Today (\textbf{Roadmap Steps 4, 7 \& 8; Checkpoint 4 `CP4`}) we ask a distinct question:
+\begin{quote}
+\emph{When identification assumptions hold imperfectly, how large would the hidden threat need to be to overturn our substantive conclusion?}
+\end{quote}
+
+\vspace{0.2cm}
+Answering clearly starts with separating \textbf{estimands}, \textbf{estimators}, and \textbf{estimates}.
+
+\end{frame}
+
+\begin{frame}{Vocabulary Precision: Estimand, Estimator, Estimate}
+
+\begin{description}
+  \item[Estimand] The population target quantity we want to learn.
+  \item[Estimator] The mathematical rule or algorithm applied to data to approximate an estimand.
+  \item[Estimate] The specific numerical value produced on one finite dataset.
+\end{description}
+
+\vspace{0.35cm}
+\begin{center}
+\fcolorbox{exposureblue}{softblue}{\parbox{0.92\textwidth}{\centering
+\textbf{Estimand} = population target \quad $\rightarrow$ \quad \textbf{Estimator} = algorithm \quad $\rightarrow$ \quad \textbf{Estimate} = sample number
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{In observational causal inference, there are \emph{two} estimands.}}
+
+\vspace{0.45cm}
+{\color{confoundergray} Separating what we want scientifically from what the observed data identify.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Three Layers to Keep Separate}
+
+\begin{center}
+\fcolorbox{uteahred}{softred}{\parbox{0.90\textwidth}{%
+\textbf{1. Causal Estimand ($\psicausal$):} Counterfactual quantity answering Step 1's scientific question (e.g., $\E[Y^1 - Y^0]$).
+}}
+\end{center}
+
+\vspace{0.15cm}
+\begin{center}
+\fcolorbox{exposureblue}{softblue}{\parbox{0.90\textwidth}{%
+\textbf{2. Statistical Estimand ($\psistat$):} Functional $\psi(P_0)$ of the observed data distribution (Step 5, e.g., $\E_W[\E(Y\mid A=1,W) - \E(Y\mid A=0,W)]$).
+}}
+\end{center}
+
+\vspace{0.15cm}
+\begin{center}
+\fcolorbox{outcomegreen}{softgreen}{\parbox{0.90\textwidth}{%
+\textbf{3. Sample Estimate ($\psihat$):} Finite-sample number returned by \texttt{tmle()}, \texttt{DoubleML}, or \texttt{MatchIt} (Step 6).
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{The Master Error Decomposition}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth, node distance=1.4cm, scale=0.92, transform shape]
+  \node[draw, rounded corners, fill=softred, minimum width=2.7cm, minimum height=1.0cm, align=center] (causal) {$\psicausal$\\[-1mm]\scriptsize causal estimand};
+  \node[draw, rounded corners, fill=softblue, minimum width=2.7cm, minimum height=1.0cm, right=2.7cm of causal, align=center] (stat) {$\psistat$\\[-1mm]\scriptsize statistical estimand};
+  \node[draw, rounded corners, fill=softgreen, minimum width=2.4cm, minimum height=1.0cm, right=2.5cm of stat, align=center] (est) {$\psihat$\\[-1mm]\scriptsize sample estimate};
+
+  \draw[<-, very thick, accentorange] (stat.west) -- node[above, align=center, font=\small] {identification error\\(the causal gap $\gap$)} (causal.east);
+  \draw[<-, very thick, exposureblue] (est.west) -- node[above, align=center, font=\small] {statistical estimation\\error} (stat.east);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.15cm}
+\[
+\underbrace{\psihat - \psicausal}_{\text{total error}}
+=
+\underbrace{(\psihat - \psistat)}_{\text{statistical error}}
++
+\underbrace{(\psistat - \psicausal)}_{\text{identification error (causal gap)}}
+\]
+
+\vspace{0.1cm}
+Semiparametric ML estimators shrink the first term; \textbf{sensitivity analysis} bounds and benchmarks the second term.
+
+\end{frame}
+
+\begin{frame}{Worked Example: Six Patients, One Drug, One Hidden Factor $U$}
+
+\small
+Suppose baseline clinical severity $W$ and treatment $A$ are recorded, while a genetic factor $U$ is unmeasured:
+
+\vspace{0.1cm}
+\begin{center}
+\footnotesize
+\begin{tabular}{cccccccc}
+\toprule
+\textbf{Patient} & $W$ & \textcolor{uteahred}{$U$ (hidden)} & $A$ & \textcolor{confoundergray}{$Y^0$} & \textcolor{confoundergray}{$Y^1$} & $Y_{\text{obs}}$ & \textcolor{outcomegreen}{True ITE} \\
+\midrule
+1 & mild & \textcolor{uteahred}{0} & 0 & \textcolor{confoundergray}{5} & \textcolor{confoundergray}{8} & 5 & \textcolor{outcomegreen}{+3} \\
+2 & mild & \textcolor{uteahred}{1} & 1 & \textcolor{confoundergray}{6} & \textcolor{confoundergray}{9} & 9 & \textcolor{outcomegreen}{+3} \\
+3 & mild & \textcolor{uteahred}{1} & 1 & \textcolor{confoundergray}{7} & \textcolor{confoundergray}{10} & 10 & \textcolor{outcomegreen}{+3} \\
+4 & severe & \textcolor{uteahred}{0} & 0 & \textcolor{confoundergray}{1} & \textcolor{confoundergray}{4} & 1 & \textcolor{outcomegreen}{+3} \\
+5 & severe & \textcolor{uteahred}{0} & 0 & \textcolor{confoundergray}{2} & \textcolor{confoundergray}{5} & 2 & \textcolor{outcomegreen}{+3} \\
+6 & severe & \textcolor{uteahred}{1} & 1 & \textcolor{confoundergray}{4} & \textcolor{confoundergray}{7} & 7 & \textcolor{outcomegreen}{+3} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.1cm}
+Every single patient has an exact causal effect of $+3.0$, so $\psicausal = 3.0$. Yet $U=1$ raises baseline outcomes and drives treatment uptake within every stratum of $W$!
+
+\end{frame}
+
+\begin{frame}{The Six-Patient Decomposition in Exact Numbers}
+
+\begin{columns}[c,totalwidth=\textwidth]
+\column{0.38\textwidth}
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[draw, rounded corners, fill=softred, minimum width=3.1cm, minimum height=0.8cm, align=center, font=\small] (c) {$\psicausal = 3.0$\\[-1mm]\scriptsize true ATE};
+  \node[draw, rounded corners, fill=softblue, minimum width=3.1cm, minimum height=0.8cm, align=center, font=\small, below=0.5cm of c] (s) {$\psistat = 5.0$\\[-1mm]\scriptsize $W$-standardized};
+  \node[draw, rounded corners, fill=softgreen, minimum width=3.1cm, minimum height=0.8cm, align=center, font=\small, below=0.5cm of s] (e) {$\psihat = 6.0$ (crude) / $5.0$ (DR)};
+\end{tikzpicture}
+
+\column{0.58\textwidth}
+\small
+\textbf{Unadjusted contrast ($\psihat = 8.67 - 2.67 = 6.0$):}
+\[
+  \underbrace{3.0}_{\text{total}} = \underbrace{1.0}_{\color{exposureblue}\text{stat.\ error}} + \underbrace{2.0}_{\color{uteahred}\text{causal gap}}
+\]
+
+\textbf{Exact G-comp / IPW / TMLE on $W$ ($\psihat = 5.0$):}
+\[
+  \underbrace{2.0}_{\text{total}} = \underbrace{0.0}_{\color{exposureblue}\text{stat.\ error}} + \underbrace{2.0}_{\color{uteahred}\text{causal gap}}
+\]
+\end{columns}
+
+\vspace{0.2cm}
+\begin{center}
+\fcolorbox{uteahred}{highlightyellow}{\parbox{0.88\textwidth}{\centering
+Adjusting for $W$ eliminates statistical error completely ($\psihat - \psistat = 0$), while the $+2.0$ causal gap from hidden $U$ remains intact.
+}}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{What TMLE Solves vs.\ What Requires Step 7 Sensitivity Analysis}
+
+\begin{columns}[T,totalwidth=\textwidth]
+\column{0.48\textwidth}
+\begin{block}{Solved by Doubly Robust ML (Step 6)}
+\begin{itemize}
+  \item Functional-form bias in $\hat{Q}(A,W)$ or $\hat{g}(W)$
+  \item Semiparametric variance efficiency
+  \item Valid $\sqrt{n}$ confidence intervals around $\psistat$
+\end{itemize}
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{Requires Step 7 Sensitivity Auditing}
+\begin{itemize}
+  \item Unmeasured confounders $U$ ($Y^a \not\perp\!\!\!\perp A \mid W$)
+  \item Structural positivity violations
+  \item Differential measurement error or selection
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.3cm}
+\begin{center}
+\fcolorbox{uteahred}{highlightyellow}{\parbox{0.84\textwidth}{\centering
+\textbf{A narrow confidence interval around $\psistat$ still misses $\psicausal$ by $\gap$.}
+}}
+\end{center}
+
+\end{frame}
+
+% ============================================================
+\section{Evolution of Quantitative Sensitivity Frameworks}
+% ============================================================
+
+\begin{frame}{From Cornfield (1959) to the Modern Causal Roadmap}
+
+\begin{center}
+\resizebox{0.93\textwidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth]
+  \draw[very thick, confoundergray] (0,0) -- (11.3,0);
+  \draw[very thick, exposureblue] (0,2.3) -- (11.3,2.3);
+
+  \node[anchor=east, font=\small\bfseries] at (-0.3,0) {Sensitivity track};
+  \node[anchor=east, font=\small\bfseries, text=exposureblue] at (-0.3,2.3) {Estimation track};
+
+  \foreach \x/\lab/\yr in {
+    1.6/{G-comp / MSMs}/1986--90s,
+    4.8/{TMLE}/2006,
+    7.3/{DoubleML}/2018,
+    10.0/{LMTP \& CAPRE}/2023--26
+  }{
+    \fill[exposureblue] (\x,2.3) circle (2.3pt);
+    \draw[exposureblue, thick] (\x,2.3) -- (\x,2.72);
+    \node[align=center, font=\scriptsize, text=exposureblue, above=0.08cm] at (\x,2.72) {\lab\\[-1mm]{\color{confoundergray}\yr}};
+  }
+
+  \foreach \x/\lab/\yr in {
+    1.1/{Cornfield bounds}/1959,
+    3.7/{Rosenbaum $\Gamma$}/2002,
+    6.1/{D\'{\i}az--vdL gap}/2013,
+    8.3/{E-value}/2017,
+    10.5/{\texttt{sensemakr} $RV_q$}/2020
+  }{
+    \fill[uteahred] (\x,0) circle (2.3pt);
+    \draw[uteahred, thick] (\x,0) -- (\x,-0.42);
+    \node[align=center, font=\scriptsize, below=0.08cm] at (\x,-0.42) {\lab\\[-1mm]{\color{confoundergray}\yr}};
+  }
+\end{tikzpicture}%
+}
+\end{center}
+
+\vspace{0.2cm}
+Cornfield showed that for a hidden genetic trait to explain the $9\times$ lung-cancer risk in smokers, that trait had to be at least $9\times$ more prevalent among smokers than nonsmokers.
+
+\end{frame}
+
+\begin{frame}{Framework 1: Rosenbaum's $\Gamma$ for Matched Studies (\texttt{sensitivitymw})}
+
+Within matched pairs $(i, j)$ identical on measured covariates $W$, how much could treatment assignment odds still differ due to an unmeasured factor $U$?
+\[
+  \frac{1}{\Gamma} \le \frac{P(A_i = 1 \mid W, U_i)\big/\bigl(1 - P(A_i = 1 \mid W, U_i)\bigr)}{P(A_j = 1 \mid W, U_j)\big/\bigl(1 - P(A_j = 1 \mid W, U_j)\bigr)} \le \Gamma
+\]
+
+\begin{itemize}
+  \item $\Gamma = 1.0$: Exact randomization within matched pairs.
+  \item Sweep $\Gamma = 1.5, 2.0, 3.0, 4.0, \dots$ to find the tipping point where the upper-bound $p$-value crosses $\alpha = 0.05$.
+  \item \textbf{Empirical welders example (\texttt{erpcp}):} Robust at $\Gamma = 3.0$ ($p < 0.05$), overturns near $\Gamma \approx 3.5$--$4.0$.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Framework 2: VanderWeele \& Ding's E-Value (2017)}
+
+For an observed risk ratio $RR \ge 1$ (invert $1/RR$ first when $RR < 1$):
+\[
+  \text{E-value} = RR + \sqrt{RR \times (RR - 1)}
+\]
+
+\begin{itemize}
+  \item Minimum strength of association (on the risk-ratio scale) that an unmeasured confounder would need with \textbf{both} treatment $A$ and outcome $Y$, conditional on $W$, to shift the observed $RR$ all the way to $1.0$.
+  \item \textbf{Reporting standard:} Always report \emph{two} E-values: one for the point estimate (e.g., $RR = 2.5 \Rightarrow \text{E-value} = 4.44$) and one for the \textbf{95\% CI limit closest to the null}.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Framework 3: Partial-$R^2$ Contours \& Benchmarking (\texttt{sensemakr})}
+
+\textbf{Cinelli \& Hazlett (2020):} Parameterize an omitted confounder $U$ by the residual variance it explains in treatment ($R^2_{A \sim U \mid W}$) and outcome ($R^2_{Y \sim U \mid A, W}$):
+
+\begin{itemize}
+  \item \textbf{Robustness Value ($RV_{q=1}$):} Equal partial-$R^2$ in both $A$ and $Y$ required to drive the point estimate to zero (e.g., $13.9\%$ in the empirical Darfur data).
+  \item \textbf{$RV_{q=1, \alpha=0.05}$:} Equal partial-$R^2$ required for the 95\% CI to cross zero ($7.6\%$ in Darfur).
+  \item \textbf{Covariate Benchmarking:} Plot $1\times, 2\times, 3\times$ multiples of your strongest measured confounder (such as \texttt{female} in Darfur) directly on the bias contour map!
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Framework 4: Nonparametric Causal-Gap / G-Value Bounds}
+
+\textbf{D\'{\i}az \& van der Laan (2013); Luedtke, D\'{\i}az \& van der Laan (2015):}
+\begin{itemize}
+  \item Broadest framing: applies to \textbf{any asymptotically linear estimator} (\texttt{TMLE}, \texttt{LTMLE}, \texttt{LMTP}) and encompasses unmeasured confounding, measurement error, and selection bias simultaneously via $\gap = \psistat - \psicausal$.
+\end{itemize}
+
+\begin{columns}[c]
+\column{0.48\textwidth}
+\begin{center}
+\includegraphics[width=0.92\textwidth]{images/Gap.png}
+\end{center}
+\column{0.48\textwidth}
+\begin{center}
+\includegraphics[width=0.86\textwidth]{images/Bounds.png}
+\end{center}
+\end{columns}
+
+\footnotesize
+\textit{Simulated van der Laan--Gruber DGP:} G-comp, IPW, and TMLE all converge tightly to $\psistat = 0.61$ (missing $\psicausal = 0.54$), while sensitivity bounds $[0.47, 0.68]$ honestly bracket causal truth.
+
+\end{frame}
+
+% ============================================================
+\section{Checkpoint 4 (\texttt{CP4}) and Post-Break Preview}
+% ============================================================
+
+\begin{frame}{Living Study Record: Checkpoint 4 (\texttt{CP4})}
+
+Update \textbf{Steps 4 and 7} of your study record at \href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com} or in \texttt{causal\_roadmap\_study\_record.md}:
+
+\begin{enumerate}
+  \item \textbf{Primary Causal Gap Threat (Step 4):} Name the single strongest plausible violation of identification in your study (specific unmeasured confounder $U$, differential capture, or censoring).
+  \item \textbf{Prespecified Quantitative Benchmark (Step 7):} Select the sensitivity framework matched to your estimator (\texttt{E-value} + CI bound, \texttt{sensemakr} $RV_q$ with a named measured benchmark covariate, \texttt{Rosenbaum $\Gamma$}, negative control, or causal-gap bound).
+  \item \textbf{Decision-Reversal Threshold:} State ahead of seeing final results what numerical value would lead you to downgrade a causal claim to an adjusted association.
+\end{enumerate}
+
+\vspace{0.15cm}
+\footnotesize
+\textbf{After Spring Break (Week 11):} Target Trial Emulation under grace periods, Immortal Time Bias, Clone--Censor--Weight vs.\ LTMLE (`11a`), and Part I of the \textbf{ICU Repositioning Clinical Arc} (`11b`).
+
+\end{frame}
+
+\end{document}

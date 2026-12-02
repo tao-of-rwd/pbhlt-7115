@@ -1,0 +1,89 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={Session 7b Study Guide: Instrumental Variables and Checkpoint 3}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt,leftmargin=1.5em}
+
+\title{\textbf{Study Guide: Session 7b}\\Instrumental Variables, Principal Strata, and Checkpoint 3 (\texttt{CP3})}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Roadmap Steps 2, 4, 5 \& 6}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{1. Identification When the Back Door Is Blocked}
+Backdoor estimators (\texttt{IPW}, \texttt{Matching}, \texttt{G-computation}, \texttt{AIPW}, \texttt{TMLE}, \texttt{DoubleML}) require conditional exchangeability given measured covariates ($Y^a \perp\!\!\!\perp A \mid W$). When an unmeasured common cause $U$ affects both $A$ and $Y$, backdoor adjustment cannot close $A \leftarrow U \to Y$. \textbf{Instrumental Variable (IV)} estimation instead exploits an external variable $Z$ that induces variation in $A$ that is independent of $U$ and has zero direct path to $Y$.
+
+\section*{2. The Four IV Assumptions}
+\begin{enumerate}
+  \item \textbf{Relevance ($Z \not\perp\!\!\!\perp A$):} $E[A \mid Z=1] \neq E[A \mid Z=0]$. \emph{Empirically testable} via the first-stage $F$-statistic ($F > 10$ rule of thumb; Staiger \& Stock, 1997).
+  \item \textbf{Exclusion Restriction ($Y^{z,a} = Y^a$):} $Z$ influences $Y$ solely through treatment $A$ (no direct $Z \to Y$ arrow or alternative behavioral pathway). \emph{Untestable; defended by domain knowledge and design.}
+  \item \textbf{Instrument Exchangeability ($(Y^{z,a}, A^z) \perp\!\!\!\perp Z \mid W$):} $Z$ shares no unmeasured common causes with $Y$ or $A$. Guaranteed in randomized encouragement trials; argued substantively in observational studies.
+  \item \textbf{Monotonicity ($A_i^{z=1} \ge A_i^{z=0}$ for all $i$):} No \emph{defiers}. Ensures the Wald ratio identifies a non-negative weighted average over a well-defined principal stratum.
+\end{enumerate}
+
+\section*{3. Principal Compliance Strata and LATE / CACE}
+Under binary $Z \in \{0,1\}$ and binary $A \in \{0,1\}$, potential treatments $(A^0, A^1)$ partition subjects into four latent types:
+\begin{center}
+\small
+\begin{tabular}{@{}lccl@{}}
+\toprule
+\textbf{Principal Stratum} & $A^0$ & $A^1$ & \textbf{Role in IV Identification} \\
+\midrule
+Compliers & $0$ & $1$ & Treatment shifts with $Z$; \textbf{target of LATE / CACE} \\
+Always-takers & $1$ & $1$ & Always treated ($A^1 - A^0 = 0$); zero signal from $Z$ \\
+Never-takers & $0$ & $0$ & Never treated ($A^1 - A^0 = 0$); zero signal from $Z$ \\
+Defiers & $1$ & $0$ & Ruled out by monotonicity ($P(\text{Defier}) = 0$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In trials with \textbf{one-sided noncompliance} (where control units have zero access to the experimental device, $P(A=1 \mid Z=0) = 0$), always-takers and defiers cannot exist, so only compliers and never-takers remain.
+
+\section*{4. The Wald Estimator and Two-Stage Least Squares (2SLS)}
+For binary $Z$ without covariates, rescaling the Intention-to-Treat ($\text{ITT}$) effect by the first-stage complier share recovers the Complier Average Causal Effect:
+\[
+  \widehat{\text{CACE}} = \frac{E[Y \mid Z=1] - E[Y \mid Z=0]}{E[A \mid Z=1] - E[A \mid Z=0]} = \frac{\text{ITT}_Y}{P(\text{Compliers})}.
+\]
+\textbf{Worked Illustration (TRICORDER setup):} If $P(A=1 \mid Z=0) = 0.00$, $P(A=1 \mid Z=1) = 0.60$, $E[Y \mid Z=0] = 0.05$, and $E[Y \mid Z=1] = 0.08$, then $\text{ITT}_Y = 0.03$, $P(\text{Compliers}) = 0.60$, and $\widehat{\text{CACE}} = 0.03 / 0.60 = +0.05$ (5 percentage points among complier practices).
+
+With continuous instruments or baseline covariates $W$, \textbf{2SLS} fits:
+\begin{align*}
+  \text{Stage 1:} \quad & A_i = \alpha_0 + \alpha_1 Z_i + \alpha_2^\top W_i + \epsilon_i \implies \hat{A}_i \\
+  \text{Stage 2:} \quad & Y_i = \beta_0 + \beta_1 \hat{A}_i + \beta_2^\top W_i + \nu_i,
+\end{align*}
+where every covariate $W_i$ included in Stage 2 must also appear in Stage 1, and valid asymptotic standard errors must use structural residuals $Y_i - \hat{\beta}_0 - \hat{\beta}_1 A_i - \hat{\beta}_2^\top W_i$ rather than naive second-stage \texttt{lm()} residuals!
+
+\section*{5. Weak Instruments Warning}
+When $E[A \mid Z=1] - E[A \mid Z=0]$ is close to zero ($F < 10$, as in the NHEFS cigarette-price instrument), small sampling noise in the numerator gets divided by a near-zero denominator, producing wide confidence intervals, non-normal finite-sample distributions, and bias pulled toward the confounded OLS estimate.
+
+\section*{6. Checkpoint 3 (\texttt{CP3}) and Looking Ahead to Session 8a}
+\begin{itemize}
+  \item \textbf{Checkpoint 3 (\texttt{CP3}):} Log your primary point-treatment estimator (Step 6) and audit unmeasured-confounding versus IV plausibility (Steps 4--5) in \href{https://navigator.tao-rwd.com}{Causal Navigator} or \texttt{causal\_\allowbreak roadmap\_\allowbreak study\_\allowbreak record.md}. Retaining your backdoor target estimand when no valid instrument exists earns full equal credit.
+  \item \textbf{Next (Session 8a):} We move from single-timepoint exposures to \textbf{Longitudinal Treatment Strategies (\texttt{LTMLE} \& \texttt{LMTP})} when treatments and confounders evolve over time ($L_1 \to A_1 \to L_2 \to A_2 \to Y$).
+\end{itemize}
+
+\end{document}

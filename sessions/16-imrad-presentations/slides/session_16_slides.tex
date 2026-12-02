@@ -1,0 +1,310 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\definecolor{imradI}{RGB}{70, 130, 180}
+\definecolor{imradM}{RGB}{139, 90, 43}
+\definecolor{imradR}{RGB}{34, 139, 34}
+\definecolor{imradD}{RGB}{153, 50, 153}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+% Title information
+\title{Structuring Causal Studies with IMRAD}
+\subtitle{Turning your 8-step Causal Roadmap into a clear scientific briefing}
+\author{PBHLT 7115 $\cdot$ Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% TITLE
+% ============================================================
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: THE FRAMEWORK
+% ============================================================
+
+\begin{frame}{Assembling the Pieces ("Build-A-Bear" Studio)}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\vspace{0.2cm}
+Across fifteen weeks you have built a full causal toolkit:
+\begin{itemize}
+  \setlength{\itemsep}{5pt}
+  \item Target trials, DAGs, and the 8-step Causal Roadmap
+  \item Propensity weighting, matching, and SCCS
+  \item G-computation, TMLE, DML, and IV
+  \item Longitudinal LTMLE, LMTP, \texttt{grf}, and CAPRE
+  \item ITS, RDD, staggered DiD (\texttt{sunab}), and PopHIVE DDD
+\end{itemize}
+
+\vspace{0.3cm}
+Today we assemble those pieces into a crisp, honest scientific briefing.
+\end{column}
+\begin{column}{0.40\textwidth}
+\IfFileExists{images/build_a_bear.png}{\includegraphics[width=\textwidth]{images/build_a_bear.png}}{}
+\end{column}
+\end{columns}
+\end{frame}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Define the question. Audit the data. Earn identification. Estimate honestly.}}
+
+\vspace{0.5cm}
+{\color{confoundergray} IMRAD maps directly onto the 8-step Causal Roadmap.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{IMRAD Maps Directly onto the 8-Step Causal Roadmap}
+
+Scientific narrative (\textbf{IMRAD}) and the \textbf{Causal Navigator} Roadmap (\url{https://navigator.tao-rwd.com}) organize the exact same reasoning:
+
+\vspace{0.08cm}
+\begin{center}
+\begin{tikzpicture}[
+  block/.style={rectangle, rounded corners=4pt, minimum width=2.2cm, minimum height=0.82cm,
+                text=white, font=\small\bfseries, align=center},
+  arr/.style={-{Stealth[length=3mm]}, thick, gray}
+]
+\node[block, fill=imradI] (I) at (0,0) {Introduction};
+\node[block, fill=imradM] (M) at (3.6,0) {Data \& Methods};
+\node[block, fill=imradR] (R) at (7.2,0) {Results};
+\node[block, fill=imradD] (Di) at (10.8,0) {Discussion};
+
+\draw[arr] (I) -- (M);
+\draw[arr] (M) -- (R);
+\draw[arr] (R) -- (Di);
+
+\node[font=\scriptsize\bfseries, imradI] at (0,-0.72) {Steps 1--2 (Q)};
+\node[font=\scriptsize\bfseries, imradM] at (3.6,-0.72) {Steps 3--7 (D $\cdot$ M)};
+\node[font=\scriptsize\bfseries, imradR] at (7.2,-0.72) {Step 8 Estimates};
+\node[font=\scriptsize\bfseries, imradD] at (10.8,-0.72) {Step 8 Causal Gap};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.08cm}
+
+{\small
+\begin{itemize}
+  \setlength{\itemsep}{1.5pt}
+  \item \textcolor{imradI}{\textbf{Introduction (Steps 1--2):}} Target trial question, time zero, contrast, and clinical or policy stakes
+  \item \textcolor{imradM}{\textbf{Methods (Steps 3--7):}} Data provenance, unit of analysis, DAG, identifiability, estimand, estimator, sensitivity
+  \item \textcolor{imradR}{\textbf{Results (Step 8):}} Crude vs.\ adjusted estimates, overlap/pre-trend diagnostics, and sensitivity bounds
+  \item \textcolor{imradD}{\textbf{Discussion (Step 8):}} Strength-matched conclusion, causal-gap limitations, and alternative designs
+\end{itemize}}
+\end{frame}
+
+% ============================================================
+% PART 2: WORKED EXAMPLE
+% ============================================================
+
+\section{Worked Example: Anemia and Coronary Heart Disease}
+
+% --- Minimalist transition ---
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Does anemia increase the risk of coronary heart disease?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} A worked synthetic briefing in base R (\texttt{code/anemia\_demo.Rmd}).}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{\textcolor{imradI}{Introduction (Steps 1--2):} Question and Laboratory Setup}
+
+\textbf{Target causal question:} Among older adults, how much does baseline anemia alter incident coronary heart disease (CHD) risk?
+
+\vspace{0.3cm}
+
+\begin{itemize}
+  \setlength{\itemsep}{6pt}
+  \item Anemia co-occurs with older age and chronic kidney disease (CKD), confounding raw clinical associations
+  \item In \texttt{anemia\_demo.Rmd}, we generate a synthetic Framingham-inspired cohort ($N = 2{,}000$) using explicit \textbf{base-R structural equations} (following our Week 2 base-R and Credence benchmark workflow)
+  \item Evaluating exact \texttt{do(Anemia = 1)} and \texttt{do(Anemia = 0)} interventions on $500{,}000$ draws yields the \textbf{simulated oracle truth}
+\end{itemize}
+
+\vspace{0.25cm}
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\small%
+\textbf{In your project:} State your target population, exposure, comparator, time zero, and outcome before introducing any regression equation.}}
+\end{frame}
+
+\begin{frame}{\textcolor{imradM}{Methods (Step 2):} Show and Walk the DAG}
+
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={circle, draw, thick, minimum size=1.25cm, font=\small\bfseries, align=center},
+  edge/.style={-{Stealth[length=3mm]}, thick},
+  causal/.style={-{Stealth[length=3mm]}, very thick, uteahred}
+]
+\node[var, fill=confoundergray!20] (age) at (0,2.2) {Age};
+\node[var, fill=confoundergray!20] (sex) at (5,2.2) {Sex};
+\node[var, fill=confoundergray!20] (ckd) at (2.5,0) {CKD};
+\node[var, fill=exposureblue!20] (anemia) at (-1,-2.2) {Anemia};
+\node[var, fill=outcomegreen!20] (chd) at (6,-2.2) {CHD};
+
+\draw[edge] (age) -- (ckd);
+\draw[edge] (age) to[bend right=20] (anemia);
+\draw[edge] (age) to[bend left=10] (chd);
+\draw[edge] (sex) -- (ckd);
+\draw[edge] (sex) to[bend right=10] (anemia);
+\draw[edge] (sex) to[bend left=20] (chd);
+\draw[edge] (ckd) -- (anemia);
+\draw[edge] (ckd) -- (chd);
+
+\draw[causal, line width=2pt] (anemia) -- node[below, font=\small, text=uteahred] {Target Contrast} (chd);
+\end{tikzpicture}
+\end{center}
+\end{frame}
+
+\begin{frame}{\textcolor{imradM}{Methods (Steps 3--5):} Identifiability and Estimand}
+
+\textbf{Minimally sufficient adjustment set:} $W = \{\text{Age, Sex, CKD}\}$
+
+\vspace{0.3cm}
+
+Conditioning on $W$ blocks every backdoor path linking Anemia and CHD:
+\begin{itemize}
+  \setlength{\itemsep}{6pt}
+  \item $\text{Anemia} \leftarrow \text{Age} \rightarrow \text{CHD}$ and $\text{Anemia} \leftarrow \text{Age} \rightarrow \text{CKD} \rightarrow \text{CHD}$
+  \item $\text{Anemia} \leftarrow \text{Sex} \rightarrow \text{CHD}$ and $\text{Anemia} \leftarrow \text{Sex} \rightarrow \text{CKD} \rightarrow \text{CHD}$
+  \item $\text{Anemia} \leftarrow \text{CKD} \rightarrow \text{CHD}$
+\end{itemize}
+
+\vspace{0.3cm}
+
+\textbf{Target estimands:} Marginal causal risk difference $\psi_{\mathrm{RD}} = E[Y(1)] - E[Y(0)]$ and marginal causal odds ratio $\psi_{\mathrm{OR}}$.
+\end{frame}
+
+\begin{frame}{\textcolor{imradM}{Methods (Steps 6--7):} Estimators, Diagnostics, and Sensitivity}
+
+We triangulate across three estimators on the simulated sample ($N = 2{,}000$):
+\begin{enumerate}
+  \setlength{\itemsep}{6pt}
+  \item \textbf{Unadjusted (Crude) Logistic Model:} baseline association prior to deconfounding
+  \item \textbf{Stabilized IPTW + Sandwich SEs:} reweights by $\hat{g}(W) = \hat{P}(A=1 \mid W)$ after auditing propensity overlap
+  \item \textbf{Standardized G-Computation:} predicts $\hat{Q}(1, W_i)$ and $\hat{Q}(0, W_i)$ and averages over the sample distribution of $W$
+\end{enumerate}
+
+\vspace{0.25cm}
+\textbf{Step 7 Sensitivity Check:} Compute VanderWeele's E-value on the adjusted odds ratio to quantify how strong an unmeasured confounder $U$ would have to be in real EHR data to explain away the estimate.
+\end{frame}
+
+\begin{frame}{\textcolor{imradR}{Results (Step 8):} Simulated Benchmark Summary}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{p{4.3cm} c p{4.8cm}}
+\toprule
+\textbf{Quantity / Estimator} & \textbf{Simulated OR} & \textbf{Role in Briefing} \\
+\midrule
+Oracle Truth (500k \texttt{do()} draws) & $1.47$ & Ground-truth benchmark (simulation) \\
+Crude Unadjusted Association & Inflated ($> 1.65$) & Confounded upward by Age, Sex, CKD \\
+Stabilized IPTW (adjusted for $W$) & Recovers $\approx 1.47$ & Propensity weighting removes $W$ bias \\
+Standardized G-Computation & Recovers $\approx 1.47$ & Outcome standardization triangulates IPTW \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.3cm}
+{\small\color{confoundergray} Exact simulated point estimates and sandwich 95\% CIs are reproduced in \texttt{code/anemia\_demo.Rmd} (\texttt{set.seed(12345)}).}
+\end{frame}
+
+\begin{frame}{\textcolor{imradD}{Discussion (Step 8):} Strength-Matched Interpretation}
+
+\begin{itemize}
+  \setlength{\itemsep}{7pt}
+  \item \textbf{Substantive summary:} Adjusting for Age, Sex, and CKD removes upward confounding bias and brings both stabilized IPTW and G-computation in line with the simulated oracle effect.
+  \item \textbf{Translating to empirical data:} In an observational cohort without oracle access, Discussion must evaluate:
+  \begin{itemize}
+    \setlength{\itemsep}{4pt}
+    \item Unmeasured confounders in the causal gap (inflammation, occult malignancy, nutritional status) benchmarked via the E-value
+    \item Exposure timing and reverse causation between subclinical cardiovascular disease and anemia
+    \item Alternative designs (for example, longitudinal \texttt{LTMLE} across repeated hemoglobin labs)
+  \end{itemize}
+\end{itemize}
+\end{frame}
+
+% ============================================================
+% PART 3: PRESENTATION CRAFT
+% ============================================================
+
+\section{Presentation Craft and Peer Review}
+
+\begin{frame}{Principles of a Clear Causal Briefing}
+\begin{itemize}
+  \setlength{\itemsep}{8pt}
+  \item \textbf{Lead with Step 1:} Make the clinical or policy decision concrete before introducing equations.
+  \item \textbf{Walk your DAG:} Point out the key backdoor path, any mediator you left unadjusted, and any collider or recording sink you avoided.
+  \item \textbf{Show diagnostics:} One propensity-overlap plot, Love plot, or event-study pre-trend figure earns more trust than five regression tables.
+  \item \textbf{Separate simulated vs.\ empirical numbers:} Label oracle truths and synthetic cohorts explicitly on every table.
+  \item \textbf{Match claim strength to Step 4:} State clearly whether identification held or left a non-zero causal gap.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Five Briefing Pitfalls to Avoid}
+\begin{enumerate}
+  \setlength{\itemsep}{8pt}
+  \item \textbf{Opening with estimator acronyms} before the audience knows the target population or outcome.
+  \item \textbf{Flashing an unreadable DAG} without naming the adjustment set $W$ and primary unmeasured threat $U$.
+  \item \textbf{Pasting raw R console screenshots} in place of a clean 3-row formatted comparison table.
+  \item \textbf{Treating statistical significance ($p < 0.05$) as proof of causal identification} when $G_1$ is small or $U$ is plausible.
+  \item \textbf{Omitting limitations:} naming your sharpest threat and bounding it with Step 7 sensitivity analysis builds scientific credibility.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Your Starter Kit (\texttt{sessions/16-imrad-presentations/})}
+\vspace{0.2cm}
+\begin{enumerate}
+  \setlength{\itemsep}{6pt}
+  \item \textbf{Export Checkpoints \texttt{CP1}--\texttt{CP6}} from \url{https://navigator.tao-rwd.com} (audited in Session 15b).
+  \item \textbf{Worked R Markdown Demo:} \texttt{code/anemia\_demo.Rmd} (base-R SCM + oracle truth + Crude + IPTW + G-comp + E-value).
+  \item \textbf{Student R Markdown Kit:} \texttt{code/anemia\_kit.Rmd} (IMRAD scaffold ready for empirical CSVs, PopHIVE Parquet, Credence cohorts, or custom base-R SCMs).
+  \item \textbf{Two-Page Write-Up Template:} \texttt{guide/writeup\_template.tex} (\texttt{.pdf} reference included).
+\end{enumerate}
+\end{frame}
+
+% ============================================================
+% CLOSING
+% ============================================================
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Start with the question. Honor the assumptions. Tell the honest story.}}
+\end{center}
+\vfill
+\end{frame}
+
+\end{document}

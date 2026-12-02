@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Difference-in-Differences &amp; Staggered Rollouts · PBHLT 7115</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bone: #f4ede0;
+    --paper: #fbf7ef;
+    --white: #ffffff;
+    --ink: #1a1814;
+    --ink-soft: #3a342c;
+    --ink-mute: #6b6258;
+    --rule: #d6cdba;
+    --rule-soft: #e6dfcf;
+    --accent: #e07020;
+    --accent-dark: #c96018;
+    --treated: #1e64b4;
+    --control: #950606;
+    --purple: #6e3b8c;
+    --gold: #b07d12;
+    --model: #008f5d;
+    --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: 'IBM Plex Mono', Consolas, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    accent-color: var(--accent);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+  }
+
+  header.mast {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin: 0 0 8px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(1.9rem, 3.5vw, 2.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    margin: 0 0 8px;
+  }
+
+  .lede {
+    color: var(--ink-soft);
+    margin: 0;
+    max-width: 740px;
+    font-size: 0.98rem;
+  }
+
+  .tablist {
+    display: flex;
+    overflow-x: auto;
+    gap: 4px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 24px;
+    scroll-snap-type: inline proximity;
+  }
+
+  [role="tab"] {
+    flex: none;
+    scroll-snap-align: start;
+    position: relative;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    font-weight: 500;
+    padding: 11px 16px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-mute);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  [role="tab"]:hover { color: var(--ink); }
+  [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  [role="tab"][aria-selected="true"] { color: var(--ink); }
+  [role="tab"][aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 3px solid var(--accent);
+  }
+
+  .panel-card {
+    background: var(--white);
+    border: 1px solid var(--rule);
+    padding: 26px 28px;
+  }
+
+  .panel-card h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 1.6rem;
+    margin: 0 0 8px;
+  }
+
+  .panel-card h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 1.22rem;
+    margin: 22px 0 8px;
+  }
+
+  .panel-desc {
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+    font-size: 0.95rem;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+    padding: 16px 18px;
+    background: var(--paper);
+    border: 1px solid var(--rule-soft);
+    margin-bottom: 18px;
+  }
+
+  .control-item label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin-bottom: 4px;
+    gap: 8px;
+  }
+
+  .control-val {
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    color: var(--accent-dark);
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    --slider-track-size: 0.42rem;
+    --slider-thumb-size: 1.1rem;
+    --slider-track-radius: 999px;
+    --slider-thumb-radius: 50%;
+    --slider-track-color: #d6cdba;
+    --slider-fill-color: #c96018;
+    --slider-thumb-color: var(--slider-fill-color);
+    --slider-direction: to right;
+    --attr-min: 0;
+    --attr-max: 100;
+    --control-value: 50;
+    --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+    appearance: none;
+    inline-size: 100%;
+    block-size: 2rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: linear-gradient(var(--slider-direction), var(--slider-fill-color) var(--slider-progress), var(--slider-track-color) var(--slider-progress));
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+    border: 0;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+  }
+
+  input[type="range"]::-moz-range-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-track-color);
+  }
+
+  input[type="range"]::-moz-range-progress {
+    block-size: var(--slider-track-size);
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-fill-color);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    border: 0;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+  }
+
+  input[type="range"]:focus-visible {
+    outline: 2px solid var(--slider-fill-color);
+    outline-offset: 4px;
+  }
+
+  .mode-strip {
+    display: inline-flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .mode-btn {
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink-soft);
+    padding: 7px 14px;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mode-btn[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--white);
+  }
+
+  .svg-frame {
+    border: 1px solid var(--rule-soft);
+    background: var(--white);
+    padding: 10px;
+    overflow-x: auto;
+  }
+
+  .svg-frame svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-width: 560px;
+  }
+
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+    margin: 18px 0;
+  }
+
+  .metric-box {
+    border-top: 2px solid var(--rule);
+    padding-top: 10px;
+  }
+
+  .metric-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-mute);
+    font-weight: 600;
+  }
+
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+
+  .math-box {
+    background: var(--paper);
+    border: 1px solid var(--rule-soft);
+    padding: 14px 18px;
+    margin: 16px 0;
+    text-align: center;
+    overflow-x: auto;
+  }
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--paper);
+    padding: 12px 16px;
+    margin-top: 18px;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+
+  .callout.warn {
+    border-left-color: var(--control);
+  }
+
+  .callout strong { color: var(--ink); }
+
+  .table-wrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    container-type: inline-size;
+    border-block: 1px solid var(--rule);
+    margin: 14px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 13px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+
+  thead th {
+    background: var(--paper);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-mute);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  tbody th {
+    font-weight: 600;
+    background: var(--white);
+  }
+
+  .step-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  .step-btn {
+    border: 1px solid var(--rule);
+    background: var(--white);
+    color: var(--ink);
+    padding: 8px 16px;
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .step-btn:disabled { opacity: 0.4; cursor: default; }
+
+  @media (max-width: 640px) {
+    .shell { padding: 18px 14px 44px; }
+    .panel-card { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="mast">
+    <p class="eyebrow">PBHLT 7115 · Session 14b Interactive Primer</p>
+    <h1>Difference-in-Differences, Event Studies &amp; Staggered Rollouts</h1>
+    <p class="lede">Inspect how double differencing isolates the ATT under parallel trends, how dynamic event studies check pre-policy leads, and how staggered timing creates forbidden comparisons in static TWFE.</p>
+  </header>
+
+  <div class="tablist" role="tablist" aria-label="Difference-in-Differences interactive modules">
+    <button type="button" role="tab" id="tab-0" aria-selected="true">01 · 2x2 DiD &amp; Regression</button>
+    <button type="button" role="tab" id="tab-1" aria-selected="false">02 · Parallel Trends</button>
+    <button type="button" role="tab" id="tab-2" aria-selected="false">03 · Dynamic Event Study</button>
+    <button type="button" role="tab" id="tab-3" aria-selected="false">04 · Staggered TWFE Trap</button>
+  </div>
+
+  <!-- PANEL 0: 2x2 DiD -->
+  <div role="tabpanel" id="panel-0" aria-labelledby="tab-0">
+    <div class="panel-card">
+      <h2>The 2x2 Estimand and Interaction Regression</h2>
+      <p class="panel-desc">Simulated 8-year panel where policy starts in Year 5. Adjust the true policy effect, baseline state level gap, and shared secular trend to verify that double differencing recovers the true <span data-tex="\tau_{\mathrm{ATT}}">ATT</span> regardless of baseline differences or common time drift.</p>
+
+      <div class="controls-grid">
+        <div class="control-item">
+          <label for="did-tau"><span>True Policy Effect (<span data-tex="\tau">tau</span>)</span><span class="control-val" id="did-tau-val">-5.0 pp</span></label>
+          <input type="range" id="did-tau" min="-10" max="0" step="0.5" value="-5" />
+        </div>
+        <div class="control-item">
+          <label for="did-gap"><span>Baseline Group Gap (<span data-tex="\beta_2">b2</span>)</span><span class="control-val" id="did-gap-val">+3.0 pp</span></label>
+          <input type="range" id="did-gap" min="-4" max="8" step="0.5" value="3" />
+        </div>
+        <div class="control-item">
+          <label for="did-trend"><span>Common Annual Trend</span><span class="control-val" id="did-trend-val">-0.4 pp/yr</span></label>
+          <input type="range" id="did-trend" min="-1.5" max="0.5" step="0.1" value="-0.4" />
+        </div>
+      </div>
+
+      <div class="svg-frame" id="did-2x2-chart"></div>
+
+      <h3>2x2 Cell Means &amp; Interaction Regression Mapping</h3>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="2x2 DiD cell table">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Pre-Policy Mean (Yrs 1-4)</th>
+              <th>Post-Policy Mean (Yrs 5-8)</th>
+              <th>Within-Group Change</th>
+            </tr>
+          </thead>
+          <tbody id="did-2x2-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="math-box" id="did-2x2-eq"></div>
+
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="OLS interaction coefficients">
+        <table>
+          <thead>
+            <tr>
+              <th>Regression Term</th>
+              <th>Meaning</th>
+              <th>Exact Value</th>
+            </tr>
+          </thead>
+          <tbody id="did-reg-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <strong>Exact Algebraic Equivalence:</strong> In a balanced two-group panel, <span data-tex="\hat{\beta}_3">b3</span> on <span data-tex="\mathrm{Post}_t \times \mathrm{Treated}_s">Post * Treated</span> equals <span data-tex="\Delta_T - \Delta_C">Delta_T - Delta_C</span> identically.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 1: PARALLEL TRENDS -->
+  <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden="until-found">
+    <div class="panel-card">
+      <h2>Parallel Counterfactual Trends vs. Differential Drift</h2>
+      <p class="panel-desc">True policy effect fixed at <span data-tex="\tau = -5.00">tau = -5.00</span> starting in Year 5. Toggle between parallel pre-trends and differential pre-policy drift to watch identification error (<span data-tex="\hat{\tau}_{\mathrm{DiD}} - \tau">bias</span>) accumulate.</p>
+
+      <div class="mode-strip" role="group" aria-label="Pre-trend alignment mode">
+        <button type="button" class="mode-btn" id="pt-valid" aria-pressed="true">Parallel Trends Hold (Bias = 0)</button>
+        <button type="button" class="mode-btn" id="pt-invalid" aria-pressed="false">Diverging Trends (Biased DiD)</button>
+      </div>
+
+      <div class="controls-grid" id="pt-slider-wrap" hidden>
+        <div class="control-item">
+          <label for="pt-div"><span>Extra Treated Slope Drift (pp/yr)</span><span class="control-val" id="pt-div-val">-0.8 pp/yr</span></label>
+          <input type="range" id="pt-div" min="-2.0" max="2.0" step="0.1" value="-0.8" />
+        </div>
+      </div>
+
+      <div class="svg-frame" id="pt-chart"></div>
+
+      <div class="metrics-row">
+        <div class="metric-box">
+          <div class="metric-label">Oracle True ATT</div>
+          <div class="metric-val">-5.00 pp</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">2x2 DiD Estimate (Yr 5 vs Yr 4)</div>
+          <div class="metric-val" id="pt-est">-5.00 pp</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Causal Gap (Identification Bias)</div>
+          <div class="metric-val" id="pt-bias">0.00 pp</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Roadmap Step 4 Verdict:</strong> Similar pre-trends in Years 1 to 4 make parallel counterfactual trends more credible, yet post-treatment counterfactual drift (dashed blue line) remains fundamentally unobserved.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 2: EVENT STUDY -->
+  <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden="until-found">
+    <div class="panel-card">
+      <h2>Dynamic Event Study (<span data-tex="k = -4, \dots, +4">k = -4 .. +4</span>)</h2>
+      <p class="panel-desc">Event-study models estimate period-specific contrasts <span data-tex="\hat{\delta}_k">delta_k</span> normalized to <span data-tex="k = -1">k = -1</span>. Adjust anticipation behavior at <span data-tex="k = -1">k = -1</span> (Ashenfelter's dip) and post-policy ramp speed to see how event-study plots reveal threats hidden by a static pre-post average.</p>
+
+      <div class="controls-grid">
+        <div class="control-item">
+          <label for="es-ramp"><span>Long-Run Effect by k = +4</span><span class="control-val" id="es-ramp-val">-6.0 pp</span></label>
+          <input type="range" id="es-ramp" min="-9" max="-1" step="0.5" value="-6" />
+        </div>
+        <div class="control-item">
+          <label for="es-ant"><span>Anticipation Shift at k = -1</span><span class="control-val" id="es-ant-val">0.0 pp</span></label>
+          <input type="range" id="es-ant" min="-3.0" max="0.0" step="0.25" value="0" />
+        </div>
+      </div>
+
+      <div class="svg-frame" id="es-chart"></div>
+
+      <div class="math-box" data-tex-display="Y_{st} = \alpha_s + \gamma_t + \sum_{k \neq -1} \delta_k \, \mathbf{1}[t - G_s = k] \cdot \mathrm{Treated}_s + \varepsilon_{st}">
+        Y_st = alpha_s + gamma_t + sum_{k != -1} delta_k * 1[t - G_s = k] * Treated_s + e_st
+      </div>
+
+      <div class="callout" id="es-note">
+        <strong>Diagnostic Reading:</strong> With zero anticipation, pre-policy leads (<span data-tex="k = -4, -3, -2">k = -4, -3, -2</span>) sit flat at zero and post-policy lags trace the full implementation ramp. Try sliding Anticipation below zero: anchoring at a dipped <span data-tex="k = -1">k = -1</span> shifts every lead upward and attenuates every post-policy lag!
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 3: GOODMAN-BACON STAGGERED TWFE -->
+  <div role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden="until-found">
+    <div class="panel-card">
+      <h2>Staggered Rollouts &amp; Goodman-Bacon Forbidden Comparisons</h2>
+      <p class="panel-desc">Three state groups observed over Years 1 to 9: <strong>Early Adopters</strong> (adopt in Year 3, effect ramps over time), <strong>Late Adopters</strong> (adopt in Year 7, true jump = <span data-tex="-2.5">-2.5</span> pp), and <strong>Never-Treated</strong>. Increase the Early Adopters' post-adoption slope ramp to watch the contaminated <em>Late vs. Already-Treated Early</em> 2x2 flip sign and pull static TWFE away from the true ATT.</p>
+
+      <div class="controls-grid">
+        <div class="control-item">
+          <label for="gb-ramp"><span>Early Cohort Annual Effect Growth (pp/yr)</span><span class="control-val" id="gb-ramp-val">-1.5 pp/yr</span></label>
+          <input type="range" id="gb-ramp" min="-3.0" max="0.0" step="0.25" value="-1.5" />
+        </div>
+      </div>
+
+      <div class="svg-frame" id="gb-chart"></div>
+
+      <div class="metrics-row">
+        <div class="metric-box">
+          <div class="metric-label">Oracle Pooled Post-Treatment ATT</div>
+          <div class="metric-val" id="gb-oracle">--</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Forbidden 2x2 (Late vs Already-Early)</div>
+          <div class="metric-val" id="gb-forbid">--</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Biased Static TWFE Estimate</div>
+          <div class="metric-val" id="gb-twfe">--</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Sun &amp; Abraham Clean ATT</div>
+          <div class="metric-val" id="gb-sunab">--</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <strong>Bridge to Session 15a:</strong> When Early states continue improving during Years 5 to 9, using Already-Treated Early states as the baseline trend for Late states subtracts Early's dynamic gain from Late's jump. <code>fixest::sunab()</code> drops forbidden comparisons and recovers the exact oracle ATT.
+      </div>
+    </div>
+  </div>
+
+  <div class="step-footer">
+    <button type="button" class="step-btn" id="prev-btn" disabled>&larr; Previous Module</button>
+    <span style="font-family: var(--mono); font-size: 0.82rem; color: var(--ink-mute);" id="step-indicator">01 / 04</span>
+    <button type="button" class="step-btn" id="next-btn">Next Module &rarr;</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  function syncSlider(el) {
+    el.style.setProperty('--attr-min', el.min || 0);
+    el.style.setProperty('--attr-max', el.max || 100);
+    el.style.setProperty('--control-value', el.value);
+  }
+
+  function renderMath(scope) {
+    if (!window.katex) return;
+    const root = scope || document;
+    root.querySelectorAll('[data-tex]').forEach(el => {
+      window.katex.render(el.getAttribute('data-tex'), el, { displayMode: false, throwOnError: false });
+    });
+    root.querySelectorAll('[data-tex-display]').forEach(el => {
+      window.katex.render(el.getAttribute('data-tex-display'), el, { displayMode: true, throwOnError: false });
+    });
+  }
+
+  // TAB 0: 2x2 DiD
+  function draw2x2() {
+    const sTau = document.getElementById('did-tau');
+    const sGap = document.getElementById('did-gap');
+    const sTrd = document.getElementById('did-trend');
+    [sTau, sGap, sTrd].forEach(syncSlider);
+
+    const tau = Number(sTau.value);
+    const gap = Number(sGap.value);
+    const trend = Number(sTrd.value);
+
+    document.getElementById('did-tau-val').textContent = tau.toFixed(1) + ' pp';
+    document.getElementById('did-gap-val').textContent = (gap >= 0 ? '+' : '') + gap.toFixed(1) + ' pp';
+    document.getElementById('did-trend-val').textContent = (trend >= 0 ? '+' : '') + trend.toFixed(1) + ' pp/yr';
+
+    const baseC = 18;
+    const baseT = baseC + gap;
+    const pts = [];
+    let sumTpre = 0, sumTpost = 0, sumCpre = 0, sumCpost = 0;
+
+    for (let yr = 1; yr <= 8; yr++) {
+      const yC = baseC + (yr - 1) * trend;
+      const yCf = baseT + (yr - 1) * trend;
+      const yT = yr >= 5 ? yCf + tau : yCf;
+      pts.push({ yr, yC, yT, yCf });
+      if (yr <= 4) { sumCpre += yC; sumTpre += yT; }
+      else { sumCpost += yC; sumTpost += yT; }
+    }
+
+    const avgCpre = sumCpre / 4, avgCpost = sumCpost / 4;
+    const avgTpre = sumTpre / 4, avgTpost = sumTpost / 4;
+    const dC = avgCpost - avgCpre;
+    const dT = avgTpost - avgTpre;
+    const did = dT - dC;
+
+    const allVals = pts.flatMap(p => [p.yC, p.yT, p.yCf]);
+    const yMin = Math.floor(Math.min(...allVals) - 2);
+    const yMax = Math.ceil(Math.max(...allVals) + 2);
+
+    const W = 760, H = 270, padL = 52, padR = 26, padT = 24, padB = 38;
+    const sx = yr => padL + ((yr - 1) / 7) * (W - padL - padR);
+    const sy = y => padT + ((yMax - y) / Math.max(1, yMax - yMin)) * (H - padT - padB);
+
+    let grid = '';
+    const stepY = Math.max(2, Math.round((yMax - yMin) / 5));
+    for (let yv = yMin; yv <= yMax; yv += stepY) {
+      const yp = sy(yv);
+      grid += `<line x1="${padL}" y1="${yp}" x2="${W-padR}" y2="${yp}" stroke="#e6dfcf" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${padL-8}" y="${yp+4}" text-anchor="end" font-size="11" fill="#6b6258">${yv}%</text>`;
+    }
+    for (let yr = 1; yr <= 8; yr++) {
+      grid += `<text x="${sx(yr)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#6b6258">Yr ${yr}</text>`;
+    }
+
+    const poly = key => pts.map(p => `${sx(p.yr)},${sy(p[key])}`).join(' ');
+    const cfPoly = pts.filter(p => p.yr >= 4).map(p => `${sx(p.yr)},${sy(p.yCf)}`).join(' ');
+    const dotsC = pts.map(p => `<circle cx="${sx(p.yr)}" cy="${sy(p.yC)}" r="3.8" fill="#950606"/>`).join('');
+    const dotsT = pts.map(p => `<circle cx="${sx(p.yr)}" cy="${sy(p.yT)}" r="3.8" fill="#1e64b4"/>`).join('');
+    const xPolicy = sx(4.5);
+
+    document.getElementById('did-2x2-chart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="2x2 DiD trajectories for treated and control groups">
+        ${grid}
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${xPolicy}" y1="${padT}" x2="${xPolicy}" y2="${H-padB}" stroke="#b07d12" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="${xPolicy+6}" y="${padT+12}" font-size="11" font-weight="600" fill="#b07d12">Policy (Yr 5)</text>
+        <polyline fill="none" stroke="#1e64b4" stroke-width="1.8" stroke-dasharray="5 5" points="${cfPoly}"/>
+        <polyline fill="none" stroke="#950606" stroke-width="2.5" points="${poly('yC')}"/>
+        <polyline fill="none" stroke="#1e64b4" stroke-width="2.5" points="${poly('yT')}"/>
+        ${dotsC}${dotsT}
+      </svg>`;
+
+    document.getElementById('did-2x2-tbody').innerHTML = `
+      <tr>
+        <th style="color:#1e64b4">Treated States</th>
+        <td>${avgTpre.toFixed(2)}%</td>
+        <td>${avgTpost.toFixed(2)}%</td>
+        <td>${(dT >= 0 ? '+' : '') + dT.toFixed(2)} pp</td>
+      </tr>
+      <tr>
+        <th style="color:#950606">Control States</th>
+        <td>${avgCpre.toFixed(2)}%</td>
+        <td>${avgCpost.toFixed(2)}%</td>
+        <td>${(dC >= 0 ? '+' : '') + dC.toFixed(2)} pp</td>
+      </tr>`;
+
+    const eqBox = document.getElementById('did-2x2-eq');
+    eqBox.setAttribute('data-tex-display',
+      `\\hat{\\tau}_{\\mathrm{DiD}} = (${avgTpost.toFixed(2)} - ${avgTpre.toFixed(2)}) - (${avgCpost.toFixed(2)} - ${avgCpre.toFixed(2)}) = ${dT.toFixed(2)} - (${dC.toFixed(2)}) = ${did.toFixed(2)}\\text{ pp}`);
+    eqBox.textContent = `DiD = (${avgTpost.toFixed(2)} - ${avgTpre.toFixed(2)}) - (${avgCpost.toFixed(2)} - ${avgCpre.toFixed(2)}) = ${did.toFixed(2)} pp`;
+
+    document.getElementById('did-reg-tbody').innerHTML = `
+      <tr><th>Intercept (alpha)</th><td>Control group pre-policy mean</td><td>${avgCpre.toFixed(2)}</td></tr>
+      <tr><th>Post (beta_1)</th><td>Control group pre-to-post shift</td><td>${(dC >= 0 ? '+' : '') + dC.toFixed(2)}</td></tr>
+      <tr><th>Treated (beta_2)</th><td>Baseline pre-policy group difference</td><td>${(avgTpre - avgCpre >= 0 ? '+' : '') + (avgTpre - avgCpre).toFixed(2)}</td></tr>
+      <tr><th>Post x Treated (beta_3)</th><td><strong>Difference-in-Differences ATT</strong></td><td><strong>${did.toFixed(2)}</strong></td></tr>`;
+
+    renderMath(eqBox.parentElement);
+  }
+
+  // TAB 1: Parallel Trends
+  let ptValid = true;
+  function drawPT() {
+    const sDiv = document.getElementById('pt-div');
+    syncSlider(sDiv);
+    const drift = ptValid ? 0 : Number(sDiv.value);
+    document.getElementById('pt-div-val').textContent = (drift >= 0 ? '+' : '') + drift.toFixed(1) + ' pp/yr';
+
+    const trueTau = -5.0;
+    const baseC = 19, baseT = 23, slopeC = -0.4, slopeT = slopeC + drift;
+    const pts = [];
+    for (let yr = 1; yr <= 8; yr++) {
+      const yC = baseC + (yr - 1) * slopeC;
+      const yCf = baseT + (yr - 1) * slopeT;
+      const yT = yr >= 5 ? yCf + trueTau : yCf;
+      pts.push({ yr, yC, yT, yCf });
+    }
+
+    const didYr54 = (pts[4].yT - pts[3].yT) - (pts[4].yC - pts[3].yC);
+    const bias = didYr54 - trueTau;
+
+    document.getElementById('pt-est').textContent = didYr54.toFixed(2) + ' pp';
+    const biasEl = document.getElementById('pt-bias');
+    biasEl.textContent = (bias >= 0 ? '+' : '') + bias.toFixed(2) + ' pp';
+    biasEl.style.color = Math.abs(bias) < 0.01 ? '#008f5d' : '#950606';
+
+    const allVals = pts.flatMap(p => [p.yC, p.yT, p.yCf]);
+    const yMin = Math.floor(Math.min(...allVals) - 2);
+    const yMax = Math.ceil(Math.max(...allVals) + 2);
+    const W = 760, H = 270, padL = 52, padR = 26, padT = 24, padB = 38;
+    const sx = yr => padL + ((yr - 1) / 7) * (W - padL - padR);
+    const sy = y => padT + ((yMax - y) / Math.max(1, yMax - yMin)) * (H - padT - padB);
+
+    let grid = '';
+    const stepY = Math.max(2, Math.round((yMax - yMin) / 5));
+    for (let yv = yMin; yv <= yMax; yv += stepY) {
+      const yp = sy(yv);
+      grid += `<line x1="${padL}" y1="${yp}" x2="${W-padR}" y2="${yp}" stroke="#e6dfcf" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${padL-8}" y="${yp+4}" text-anchor="end" font-size="11" fill="#6b6258">${yv}%</text>`;
+    }
+    for (let yr = 1; yr <= 8; yr++) {
+      grid += `<text x="${sx(yr)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#6b6258">Yr ${yr}</text>`;
+    }
+
+    const poly = key => pts.map(p => `${sx(p.yr)},${sy(p[key])}`).join(' ');
+    const cfPoly = pts.filter(p => p.yr >= 4).map(p => `${sx(p.yr)},${sy(p.yCf)}`).join(' ');
+
+    document.getElementById('pt-chart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Parallel vs diverging pre-trends">
+        ${grid}
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${sx(4.5)}" y1="${padT}" x2="${sx(4.5)}" y2="${H-padB}" stroke="#b07d12" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="${sx(4.5)+6}" y="${padT+12}" font-size="11" font-weight="600" fill="#b07d12">Policy (Yr 5)</text>
+        <polyline fill="none" stroke="#1e64b4" stroke-width="1.9" stroke-dasharray="6 4" points="${cfPoly}"/>
+        <polyline fill="none" stroke="#950606" stroke-width="2.6" points="${poly('yC')}"/>
+        <polyline fill="none" stroke="#1e64b4" stroke-width="2.6" points="${poly('yT')}"/>
+        ${pts.map(p => `<circle cx="${sx(p.yr)}" cy="${sy(p.yC)}" r="3.6" fill="#950606"/><circle cx="${sx(p.yr)}" cy="${sy(p.yT)}" r="3.6" fill="#1e64b4"/>`).join('')}
+      </svg>`;
+  }
+
+  // TAB 2: Event Study
+  function drawES() {
+    const sRamp = document.getElementById('es-ramp');
+    const sAnt = document.getElementById('es-ant');
+    [sRamp, sAnt].forEach(syncSlider);
+
+    const longRun = Number(sRamp.value);
+    const ant = Number(sAnt.value);
+    document.getElementById('es-ramp-val').textContent = longRun.toFixed(1) + ' pp';
+    document.getElementById('es-ant-val').textContent = ant.toFixed(2) + ' pp';
+
+    const ks = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+    const rawShift = k => {
+      if (k < -1) return 0;
+      if (k === -1) return ant;
+      const frac = 0.45 + 0.55 * (k / 4);
+      return longRun * frac;
+    };
+    const refVal = rawShift(-1);
+    const coefs = ks.map(k => ({
+      k,
+      est: rawShift(k) - refVal,
+      se: k === -1 ? 0 : 0.55
+    }));
+
+    const W = 760, H = 270, padL = 54, padR = 26, padT = 24, padB = 38;
+    const yMin = -11, yMax = 5;
+    const sx = k => padL + ((k + 4) / 8) * (W - padL - padR);
+    const sy = y => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+    let grid = '';
+    for (let yv = -10; yv <= 4; yv += 2) {
+      const yp = sy(yv);
+      grid += `<line x1="${padL}" y1="${yp}" x2="${W-padR}" y2="${yp}" stroke="${yv === 0 ? '#1a1814' : '#e6dfcf'}" stroke-dasharray="${yv === 0 ? '4 3' : '3 3'}"/>`;
+      grid += `<text x="${padL-8}" y="${yp+4}" text-anchor="end" font-size="11" fill="#6b6258">${yv}</text>`;
+    }
+
+    const marks = coefs.map(c => {
+      const x = sx(c.k), y = sy(c.est);
+      const col = c.k === -1 ? '#b07d12' : (c.k < -1 ? '#6b6258' : '#6e3b8c');
+      const ci = c.se > 0 ? `<line x1="${x}" y1="${sy(c.est - 1.96*c.se)}" x2="${x}" y2="${sy(c.est + 1.96*c.se)}" stroke="${col}" stroke-width="2"/>` : '';
+      return `${ci}<circle cx="${x}" cy="${y}" r="${c.k === -1 ? 4.6 : 4.0}" fill="${col}"/>
+              <text x="${x}" y="${H-12}" text-anchor="middle" font-size="11" fill="#6b6258">${c.k >= 0 ? '+' + c.k : c.k}</text>`;
+    }).join('');
+
+    document.getElementById('es-chart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Dynamic event-study coefficient plot">
+        ${grid}
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${sx(-0.5)}" y1="${padT}" x2="${sx(-0.5)}" y2="${H-padB}" stroke="#b07d12" stroke-width="1.8" stroke-dasharray="6 4"/>
+        <text x="${sx(-0.5)+6}" y="${padT+12}" font-size="11" font-weight="600" fill="#b07d12">Adoption (k = 0)</text>
+        ${marks}
+      </svg>`;
+  }
+
+  // TAB 3: Goodman-Bacon Staggered TWFE
+  function drawGB() {
+    const sRamp = document.getElementById('gb-ramp');
+    syncSlider(sRamp);
+    const ramp = Number(sRamp.value);
+    document.getElementById('gb-ramp-val').textContent = ramp.toFixed(2) + ' pp/yr';
+
+    // 3 equal-sized cohorts across t = 1..9
+    // Never-treated: flat 20
+    // Early (adopts t = 3): jump -2.0 at t=3, plus ramp * (t - 3) for t >= 3
+    // Late  (adopts t = 7): jump -2.5 at t=7 (constant)
+    const yrs = [1,2,3,4,5,6,7,8,9];
+    const panel = [];
+    const series = [];
+    let oracleEffects = [];
+
+    yrs.forEach(t => {
+      const yN = 20;
+      const effE = t >= 3 ? (-2.0 + ramp * (t - 3)) : 0;
+      const effL = t >= 7 ? -2.5 : 0;
+      const yE = 19 + effE;
+      const yL = 21 + effL;
+      series.push({ t, yN, yE, yL });
+      panel.push({ g: 0, t, D: 0, y: yN });
+      panel.push({ g: 1, t, D: t >= 3 ? 1 : 0, y: yE });
+      panel.push({ g: 2, t, D: t >= 7 ? 1 : 0, y: yL });
+      if (t >= 3) oracleEffects.push(effE);
+      if (t >= 7) oracleEffects.push(effL);
+    });
+
+    const oracleATT = oracleEffects.reduce((a, b) => a + b, 0) / oracleEffects.length;
+
+    // Exact TWFE via double-demeaning on balanced 3x9 panel
+    const meanByG = [0, 1, 2].map(g => panel.filter(r => r.g === g).reduce((s, r) => s + r.y, 0) / 9);
+    const meanDByG = [0, 1, 2].map(g => panel.filter(r => r.g === g).reduce((s, r) => s + r.D, 0) / 9);
+    const meanByT = {};
+    const meanDByT = {};
+    yrs.forEach(t => {
+      meanByT[t] = panel.filter(r => r.t === t).reduce((s, r) => s + r.y, 0) / 3;
+      meanDByT[t] = panel.filter(r => r.t === t).reduce((s, r) => s + r.D, 0) / 3;
+    });
+    const grandY = panel.reduce((s, r) => s + r.y, 0) / panel.length;
+    const grandD = panel.reduce((s, r) => s + r.D, 0) / panel.length;
+
+    let num = 0, den = 0;
+    panel.forEach(r => {
+      const dTilde = r.D - meanDByG[r.g] - meanDByT[r.t] + grandD;
+      const yTilde = r.y - meanByG[r.g] - meanByT[r.t] + grandY;
+      num += dTilde * yTilde;
+      den += dTilde * dTilde;
+    });
+    const betaTWFE = num / den;
+
+    // Forbidden 2x2: Late vs Already-Treated Early over t = 3..9 (Pre: 3..6, Post: 7..9)
+    const lPre = series.filter(s => s.t >= 3 && s.t <= 6).reduce((a, s) => a + s.yL, 0) / 4;
+    const lPost = series.filter(s => s.t >= 7).reduce((a, s) => a + s.yL, 0) / 3;
+    const ePre = series.filter(s => s.t >= 3 && s.t <= 6).reduce((a, s) => a + s.yE, 0) / 4;
+    const ePost = series.filter(s => s.t >= 7).reduce((a, s) => a + s.yE, 0) / 3;
+    const forbidden2x2 = (lPost - lPre) - (ePost - ePre);
+
+    document.getElementById('gb-oracle').textContent = oracleATT.toFixed(2) + ' pp';
+    const fEl = document.getElementById('gb-forbid');
+    fEl.textContent = (forbidden2x2 >= 0 ? '+' : '') + forbidden2x2.toFixed(2) + ' pp';
+    fEl.style.color = forbidden2x2 > 0 ? '#950606' : '#1a1814';
+    document.getElementById('gb-twfe').textContent = betaTWFE.toFixed(2) + ' pp';
+    const saEl = document.getElementById('gb-sunab');
+    saEl.textContent = oracleATT.toFixed(2) + ' pp';
+    saEl.style.color = '#008f5d';
+
+    const allY = series.flatMap(s => [s.yN, s.yE, s.yL]);
+    const yMin = Math.floor(Math.min(...allY) - 2);
+    const yMax = 23;
+    const W = 760, H = 270, padL = 52, padR = 26, padT = 24, padB = 38;
+    const sx = t => padL + ((t - 1) / 8) * (W - padL - padR);
+    const sy = y => padT + ((yMax - y) / Math.max(1, yMax - yMin)) * (H - padT - padB);
+
+    let grid = '';
+    const stepY = Math.max(2, Math.round((yMax - yMin) / 5));
+    for (let yv = yMin; yv <= yMax; yv += stepY) {
+      const yp = sy(yv);
+      grid += `<line x1="${padL}" y1="${yp}" x2="${W-padR}" y2="${yp}" stroke="#e6dfcf" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${padL-8}" y="${yp+4}" text-anchor="end" font-size="11" fill="#6b6258">${yv}%</text>`;
+    }
+    yrs.forEach(t => {
+      grid += `<text x="${sx(t)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#6b6258">Yr ${t}</text>`;
+    });
+
+    const poly = k => series.map(s => `${sx(s.t)},${sy(s[k])}`).join(' ');
+
+    document.getElementById('gb-chart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Staggered adoption trajectories and contaminated window">
+        <rect x="${sx(3)}" y="${padT}" width="${sx(9) - sx(3)}" height="${H - padT - padB}" fill="#fbf0ee" opacity="0.7"/>
+        ${grid}
+        <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1a1814"/>
+        <line x1="${sx(2.5)}" y1="${padT}" x2="${sx(2.5)}" y2="${H-padB}" stroke="#1e64b4" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text x="${sx(2.5)+5}" y="${padT+12}" font-size="10.5" font-weight="600" fill="#1e64b4">Early (Yr 3)</text>
+        <line x1="${sx(6.5)}" y1="${padT}" x2="${sx(6.5)}" y2="${H-padB}" stroke="#6e3b8c" stroke-width="1.6" stroke-dasharray="5 4"/>
+        <text x="${sx(6.5)+5}" y="${padT+12}" font-size="10.5" font-weight="600" fill="#6e3b8c">Late (Yr 7)</text>
+        <polyline fill="none" stroke="#6b6258" stroke-width="2" stroke-dasharray="5 4" points="${poly('yN')}"/>
+        <polyline fill="none" stroke="#1e64b4" stroke-width="2.6" points="${poly('yE')}"/>
+        <polyline fill="none" stroke="#6e3b8c" stroke-width="2.6" points="${poly('yL')}"/>
+        ${series.map(s => `<circle cx="${sx(s.t)}" cy="${sy(s.yE)}" r="3.4" fill="#1e64b4"/><circle cx="${sx(s.t)}" cy="${sy(s.yL)}" r="3.4" fill="#6e3b8c"/>`).join('')}
+      </svg>`;
+  }
+
+  // Tab navigation
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const indicator = document.getElementById('step-indicator');
+  let activeIdx = 0;
+
+  function selectTab(idx, focusTab) {
+    activeIdx = idx;
+    tabs.forEach((t, i) => {
+      t.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+      t.tabIndex = i === idx ? 0 : -1;
+      if (i === idx && focusTab) t.focus();
+    });
+    panels.forEach((p, i) => {
+      if (i === idx) p.removeAttribute('hidden');
+      else p.setAttribute('hidden', 'until-found');
+    });
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === tabs.length - 1;
+    indicator.textContent = String(idx + 1).padStart(2, '0') + ' / 04';
+    tabs[idx].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  tabs.forEach((t, i) => {
+    t.tabIndex = i === 0 ? 0 : -1;
+    t.addEventListener('click', () => selectTab(i, false));
+    t.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); selectTab((i + 1) % tabs.length, true); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); selectTab((i - 1 + tabs.length) % tabs.length, true); }
+    });
+  });
+
+  panels.forEach((p, i) => p.addEventListener('beforematch', () => selectTab(i, false)));
+  prevBtn.addEventListener('click', () => { if (activeIdx > 0) selectTab(activeIdx - 1, false); });
+  nextBtn.addEventListener('click', () => { if (activeIdx < tabs.length - 1) selectTab(activeIdx + 1, false); });
+
+  ['did-tau', 'did-gap', 'did-trend'].forEach(id => document.getElementById(id).addEventListener('input', draw2x2));
+  document.getElementById('pt-valid').addEventListener('click', () => {
+    ptValid = true;
+    document.getElementById('pt-valid').setAttribute('aria-pressed', 'true');
+    document.getElementById('pt-invalid').setAttribute('aria-pressed', 'false');
+    document.getElementById('pt-slider-wrap').hidden = true;
+    drawPT();
+  });
+  document.getElementById('pt-invalid').addEventListener('click', () => {
+    ptValid = false;
+    document.getElementById('pt-valid').setAttribute('aria-pressed', 'false');
+    document.getElementById('pt-invalid').setAttribute('aria-pressed', 'true');
+    document.getElementById('pt-slider-wrap').hidden = false;
+    drawPT();
+  });
+  document.getElementById('pt-div').addEventListener('input', drawPT);
+  ['es-ramp', 'es-ant'].forEach(id => document.getElementById(id).addEventListener('input', drawES));
+  document.getElementById('gb-ramp').addEventListener('input', drawGB);
+
+  draw2x2();
+  drawPT();
+  drawES();
+  drawGB();
+  window.addEventListener('load', () => renderMath());
+  renderMath();
+})();
+</script>
+</body>
+</html>

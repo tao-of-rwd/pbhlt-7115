@@ -1,0 +1,187 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+\definecolor{modelgreen}{HTML}{008F5D}
+\definecolor{accentorange}{HTML}{E07020}
+\definecolor{ink}{HTML}{1A1814}
+\definecolor{muted}{HTML}{6B6258}
+\definecolor{warmrule}{HTML}{D6CDBA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={8-Step Causal Roadmap Living Study Record (CP1-CP6)},
+  pdfauthor={PBHLT 7115: Causal Methods in Public Health}
+}
+
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=2pt,itemsep=2pt,leftmargin=1.4em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{PBHLT 7115: 8-Step Causal Roadmap Living Study Record}}
+\fancyhead[R]{\small\textcolor{muted}{Checkpoints \texttt{CP1}--\texttt{CP6}}}
+\fancyfoot[C]{\small\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\qbadge}{\textcolor{queryred}{\textbf{[Q]}}}
+\newcommand{\dbadge}{\textcolor{datateal}{\textbf{[D]}}}
+\newcommand{\mbadge}{\textcolor{modelgreen}{\textbf{[M]}}}
+\newcommand{\qmbadge}{\textcolor{queryred}{\textbf{[Q]}}\,\textcolor{datateal}{\textbf{[D]}}\,\textcolor{modelgreen}{\textbf{[M]}}}
+
+\begin{document}
+
+\begin{center}
+  \IfFileExists{U_Logo.png}{%
+    \includegraphics[width=1.5in]{U_Logo.png}\\[0.45em]
+  }{}
+  {\LARGE\bfseries 8-Step Causal Roadmap: Living Study Record}\\[0.25em]
+  {\normalsize PBHLT 7115: Causal Methods in Public Health (Spring 2027 Open Edition)}\\[0.2em]
+  {\small Web \& MCP Companion: \href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com} \quad|\quad MCP Setup: \href{https://navigator.tao-rwd.com/connect}{navigator.tao-rwd.com/connect}}
+\end{center}
+
+\vspace{0.25em}
+\noindent\textcolor{warmrule}{\rule{\textwidth}{0.8pt}}
+\vspace{0.25em}
+
+\section*{Two Equal-Credit Completion Paths \& Retain-vs.-Revise Rule}
+
+Across the semester, you will carry one causal research question from protocol specification to final IMRAD synthesis through \textbf{six checkpoints (\texttt{CP1}--\texttt{CP6})}.
+
+\begin{itemize}
+  \item \textbf{Path A: Causal Navigator Web / MCP (\href{https://navigator.tao-rwd.com}{navigator.tao-rwd.com}):} Maintain your study interactively in the browser or via the Causal Navigator MCP server (\href{https://navigator.tao-rwd.com/connect}{navigator.tao-rwd.com/connect}) and export Markdown snapshots at each checkpoint.
+  \item \textbf{Path B: Standalone Offline Template (Full Equal Credit):} Enrolled students who prefer local files and public self-learners working without an account may complete \texttt{causal\_\allowbreak roadmap\_\allowbreak study\_\allowbreak record.md} or this \LaTeX\ template directly alongside their analysis scripts. Both paths are evaluated on identical methodological criteria.
+  \item \textbf{Retain vs.\ Revise Earns Equal Credit:} At each checkpoint, you will evaluate whether newly introduced designs or estimators fit your question. \textbf{A well-defended decision to retain your original target estimand, unit of analysis, or estimator earns full and equal credit to a justified revision.} Rigorous causal inference matches the design to the question and data provenance rather than forcing every problem into a newer estimator.
+\end{itemize}
+
+\section*{Semester Checkpoint Schedule (\texttt{CP1}--\texttt{CP6})}
+
+\small
+\begin{longtable}{@{}p{0.06\textwidth}p{0.06\textwidth}p{0.11\textwidth}p{0.50\textwidth}p{0.13\textwidth}@{}}
+\toprule
+\textbf{CP} & \textbf{Sess.} & \textbf{Steps} & \textbf{Checkpoint Audit Focus} & \textbf{Disposition} \\
+\midrule
+\endhead
+\texttt{CP1} & \texttt{3b} & 1, 2, 3, 4 & Target Trial protocol, \texttt{dagitty} DAG, observed data audit, and initial identifiability verdict & Baseline \\[0.3em]
+\texttt{CP2} & \texttt{5b} & 1, 3, 5 & Unit of analysis check: case-only SCCS (relative incidence) vs.\ cohort denominator (absolute risk) & Retain / Revise \\[0.3em]
+\texttt{CP3} & \texttt{7b} & 4, 5, 6 & Point-treatment estimator selection (\texttt{G-comp}, \texttt{IPW}, \texttt{TMLE}, \texttt{DML}) and IV vs.\ backdoor path audit & Retain / Revise \\[0.3em]
+\texttt{CP4} & \texttt{9b} & 4, 7 & Prespecified quantitative sensitivity plan (Rosenbaum $\Gamma$, E-value, \texttt{sensemakr}, negative controls) & Retain / Revise \\[0.3em]
+\texttt{CP5} & \texttt{12a} & 1, 3, 5, 6 & Time-zero alignment ($t_0$) and static, dynamic, or MTP longitudinal feedback audit (\texttt{LTMLE}, \texttt{LMTP}) & Retain / Revise \\[0.3em]
+\texttt{CP6} & \texttt{15a} & 1--8 & Full 8-step review, policy/panel design contrast, strength-matched claims, and IMRAD export & Pre-IMRAD lock \\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\section*{Study Metadata}
+\begin{tabular}{@{}p{0.48\textwidth}p{0.48\textwidth}@{}}
+\textbf{Study Title:} \hrulefill & \textbf{Decision Owner:} \hrulefill \\[0.5em]
+\textbf{Checkpoint \& Date:} \hrulefill & \textbf{Peer Reviewers:} \hrulefill \\[0.5em]
+\multicolumn{2}{@{}p{0.98\textwidth}@{}}{\textbf{Data Tier (Public / Credence SCM / PopHIVE / Empirical) \& Repo Link:} \hrulefill}
+\end{tabular}
+
+\vspace{0.5em}
+\noindent\textcolor{warmrule}{\rule{\textwidth}{0.6pt}}
+
+\section*{Step 1 \qbadge: Define Causal Question (Target Trial Protocol)}
+\begin{itemize}
+  \item \textbf{Question Type \& Clinical/Policy Motivation:}
+  \item \textbf{Target Population \& Eligibility Criteria:}
+  \item \textbf{Treatment Strategy ($A=1$ or regime $d_1$) vs.\ Comparator ($A=0$ or regime $d_0$):}
+  \item \textbf{Outcome Definition ($Y$), Follow-Up Horizon \& Time Zero ($t_0$) Alignment:}
+  \item \textbf{Summary Causal Contrast ($\psi^*$, e.g., ATE risk difference $E[Y^1]-E[Y^0]$, ATT, LATE, or MTP contrast):}
+  \item \textbf{Remaining Uncertainty \& Revision Trigger:}
+\end{itemize}
+
+\section*{Step 2 \qbadge: Specify Causal Model (DAG \& Structural Knowledge)}
+\begin{itemize}
+  \item \textbf{Measured Baseline Confounders ($W$) \& Time-Varying Covariates ($L_t$):}
+  \item \textbf{Unmeasured Common Causes ($U$):}
+  \item \textbf{Mediators, Colliders \& Downstream Recording Sinks (excluded from adjustment):}
+  \item \textbf{Censoring / Competing-Event Process ($C$):}
+  \item \textbf{Attached \texttt{dagitty} Specification \& Implied Minimally Sufficient Adjustment Set(s):}
+  \item \textbf{Remaining Uncertainty \& Revision Trigger:}
+\end{itemize}
+
+\section*{Step 3 \dbadge: Consider Observed Data (Provenance \& Unit of Analysis)}
+\begin{itemize}
+  \item \textbf{Data Source, Provenance \& Sample Size ($N$, exposed count, event count):}
+  \item \textbf{Unit of Analysis (i.i.d.\ patient, case-only interval, longitudinal stay-day, recourse target, or state panel):}
+  \item \textbf{Exposure \& Outcome Validation (true clinical event vs.\ administrative/charted capture):}
+  \item \textbf{Pre-$t_0$ Covariate Ordering Verification \& Missingness Audit:}
+  \item \textbf{Remaining Uncertainty \& Revision Trigger:}
+\end{itemize}
+
+\section*{Step 4 \dbadge: Assess Identifiability \& Name the Causal Gap}
+\begin{itemize}
+  \item \textbf{Conditional Exchangeability / Parallel Trends / IV Assumptions:}
+  \item \textbf{Positivity / Overlap ($0 < P(A=a \mid W=w) < 1$ or cumulative density-ratio support):}
+  \item \textbf{Consistency (well-defined intervention versions) \& No Interference (SUTVA / spillover check):}
+  \item \textbf{Identifiability Verdict, Named Causal Gap \& Candidate Design Modifications:}
+\end{itemize}
+
+\section*{Step 5 \mbadge: Define Statistical Estimand}
+\begin{itemize}
+  \item \textbf{Causal Estimand ($\psi^*$) vs.\ Observed-Data Functional ($\psi(P_0)$, e.g., $E_W[E(Y\mid A=1,W)-E(Y\mid A=0,W)]$):}
+  \item \textbf{Effect Scale, Target Standardization Population \& Censoring Translation:}
+  \item \textbf{Verification That Step 5 Aligns with Step 1 Horizon and Unit:}
+\end{itemize}
+
+\section*{Step 6 \mbadge: Choose Estimator \& Outcome-Blind Diagnostics}
+\begin{itemize}
+  \item \textbf{Primary Estimator \& Secondary Triangulation Estimator(s):}
+  \item \textbf{Nuisance Models ($Q$ and $g$ specifications, \texttt{SuperLearner} library, cross-fitting folds):}
+  \item \textbf{Outcome-Blind Diagnostics (overlap range, \texttt{cobalt} SMDs, Kish ESS, weak-IV $F$, or pre-trends):}
+  \item \textbf{Inference Method (EIF SE, cluster-robust SE, bootstrap, or exact Fisher permutation) \& SCM Calibration:}
+\end{itemize}
+
+\section*{Step 7 \mbadge: Sensitivity Analysis Plan}
+\begin{itemize}
+  \item \textbf{Primary Causal Gap Threat Targeted (from Step 4):}
+  \item \textbf{Prespecified Quantitative Benchmark (E-value, \texttt{sensemakr} $RV_q$, Rosenbaum $\Gamma$, $\sigma_{\mathrm{MD}}$, or negative control):}
+  \item \textbf{Decision-Reversal Threshold (value required to shift estimate to null or alter policy conclusion):}
+\end{itemize}
+
+\section*{Step 8 \qmbadge: Results, Recourse \& Design Comparison (IMRAD Bridge)}
+\begin{itemize}
+  \item \textbf{Unadjusted Contrast vs.\ Primary Adjusted Estimate (with 95\% CI) \& Triangulation Summary:}
+  \item \textbf{Strength-Matched Conclusion (causal claim vs.\ adjusted association vs.\ synthetic benchmark):}
+  \item \textbf{Actionable Recourse / Policy Implications \& Alternative Feasible Study Designs:}
+  \item \textbf{Key Limitations \& Evidence That Would Change the Conclusion:}
+\end{itemize}
+
+\section*{Checkpoint Audit Log (\texttt{CP1}--\texttt{CP6})}
+
+\small
+\begin{tabular}{@{}p{0.06\textwidth}p{0.10\textwidth}p{0.13\textwidth}p{0.37\textwidth}p{0.21\textwidth}@{}}
+\toprule
+\textbf{CP} & \textbf{Date} & \textbf{Disposition} & \textbf{Decision Summary \& Evidence Inspected} & \textbf{Downstream Impact} \\
+\midrule
+\texttt{CP1} & & Baseline & & \\[0.7em]
+\texttt{CP2} & & & & \\[0.7em]
+\texttt{CP3} & & & & \\[0.7em]
+\texttt{CP4} & & & & \\[0.7em]
+\texttt{CP5} & & & & \\[0.7em]
+\texttt{CP6} & & & & \\[0.7em]
+\bottomrule
+\end{tabular}
+\normalsize
+
+\end{document}

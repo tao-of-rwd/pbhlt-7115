@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IV Interactive Visualization | Session 7b</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    .katex { font-size: 1.05em; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/recharts@2.15.0/umd/Recharts.js"></script>
+  <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+const { useState, useMemo, useCallback, useRef } = React;
+const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Label, ScatterChart, Scatter, ComposedChart, Line, Legend, Cell } = Recharts;
+
+// ─── Utility ──────────────────────────────────────────────────────────────────
+
+const seededRandom = (seed) => {
+  let s = seed;
+  return () => { s = (s * 16807 + 0) % 2147483647; return s / 2147483647; };
+};
+
+const normalRandom = (rng) => {
+  const u1 = rng(), u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+};
+
+// ─── KaTeX ────────────────────────────────────────────────────────────────────
+
+const Tex = ({ math, display }) => {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (ref.current) {
+      try {
+        katex.render(math, ref.current, { displayMode: !!display, throwOnError: false });
+      } catch (e) { ref.current.textContent = math; }
+    }
+  }, [math, display]);
+  return React.createElement(display ? 'div' : 'span', { ref });
+};
+
+// ─── Shared Components ────────────────────────────────────────────────────────
+
+const COLORS = {
+  complier: "#3182ce",
+  alwaysTaker: "#e53e3e",
+  neverTaker: "#a0aec0",
+  defier: "#d69e2e",
+  treated: "#2f855a",
+  control: "#718096",
+  itt: "#6b46c1",
+  pp: "#e53e3e",
+  iv: "#2f855a",
+  accent: "#dd6b20",
+  bg: "#fffdf9",
+  text: "#1a202c",
+  subtle: "#4a5568",
+  muted: "#a0aec0",
+  card: "#ffffff",
+};
+
+const MathBlock = ({ children, small }) => (
+  <div style={{
+    fontFamily: "'Cambria Math', Georgia, serif",
+    fontSize: small ? "0.95rem" : "1.15rem",
+    lineHeight: 1.8, padding: "14px 20px",
+    background: "rgba(45, 55, 72, 0.04)",
+    borderLeft: "3px solid rgba(45, 55, 72, 0.15)",
+    borderRadius: "0 6px 6px 0", margin: "12px 0",
+    overflowX: "auto",
+  }}>{children}</div>
+);
+
+const Accent = ({ color, children }) => (
+  <span style={{ color, fontWeight: 600 }}>{children}</span>
+);
+
+const ChartCard = ({ children, style }) => (
+  <div style={{
+    background: "white", borderRadius: 12,
+    padding: "12px 4px 4px", border: "1px solid #e2e8f0", ...style,
+  }}>{children}</div>
+);
+
+const Caption = ({ children }) => (
+  <p style={{
+    fontSize: "0.82rem", color: "#718096", fontStyle: "italic",
+    textAlign: "center", marginTop: 8,
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', sans-serif",
+  }}>{children}</p>
+);
+
+const InsightBox = ({ title, children, gradient }) => (
+  <div style={{
+    marginTop: 24, padding: "16px 20px",
+    background: gradient || "linear-gradient(135deg, rgba(49,130,206,0.04), rgba(47,133,90,0.04))",
+    borderRadius: 10, border: "1px solid #e2e8f0",
+  }}>
+    <h4 style={{ margin: "0 0 8px", color: COLORS.text, fontSize: "0.95rem" }}>{title}</h4>
+    <p style={{ margin: 0, color: COLORS.subtle, lineHeight: 1.65, fontSize: "0.92rem" }}>{children}</p>
+  </div>
+);
+
+const SectionNav = ({ sections, active, onSelect }) => (
+  <nav style={{
+    display: "flex", gap: "2px", padding: "6px",
+    background: "rgba(45, 55, 72, 0.04)", borderRadius: "10px",
+    marginBottom: "32px", flexWrap: "wrap",
+  }}>
+    {sections.map((s, i) => (
+      <button key={i} onClick={() => onSelect(i)} style={{
+        flex: "1 1 auto", padding: "10px 14px", border: "none", borderRadius: "8px",
+        background: active === i ? "#2d3748" : "transparent",
+        color: active === i ? "#f7fafc" : "#4a5568",
+        fontFamily: "'Source Sans 3', sans-serif", fontSize: "0.82rem",
+        fontWeight: active === i ? 600 : 500, cursor: "pointer",
+        transition: "all 0.2s", letterSpacing: "0.02em", whiteSpace: "nowrap",
+      }}>
+        <span style={{ opacity: 0.5, marginRight: 6 }}>{i + 1}</span>{s}
+      </button>
+    ))}
+  </nav>
+);
+
+const SliderControl = ({ label, value, min, max, step, onChange, color, format }) => (
+  <div style={{ marginBottom: 12 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+      <label style={{ fontSize: "0.85rem", color: COLORS.subtle, fontWeight: 600, fontFamily: "'Source Sans 3', sans-serif" }}>{label}</label>
+      <span style={{ fontWeight: 700, color: color || COLORS.text, fontSize: "1rem" }}>{format ? format(value) : value}</span>
+    </div>
+    <input type="range" min={min} max={max} step={step} value={value}
+      onChange={(e) => onChange(parseFloat(e.target.value))}
+      style={{ width: "100%", accentColor: color || COLORS.complier }} />
+  </div>
+);
+
+const MetricCard = ({ label, value, color, sub }) => (
+  <div style={{
+    padding: "14px 16px", background: "white", borderRadius: 10,
+    border: "1px solid #e2e8f0", textAlign: "center",
+  }}>
+    <div style={{
+      fontSize: "1.4rem", fontWeight: 700, color: color || COLORS.text,
+      fontFamily: "'Playfair Display', Georgia, serif",
+    }}>{value}</div>
+    <div style={{ fontSize: "0.78rem", color: COLORS.subtle, marginTop: 4 }}>{label}</div>
+    {sub && <div style={{ fontSize: "0.72rem", color: COLORS.muted, marginTop: 2 }}>{sub}</div>}
+  </div>
+);
+
+// ─── Section 1 Components ────────────────────────────────────────────────────
+
+const IVDag = () => (
+  <svg viewBox="0 0 520 200" style={{ width: "100%", maxWidth: 540, display: "block", margin: "0 auto" }}>
+    <defs>
+      <marker id="arrOrange" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+        <path d="M0,1 L9,4 L0,7" fill="#d2691e" />
+      </marker>
+      <marker id="arrDark" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+        <path d="M0,1 L9,4 L0,7" fill="#4a5568" />
+      </marker>
+      <marker id="arrRed" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+        <path d="M0,1 L9,4 L0,7" fill="#be0000" />
+      </marker>
+    </defs>
+    {/* Z - Instrument */}
+    <circle cx="80" cy="120" r="30" fill="rgba(210,105,30,0.12)" stroke="#d2691e" strokeWidth="2.5" />
+    <text x="80" y="127" textAnchor="middle" fontFamily="'Playfair Display',Georgia,serif" fontStyle="italic" fontSize="22" fontWeight="600" fill="#d2691e">Z</text>
+    <text x="80" y="168" textAnchor="middle" fontSize="12" fontFamily="'Source Sans 3',sans-serif" fontWeight="600" fill="#d2691e">Instrument</text>
+    {/* A - Treatment */}
+    <circle cx="260" cy="120" r="30" fill="rgba(70,130,180,0.12)" stroke="#4682b4" strokeWidth="2.5" />
+    <text x="260" y="127" textAnchor="middle" fontFamily="'Playfair Display',Georgia,serif" fontStyle="italic" fontSize="22" fontWeight="600" fill="#4682b4">A</text>
+    <text x="260" y="168" textAnchor="middle" fontSize="12" fontFamily="'Source Sans 3',sans-serif" fontWeight="600" fill="#4682b4">Treatment</text>
+    {/* Y - Outcome */}
+    <circle cx="440" cy="120" r="30" fill="rgba(34,139,34,0.12)" stroke="#228b22" strokeWidth="2.5" />
+    <text x="440" y="127" textAnchor="middle" fontFamily="'Playfair Display',Georgia,serif" fontStyle="italic" fontSize="22" fontWeight="600" fill="#228b22">Y</text>
+    <text x="440" y="168" textAnchor="middle" fontSize="12" fontFamily="'Source Sans 3',sans-serif" fontWeight="600" fill="#228b22">Outcome</text>
+    {/* U - Unmeasured */}
+    <circle cx="350" cy="40" r="26" fill="rgba(190,0,0,0.08)" stroke="#be0000" strokeWidth="2" strokeDasharray="6 3" />
+    <text x="350" y="47" textAnchor="middle" fontFamily="'Playfair Display',Georgia,serif" fontStyle="italic" fontSize="20" fontWeight="600" fill="#be0000">U</text>
+    <text x="350" y="8" textAnchor="middle" fontSize="11" fontFamily="'Source Sans 3',sans-serif" fontWeight="600" fill="#be0000">Unmeasured</text>
+    {/* Z -> A (thick orange) */}
+    <line x1="112" y1="120" x2="226" y2="120" stroke="#d2691e" strokeWidth="3" markerEnd="url(#arrOrange)" />
+    {/* A -> Y */}
+    <line x1="292" y1="120" x2="406" y2="120" stroke="#4a5568" strokeWidth="2" markerEnd="url(#arrDark)" />
+    {/* U -> A (dashed red) */}
+    <line x1="329" y1="60" x2="275" y2="94" stroke="#be0000" strokeWidth="2" strokeDasharray="6 3" markerEnd="url(#arrRed)" />
+    {/* U -> Y (dashed red) */}
+    <line x1="371" y1="60" x2="425" y2="94" stroke="#be0000" strokeWidth="2" strokeDasharray="6 3" markerEnd="url(#arrRed)" />
+  </svg>
+);
+
+const CuteRobot = ({ message }) => (
+  <div style={{
+    display: "flex", alignItems: "flex-end", gap: 14, margin: "24px 0",
+    padding: "16px 20px",
+    background: "linear-gradient(135deg, rgba(49,130,206,0.04), rgba(70,130,180,0.04))",
+    borderRadius: 14, border: "1px solid rgba(49,130,206,0.15)",
+  }}>
+    <svg width="56" height="68" viewBox="0 0 56 68" style={{ flexShrink: 0 }}>
+      {/* antenna */}
+      <line x1="28" y1="6" x2="28" y2="16" stroke="#4682b4" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="28" cy="4" r="3.5" fill="#dd6b20" />
+      {/* head */}
+      <rect x="10" y="16" width="36" height="26" rx="7" fill="#4682b4" stroke="#2d5a8c" strokeWidth="1.5" />
+      {/* eyes */}
+      <circle cx="21" cy="28" r="4" fill="white" />
+      <circle cx="35" cy="28" r="4" fill="white" />
+      <circle cx="22" cy="27.5" r="2" fill="#1a202c" />
+      <circle cx="36" cy="27.5" r="2" fill="#1a202c" />
+      {/* eye shine */}
+      <circle cx="23" cy="26.5" r="0.8" fill="white" />
+      <circle cx="37" cy="26.5" r="0.8" fill="white" />
+      {/* happy mouth */}
+      <path d="M20 35 Q28 41 36 35" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
+      {/* body */}
+      <rect x="14" y="44" width="28" height="14" rx="4" fill="#3182ce" stroke="#2d5a8c" strokeWidth="1.5" />
+      <text x="28" y="55" textAnchor="middle" fontSize="10" fill="white">{"\u2665"}</text>
+      {/* arms */}
+      <rect x="2" y="46" width="10" height="5" rx="2.5" fill="#4682b4" />
+      <rect x="44" y="46" width="10" height="5" rx="2.5" fill="#4682b4" />
+      {/* feet */}
+      <rect x="16" y="58" width="9" height="6" rx="2" fill="#4682b4" />
+      <rect x="31" y="58" width="9" height="6" rx="2" fill="#4682b4" />
+    </svg>
+    <div style={{
+      fontSize: "1rem", fontWeight: 600, color: "#2d5a8c",
+      fontFamily: "'Source Sans 3', sans-serif", lineHeight: 1.5,
+    }}>{message}</div>
+  </div>
+);
+
+const SubTab = ({ labels, active, onSelect }) => (
+  <div style={{ display: "flex", gap: 4, marginBottom: 24 }}>
+    {labels.map((label, i) => (
+      <button key={i} onClick={() => onSelect(i)} style={{
+        padding: "8px 18px", borderRadius: 8, border: "none",
+        background: active === i ? "#2d3748" : "rgba(45,55,72,0.06)",
+        color: active === i ? "#f7fafc" : COLORS.subtle,
+        fontWeight: 600, fontSize: "0.82rem", cursor: "pointer",
+        fontFamily: "'Source Sans 3', sans-serif", transition: "all 0.2s",
+      }}>{label}</button>
+    ))}
+  </div>
+);
+
+// ─── Section 1a: The IV Setup ─────────────────────────────────────────────────
+
+const Section1a = () => (
+  <div>
+    <div style={{
+      padding: "14px 18px", marginBottom: 20,
+      background: "linear-gradient(135deg, rgba(210,105,30,0.06), rgba(210,105,30,0.02))",
+      borderRadius: 10, borderLeft: "3px solid #d2691e",
+    }}>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, fontSize: "0.9rem", margin: 0, fontStyle: "italic" }}>
+        What earned the 2021 Nobel Prize in Economics wasn't a fancier estimator or a more
+        complex model. It was the elegant insight that nature sometimes runs experiments for
+        us: a policy change, a geographic boundary, a draft lottery. When we get caught up in
+        sophisticated estimation machinery, IV is a refreshing reminder to look for elegant solutions.
+      </p>
+    </div>
+
+    <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+      Every method we've covered (IPW, G-computation, AIPW, TMLE, DML) requires
+      <strong> no unmeasured confounding</strong>. When that assumption fails, we need a different
+      strategy: find a source of <em>exogenous</em> variation in treatment.
+    </p>
+
+    <div style={{
+      padding: "24px 16px", background: "white", borderRadius: 12,
+      border: "1px solid #e2e8f0", marginBottom: 24,
+    }}>
+      <IVDag />
+      <p style={{
+        textAlign: "center", fontSize: "0.88rem", color: COLORS.subtle,
+        marginTop: 14, lineHeight: 1.6,
+      }}>
+        <strong style={{ color: "#d2691e" }}>Z</strong> creates variation in{" "}
+        <strong style={{ color: "#4682b4" }}>A</strong> that is free from{" "}
+        <strong style={{ color: "#be0000" }}>U</strong>. This "clean" variation
+        lets us estimate the causal effect of{" "}
+        <strong style={{ color: "#4682b4" }}>A</strong> on{" "}
+        <strong style={{ color: "#228b22" }}>Y</strong>.
+      </p>
+    </div>
+
+    <h3 style={{
+      fontSize: "1.1rem", color: COLORS.text, marginBottom: 12,
+      fontFamily: "'Source Sans 3', sans-serif", fontWeight: 700,
+    }}>
+      But the instrument doesn't move everyone
+    </h3>
+
+    <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+      When <strong>Z</strong> changes, some people change their treatment and some don't.
+      This gives us two fundamental types:
+    </p>
+
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 8 }}>
+      <div style={{
+        padding: "16px", borderRadius: 12,
+        border: `2px solid ${COLORS.complier}30`, background: `${COLORS.complier}06`,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <div style={{
+            width: 28, height: 28, borderRadius: "50%",
+            background: COLORS.complier, color: "white", display: "flex",
+            alignItems: "center", justifyContent: "center",
+            fontSize: "0.85rem", fontWeight: 700,
+          }}>{"\u2713"}</div>
+          <span style={{ fontWeight: 700, color: COLORS.complier, fontSize: "1rem" }}>Compliers</span>
+        </div>
+        <div style={{ fontSize: "0.88rem", color: COLORS.subtle, lineHeight: 1.5 }}>
+          Follow their assignment. Treatment changes with Z.
+        </div>
+        <div style={{
+          marginTop: 10, padding: "6px 10px",
+          background: `${COLORS.complier}0d`, borderRadius: 6,
+          fontSize: "0.82rem", fontFamily: "monospace", color: COLORS.complier,
+        }}>
+          A{"\u2080"} = 0, A{"\u2081"} = 1
+        </div>
+      </div>
+
+      <div style={{
+        padding: "16px", borderRadius: 12,
+        border: `2px solid ${COLORS.neverTaker}30`, background: `${COLORS.neverTaker}06`,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <div style={{
+            width: 28, height: 28, borderRadius: "50%",
+            background: COLORS.neverTaker, color: "white", display: "flex",
+            alignItems: "center", justifyContent: "center",
+            fontSize: "0.85rem", fontWeight: 700,
+          }}>{"\u2013"}</div>
+          <span style={{ fontWeight: 700, color: COLORS.neverTaker, fontSize: "1rem" }}>Never-takers</span>
+        </div>
+        <div style={{ fontSize: "0.88rem", color: COLORS.subtle, lineHeight: 1.5 }}>
+          Ignore their assignment. Never take treatment regardless.
+        </div>
+        <div style={{
+          marginTop: 10, padding: "6px 10px",
+          background: `${COLORS.neverTaker}0d`, borderRadius: 6,
+          fontSize: "0.82rem", fontFamily: "monospace", color: "#718096",
+        }}>
+          A{"\u2080"} = 0, A{"\u2081"} = 0
+        </div>
+      </div>
+    </div>
+
+    {/* Four compliance types table (matching slides) */}
+    <div style={{
+      marginTop: 20, marginBottom: 4, background: "white", borderRadius: 10,
+      border: "1px solid #e2e8f0", overflow: "hidden",
+    }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem", fontFamily: "'Source Sans 3', sans-serif" }}>
+        <thead>
+          <tr style={{ background: "rgba(45,55,72,0.05)" }}>
+            <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 700, color: COLORS.text }}>Type</th>
+            <th style={{ padding: "10px 14px", textAlign: "center", fontWeight: 700, color: COLORS.text }}>A{"\u2080"} <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: "0.78rem" }}>(Z=0)</span></th>
+            <th style={{ padding: "10px 14px", textAlign: "center", fontWeight: 700, color: COLORS.text }}>A{"\u2081"} <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: "0.78rem" }}>(Z=1)</span></th>
+            <th style={{ padding: "10px 14px", textAlign: "left", fontWeight: 700, color: COLORS.text }}>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            { type: "Complier", a0: "0", a1: "1", desc: "Treatment follows the instrument", color: COLORS.complier },
+            { type: "Always-taker", a0: "1", a1: "1", desc: "Always takes treatment regardless", color: COLORS.alwaysTaker },
+            { type: "Never-taker", a0: "0", a1: "0", desc: "Never takes treatment regardless", color: COLORS.neverTaker },
+            { type: "Defier", a0: "1", a1: "0", desc: "Does the opposite of the instrument", color: COLORS.defier },
+          ].map(({ type, a0, a1, desc, color }, i) => (
+            <tr key={type} style={{ borderTop: "1px solid #f0f0f0", background: type === "Complier" ? `${color}06` : "transparent" }}>
+              <td style={{ padding: "9px 14px", fontWeight: 700, color }}>{type}</td>
+              <td style={{ padding: "9px 14px", textAlign: "center", fontFamily: "monospace", fontWeight: 600 }}>{a0}</td>
+              <td style={{ padding: "9px 14px", textAlign: "center", fontFamily: "monospace", fontWeight: 600 }}>{a1}</td>
+              <td style={{ padding: "9px 14px", color: COLORS.subtle }}>{desc}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div style={{ padding: "8px 14px", background: "rgba(45,55,72,0.03)", fontSize: "0.82rem", color: COLORS.subtle }}>
+        <strong>Monotonicity</strong> assumes there are no defiers. With that assumption, only three types remain.
+      </div>
+    </div>
+
+    <CuteRobot message="It's all about the compliers! They're the only ones whose treatment changes with Z, so they're the only ones we can learn about." />
+
+    <InsightBox title="The Local Average Treatment Effect (LATE)">
+      Never-takers contribute the <em>same outcomes</em> in both arms (their treatment doesn't change).
+      So any difference between Z=1 and Z=0 is driven <em>entirely</em> by compliers.
+      The IV estimate is the causal effect among compliers only: the <strong>LATE</strong> or <strong>CACE</strong>.
+    </InsightBox>
+  </div>
+);
+
+// ─── Section 1b: The Dilution Problem ─────────────────────────────────────────
+
+const Section1b = () => {
+  const [compRate, setCompRate] = useState(0.50);
+  const trueCACE = 5.0;
+  const nPerArm = 40;
+
+  // Fixed baseline outcomes (stable across slider changes)
+  const baselines = useMemo(() => {
+    const rng = seededRandom(42);
+    return Array.from({ length: nPerArm }, () => 10 + normalRandom(rng) * 2);
+  }, []);
+
+  // Fixed jitter positions for dot chart
+  const jitters = useMemo(() => {
+    const rng = seededRandom(99);
+    return Array.from({ length: nPerArm }, () => (rng() - 0.5) * 55);
+  }, []);
+
+  const stats = useMemo(() => {
+    const nComp = Math.round(compRate * nPerArm);
+    const z0Ys = baselines.map(y => y);
+    const z1Ys = baselines.map((y, i) => i < nComp ? y + trueCACE : y);
+    const z1Types = baselines.map((_, i) => i < nComp ? "complier" : "never-taker");
+    const meanZ0 = z0Ys.reduce((a, b) => a + b, 0) / nPerArm;
+    const meanZ1 = z1Ys.reduce((a, b) => a + b, 0) / nPerArm;
+    const itt = meanZ1 - meanZ0;
+    return { z0Ys, z1Ys, z1Types, meanZ0, meanZ1, itt, nComp };
+  }, [compRate, baselines]);
+
+  // SVG strip chart dimensions
+  const W = 460, H = 320;
+  const padTop = 25, padBot = 40, padLeft = 40, padRight = 50;
+  const plotH = H - padTop - padBot;
+  const yMin = 3, yMax = 22;
+  const yToSvg = (y) => padTop + plotH * (1 - (y - yMin) / (yMax - yMin));
+  const arm0X = 155, arm1X = 330;
+
+  return (
+    <div>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        When only a fraction of the population are compliers, the <strong>intent-to-treat</strong> comparison
+        is contaminated by never-takers who contribute identical outcomes in both arms.
+        Watch how the signal dilutes as compliance drops:
+      </p>
+
+      <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 20, marginBottom: 16 }}>
+        <div style={{ padding: "16px", background: "rgba(45,55,72,0.03)", borderRadius: 10 }}>
+          <SliderControl label="Compliance rate" value={compRate} min={0.05} max={1.0}
+            step={0.05} onChange={setCompRate} color={COLORS.complier}
+            format={v => `${Math.round(v * 100)}%`} />
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16, marginBottom: 16 }}>
+            <MetricCard label="Observed ITT" value={stats.itt.toFixed(2)} color={COLORS.itt} />
+            <MetricCard label="True CACE" value={trueCACE.toFixed(1)} color={COLORS.iv} />
+          </div>
+
+          <div style={{
+            padding: "12px", background: "white", borderRadius: 8,
+            border: "1px solid #e2e8f0",
+          }}>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, marginBottom: 8, fontWeight: 600 }}>
+              The dilution identity:
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <Tex math={`\\text{ITT} = \\underbrace{${compRate.toFixed(2)}}_{P(\\text{C})} \\times \\underbrace{${trueCACE.toFixed(1)}}_{\\text{CACE}} = ${(compRate * trueCACE).toFixed(2)}`} display />
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+              <div style={{ width: 10, height: 10, borderRadius: "50%", background: COLORS.complier }} />
+              Compliers ({stats.nComp} of {nPerArm})
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ width: 10, height: 10, borderRadius: "50%", background: COLORS.neverTaker, opacity: 0.5 }} />
+              Never-takers ({nPerArm - stats.nComp} of {nPerArm})
+            </div>
+          </div>
+        </div>
+
+        <ChartCard>
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", display: "block" }}>
+            {/* Y-axis gridlines */}
+            {[4, 6, 8, 10, 12, 14, 16, 18, 20].map(y => (
+              <g key={y}>
+                <line x1={padLeft} y1={yToSvg(y)} x2={W - padRight} y2={yToSvg(y)}
+                  stroke="#f0f0f0" strokeWidth="1" />
+                <text x={padLeft - 6} y={yToSvg(y) + 4} textAnchor="end" fontSize="10"
+                  fill="#a0aec0">{y}</text>
+              </g>
+            ))}
+
+            {/* Arm labels */}
+            <text x={arm0X} y={H - 10} textAnchor="middle" fontSize="12" fontWeight="600"
+              fill={COLORS.subtle} fontFamily="'Source Sans 3',sans-serif">
+              Z = 0 (Control)
+            </text>
+            <text x={arm1X} y={H - 10} textAnchor="middle" fontSize="12" fontWeight="600"
+              fill={COLORS.subtle} fontFamily="'Source Sans 3',sans-serif">
+              Z = 1 (Intervention)
+            </text>
+
+            {/* Z=0 dots (all gray, everyone untreated) */}
+            {stats.z0Ys.map((y, i) => (
+              <circle key={`z0-${i}`} cx={arm0X + jitters[i]} cy={yToSvg(y)}
+                r={4} fill={COLORS.neverTaker} opacity={0.35} />
+            ))}
+
+            {/* Z=1 dots (compliers blue + shifted up, never-takers gray) */}
+            {stats.z1Ys.map((y, i) => (
+              <circle key={`z1-${i}`} cx={arm1X + jitters[i]} cy={yToSvg(y)}
+                r={4}
+                fill={stats.z1Types[i] === "complier" ? COLORS.complier : COLORS.neverTaker}
+                opacity={stats.z1Types[i] === "complier" ? 0.7 : 0.35}
+              />
+            ))}
+
+            {/* Mean line: Z=0 */}
+            <line x1={arm0X - 40} y1={yToSvg(stats.meanZ0)} x2={arm0X + 40} y2={yToSvg(stats.meanZ0)}
+              stroke={COLORS.subtle} strokeWidth="2.5" strokeLinecap="round" />
+            <text x={arm0X + 48} y={yToSvg(stats.meanZ0) + 4} fontSize="11"
+              fill={COLORS.subtle} fontWeight="600">{stats.meanZ0.toFixed(1)}</text>
+
+            {/* Mean line: Z=1 */}
+            <line x1={arm1X - 40} y1={yToSvg(stats.meanZ1)} x2={arm1X + 40} y2={yToSvg(stats.meanZ1)}
+              stroke={COLORS.itt} strokeWidth="2.5" strokeLinecap="round" />
+            <text x={arm1X + 48} y={yToSvg(stats.meanZ1) + 4} fontSize="11"
+              fill={COLORS.itt} fontWeight="600">{stats.meanZ1.toFixed(1)}</text>
+
+            {/* ITT bracket on right */}
+            <line x1={W - 30} y1={yToSvg(stats.meanZ0)} x2={W - 30} y2={yToSvg(stats.meanZ1)}
+              stroke={COLORS.itt} strokeWidth="2" />
+            <line x1={W - 36} y1={yToSvg(stats.meanZ0)} x2={W - 24} y2={yToSvg(stats.meanZ0)}
+              stroke={COLORS.itt} strokeWidth="1.5" />
+            <line x1={W - 36} y1={yToSvg(stats.meanZ1)} x2={W - 24} y2={yToSvg(stats.meanZ1)}
+              stroke={COLORS.itt} strokeWidth="1.5" />
+            <text x={W - 16} y={(yToSvg(stats.meanZ0) + yToSvg(stats.meanZ1)) / 2 + 4}
+              fontSize="10" fill={COLORS.itt} fontWeight="700">ITT</text>
+
+            {/* Y-axis label */}
+            <text x="12" y={padTop + plotH / 2} textAnchor="middle" fontSize="11"
+              fill={COLORS.subtle} transform={`rotate(-90, 12, ${padTop + plotH / 2})`}>
+              Outcome (Y)
+            </text>
+          </svg>
+          <Caption>
+            Blue dots = compliers (shifted up by CACE in Z=1 arm).
+            Gray dots = never-takers (same in both arms).
+            Mean lines show the arm averages.
+          </Caption>
+        </ChartCard>
+      </div>
+
+      <InsightBox title="Contamination is dilution"
+        gradient="linear-gradient(135deg, rgba(107,70,193,0.04), rgba(49,130,206,0.04))">
+        In the Z=1 arm, never-taker dots (gray) sit at the same level as the Z=0 arm because
+        their treatment didn't change. Only complier dots (blue) shift upward. As compliance
+        drops, the gray dots increasingly dominate, pulling the Z=1 mean back toward the Z=0
+        mean. The ITT shrinks even though the treatment effect hasn't changed.
+        The <strong>Wald estimator</strong> corrects for this by dividing by P(compliers).
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Section 1c: Key Equations ───────────────────────────────────────────────
+
+const Section1c = () => {
+  const fc = { padding: "16px 20px", background: "white", borderRadius: 10, border: "1px solid #e2e8f0", marginBottom: 12 };
+  const ft = { fontWeight: 700, fontSize: "0.95rem", color: COLORS.text, marginBottom: 8 };
+  const fd = { fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5, marginTop: 8, marginBottom: 0 };
+
+  return (
+    <div>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 20 }}>
+        A reference card of the key formulas, estimators, and assumptions for instrumental variables.
+      </p>
+
+      <div style={fc}>
+        <div style={ft}>Intention-to-Treat (ITT)</div>
+        <MathBlock>
+          <Tex math="\text{ITT} = E[Y \mid Z{=}1] - E[Y \mid Z{=}0]" display />
+        </MathBlock>
+        <p style={fd}>
+          Compares outcomes by instrument assignment. Preserves randomization but diluted by non-compliance.
+        </p>
+      </div>
+
+      <div style={fc}>
+        <div style={ft}>First Stage</div>
+        <MathBlock>
+          <Tex math="\text{First Stage} = E[A \mid Z{=}1] - E[A \mid Z{=}0] = P(\text{compliers})" display />
+        </MathBlock>
+        <p style={fd}>
+          How much the instrument actually moves treatment uptake. The only testable component.
+        </p>
+      </div>
+
+      <div style={fc}>
+        <div style={ft}>The Dilution Identity</div>
+        <MathBlock>
+          <Tex math="\text{ITT} = P(\text{compliers}) \times \text{CACE}" display />
+        </MathBlock>
+        <p style={fd}>
+          The observed ITT equals the true complier effect scaled down by the compliance rate.
+        </p>
+      </div>
+
+      <div style={{ ...fc, border: "2px solid " + COLORS.iv + "40", background: COLORS.iv + "06" }}>
+        <div style={{ ...ft, color: COLORS.iv }}>The Wald Estimator (CACE / LATE)</div>
+        <MathBlock>
+          <Tex math="\widehat{\text{CACE}} = \frac{E[Y \mid Z{=}1] - E[Y \mid Z{=}0]}{E[A \mid Z{=}1] - E[A \mid Z{=}0]} = \frac{\text{ITT}}{P(\text{compliers})}" display />
+        </MathBlock>
+        <p style={fd}>
+          Rescales the ITT by dividing out non-compliance. Identifies the causal effect
+          among <strong>compliers only</strong>: the Local Average Treatment Effect (LATE).
+        </p>
+      </div>
+
+      <div style={fc}>
+        <div style={ft}>Two-Stage Least Squares (2SLS)</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 8 }}>
+          <div style={{
+            padding: "12px", background: "rgba(210,105,30,0.05)", borderRadius: 8,
+            border: "1px solid rgba(210,105,30,0.15)",
+          }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#d2691e", marginBottom: 6 }}>
+              Stage 1: Isolate exogenous variation
+            </div>
+            <Tex math="A_i = \alpha_0 + \alpha_1 Z_i + \epsilon_i" display />
+            <div style={{ fontSize: "0.78rem", color: COLORS.subtle, marginTop: 6 }}>
+              Predicted: <Tex math="\hat{A}_i = \hat{\alpha}_0 + \hat{\alpha}_1 Z_i" />
+            </div>
+          </div>
+          <div style={{
+            padding: "12px", background: "rgba(34,139,34,0.05)", borderRadius: 8,
+            border: "1px solid rgba(34,139,34,0.15)",
+          }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#228b22", marginBottom: 6 }}>
+              Stage 2: Estimate the causal effect
+            </div>
+            <Tex math="Y_i = \beta_0 + \beta_1 \hat{A}_i + \nu_i" display />
+            <div style={{ fontSize: "0.78rem", color: COLORS.subtle, marginTop: 6 }}>
+              <Tex math="\hat{\beta}_1" /> is the IV estimate (= Wald when Z, A binary)
+            </div>
+          </div>
+        </div>
+        <p style={{ ...fd, marginTop: 12 }}>
+          <strong>SE note:</strong> Two separate <code style={{ fontSize: "0.8rem" }}>lm()</code> calls
+          give the correct point estimate but <em>wrong</em> standard errors. Use a dedicated IV
+          package (<code style={{ fontSize: "0.8rem" }}>ivmodel</code>, <code style={{ fontSize: "0.8rem" }}>ivreg</code>) for proper inference.
+        </p>
+      </div>
+
+      <h3 style={{
+        fontSize: "1.1rem", color: COLORS.text, margin: "24px 0 12px",
+        fontFamily: "'Source Sans 3', sans-serif", fontWeight: 700,
+      }}>
+        The Four IV Assumptions
+      </h3>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        {[
+          { name: "Relevance", math: "Z \\not\\!\\perp A", testable: true, desc: "Instrument actually affects treatment (first-stage F > 10)" },
+          { name: "Exclusion Restriction", math: "Z \\to Y \\text{ only through } A", testable: false, desc: "No direct path from instrument to outcome" },
+          { name: "Exchangeability", math: "Z \\perp U", testable: false, desc: "Instrument is independent of unmeasured confounders" },
+          { name: "Monotonicity", math: "A_1 \\geq A_0 \\;\\forall\\; i", testable: false, desc: "No defiers: instrument only moves treatment in one direction" },
+        ].map(({ name, math, testable, desc }) => (
+          <div key={name} style={{
+            padding: "12px 14px", borderRadius: 8,
+            border: `1px solid ${testable ? COLORS.iv + "40" : "#e2e8f0"}`,
+            background: testable ? `${COLORS.iv}06` : "white",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <span style={{ fontWeight: 700, fontSize: "0.9rem", color: COLORS.text }}>{name}</span>
+              <span style={{
+                fontSize: "0.7rem", padding: "2px 8px", borderRadius: 10,
+                background: testable ? COLORS.iv : COLORS.muted,
+                color: "white", fontWeight: 600,
+              }}>{testable ? "TESTABLE" : "NOT TESTABLE"}</span>
+            </div>
+            <div style={{ marginBottom: 4 }}><Tex math={math} /></div>
+            <div style={{ fontSize: "0.78rem", color: COLORS.subtle, lineHeight: 1.4 }}>{desc}</div>
+          </div>
+        ))}
+      </div>
+
+      <InsightBox title="Weak instruments" gradient="linear-gradient(135deg, rgba(229,62,62,0.04), rgba(107,70,193,0.04))">
+        When the first-stage F-statistic is below 10 (Staiger & Stock, 1997), the instrument is "weak":
+        the Wald denominator is near zero, making the estimate unstable and biased toward the OLS estimate.
+        Always check instrument strength before interpreting IV results.
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Section 1: Combined ──────────────────────────────────────────────────────
+
+const Section1 = () => {
+  const [subTab, setSubTab] = useState(0);
+  return (
+    <div>
+      <h2 style={{
+        fontFamily: "'Playfair Display', serif", fontSize: "1.6rem",
+        color: COLORS.text, marginBottom: 8, fontWeight: 700,
+      }}>
+        {["The Instrumental Variable Framework", "The Dilution Problem: Why Compliance Matters", "Key Equations and Assumptions"][subTab]}
+      </h2>
+      <SubTab labels={["The IV Setup", "The Dilution Problem", "Key Equations"]} active={subTab} onSelect={setSubTab} />
+      {subTab === 0 && <Section1a />}
+      {subTab === 1 && <Section1b />}
+      {subTab === 2 && <Section1c />}
+    </div>
+  );
+};
+
+// ─── Section 2: The Wald Estimator ────────────────────────────────────────────
+
+const Section2 = () => {
+  const [compliancePct, setCompliancePct] = useState(0.30);
+  const trueCACE = 5.0;
+  const itt = compliancePct * trueCACE;
+
+  // SVG ratio visualization
+  const maxBarH = 180, barScale = maxBarH / (trueCACE * 1.05);
+  const ittH = Math.max(itt * barScale, 4);
+  const caceH = trueCACE * barScale;
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>
+        The Wald Estimator: Rescaling for Non-Compliance
+      </h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 16 }}>
+        The <strong>intention-to-treat (ITT)</strong> effect compares everyone assigned to intervention vs. control.
+        But when many people don't comply, the ITT is <em>diluted</em>. The <strong>Wald estimator</strong> rescales
+        the ITT by dividing by the proportion of compliers (the first-stage effect):
+      </p>
+
+      <MathBlock>
+        <Tex math="\widehat{\text{CACE}} = \frac{\overbrace{E[Y \mid Z{=}1] - E[Y \mid Z{=}0]}^{\text{ITT (reduced form)}}}{\underbrace{E[A \mid Z{=}1] - E[A \mid Z{=}0]}_{\text{first stage} \;=\; P(\text{compliers})}}" display />
+      </MathBlock>
+
+      <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gap: 20, marginBottom: 16, marginTop: 20 }}>
+        <div style={{ padding: "16px", background: "rgba(45,55,72,0.03)", borderRadius: 10 }}>
+          <SliderControl label="Compliance rate" value={compliancePct} min={0.05} max={1.0}
+            step={0.05} onChange={setCompliancePct} color={COLORS.complier}
+            format={v => `${Math.round(v*100)}%`} />
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 16, marginBottom: 16 }}>
+            <MetricCard label="ITT (numerator)" value={itt.toFixed(2)} color={COLORS.itt} />
+            <MetricCard label="CACE (result)" value={trueCACE.toFixed(1)} color={COLORS.iv} />
+          </div>
+
+          <div style={{
+            padding: "12px", background: "white", borderRadius: 8,
+            border: "1px solid #e2e8f0",
+          }}>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, marginBottom: 8, fontWeight: 600 }}>
+              The Wald estimator:
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <Tex math={`\\widehat{\\text{CACE}} = \\frac{${itt.toFixed(2)}}{${compliancePct.toFixed(2)}} = ${trueCACE.toFixed(1)}`} display />
+            </div>
+          </div>
+        </div>
+
+        <ChartCard>
+          <svg viewBox="0 0 440 280" style={{ width: "100%", display: "block" }}>
+            <defs>
+              <marker id="arrSc" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <path d="M0,0.5 L7,3 L0,5.5" fill="#a0aec0" />
+              </marker>
+            </defs>
+
+            {/* Baseline */}
+            <line x1="40" y1="228" x2="420" y2="228" stroke="#e2e8f0" strokeWidth="1" />
+
+            {/* ITT bar */}
+            <rect x="78" y={228 - ittH} width="64" height={ittH}
+              fill={COLORS.itt} fillOpacity="0.55" stroke={COLORS.itt} strokeWidth="2" rx="5" />
+            <text x="110" y={228 - ittH - 10} textAnchor="middle"
+              fontSize="15" fontWeight="700" fill={COLORS.itt}
+              fontFamily="'Playfair Display',serif">{itt.toFixed(2)}</text>
+            <text x="110" y="246" textAnchor="middle" fontSize="12" fontWeight="600"
+              fill={COLORS.subtle} fontFamily="'Source Sans 3',sans-serif">ITT</text>
+            <text x="110" y="260" textAnchor="middle" fontSize="10"
+              fill={COLORS.muted} fontFamily="'Source Sans 3',sans-serif">(numerator)</text>
+
+            {/* Division annotation */}
+            <text x="220" y={228 - caceH / 2 - 10} textAnchor="middle"
+              fontSize="22" fill="#a0aec0" fontWeight="300">{"\u00f7"}</text>
+            <text x="220" y={228 - caceH / 2 + 12} textAnchor="middle"
+              fontSize="14" fontWeight="700" fill={COLORS.complier}
+              fontFamily="'Playfair Display',serif">{compliancePct.toFixed(2)}</text>
+            <text x="220" y={228 - caceH / 2 + 28} textAnchor="middle"
+              fontSize="10" fill="#a0aec0" fontFamily="'Source Sans 3',sans-serif">P(compliers)</text>
+
+            {/* Dashed arrow from ITT to CACE */}
+            <line x1="150" y1={228 - ittH / 2} x2="290" y2={228 - caceH / 2}
+              stroke="#a0aec0" strokeWidth="1.5" strokeDasharray="5 3" markerEnd="url(#arrSc)" />
+
+            {/* CACE bar */}
+            <rect x="298" y={228 - caceH} width="64" height={caceH}
+              fill={COLORS.iv} fillOpacity="0.55" stroke={COLORS.iv} strokeWidth="2" rx="5" />
+            <text x="330" y={228 - caceH - 10} textAnchor="middle"
+              fontSize="15" fontWeight="700" fill={COLORS.iv}
+              fontFamily="'Playfair Display',serif">{trueCACE.toFixed(1)}</text>
+            <text x="330" y="246" textAnchor="middle" fontSize="12" fontWeight="600"
+              fill={COLORS.subtle} fontFamily="'Source Sans 3',sans-serif">CACE</text>
+            <text x="330" y="260" textAnchor="middle" fontSize="10"
+              fill={COLORS.muted} fontFamily="'Source Sans 3',sans-serif">(result)</text>
+
+            {/* ITT ghost overlay on CACE bar showing the proportion */}
+            <rect x="302" y={228 - ittH} width="56" height={ittH}
+              fill={COLORS.itt} fillOpacity="0.12" stroke={COLORS.itt} strokeWidth="1"
+              strokeDasharray="3 2" rx="3" />
+
+            {/* Bracket on right showing ITT portion within CACE */}
+            {ittH < caceH - 5 && (
+              <g>
+                <line x1="370" y1="228" x2="370" y2={228 - ittH}
+                  stroke={COLORS.itt} strokeWidth="1.5" />
+                <line x1="366" y1={228 - ittH} x2="374" y2={228 - ittH}
+                  stroke={COLORS.itt} strokeWidth="1.5" />
+                <line x1="366" y1="228" x2="374" y2="228"
+                  stroke={COLORS.itt} strokeWidth="1.5" />
+                <text x="382" y={228 - ittH / 2 + 4} fontSize="9"
+                  fill={COLORS.itt} fontWeight="600">ITT</text>
+              </g>
+            )}
+          </svg>
+          <Caption>
+            The ITT (purple) captures only P(compliers) of the true CACE (green).
+            The dashed overlay on the CACE bar shows the ITT portion.
+          </Caption>
+        </ChartCard>
+      </div>
+
+      <InsightBox title="Watch the ratio" gradient="linear-gradient(135deg, rgba(107,70,193,0.04), rgba(47,133,90,0.04))">
+        Drag the compliance rate down to 10%. The purple ITT bar shrinks toward the baseline
+        while the green CACE bar stays fixed at 5. The Wald estimator always recovers the true
+        complier effect by dividing by P(compliers). In real trials with low adoption, the ITT
+        can look negligible even though the treatment works for those who use it.
+        The price: as P(compliers) shrinks, confidence intervals widen dramatically.
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Section 3: ITT vs Per-Protocol vs IV ─────────────────────────────────────
+
+const Section3 = () => {
+  const [highlight, setHighlight] = useState(null);
+  const N = 2000;
+
+  const results = useMemo(() => {
+    const rng = seededRandom(303);
+    const trueCACE = 5.0;
+    const compRate = 0.35;
+    const atRate = 0.10;
+
+    const people = Array.from({ length: N }, (_, i) => {
+      const u = normalRandom(rng) * 2;
+      const r = rng();
+      let type;
+      if (r < compRate) type = "complier";
+      else if (r < compRate + atRate) type = "always-taker";
+      else type = "never-taker";
+
+      const z = i < N / 2 ? 0 : 1;
+      let a;
+      if (type === "always-taker") a = 1;
+      else if (type === "never-taker") a = 0;
+      else a = z;
+
+      const selectionBias = type === "always-taker" ? 3.0 : 0;
+      const y = 10 + selectionBias + u + (type === "complier" && a === 1 ? trueCACE : 0) + normalRandom(rng) * 2;
+
+      return { z, a, y, type, u };
+    });
+
+    const z1 = people.filter(p => p.z === 1);
+    const z0 = people.filter(p => p.z === 0);
+    const itt = z1.reduce((s, p) => s + p.y, 0) / z1.length - z0.reduce((s, p) => s + p.y, 0) / z0.length;
+    const firstStage = z1.reduce((s, p) => s + p.a, 0) / z1.length - z0.reduce((s, p) => s + p.a, 0) / z0.length;
+    const wald = itt / firstStage;
+
+    const treated = people.filter(p => p.a === 1);
+    const untreated = people.filter(p => p.a === 0);
+    const pp = treated.reduce((s, p) => s + p.y, 0) / treated.length - untreated.reduce((s, p) => s + p.y, 0) / untreated.length;
+
+    return { itt, wald, pp, trueCACE, compRate };
+  }, []);
+
+  const analyses = [
+    {
+      name: "Intention-to-Treat (ITT)",
+      value: results.itt,
+      color: COLORS.itt,
+      verdict: "Unbiased but diluted",
+      formula: "E[Y|Z=1] - E[Y|Z=0]",
+      desc: "Compares everyone by their randomized assignment, regardless of what they actually did. Preserves randomization, but the effect is diluted by non-compliers who don't change behavior.",
+      bias: false, diluted: true,
+    },
+    {
+      name: "Per-Protocol",
+      value: results.pp,
+      color: COLORS.pp,
+      verdict: "Biased by confounding",
+      formula: "E[Y|A=1] - E[Y|A=0]",
+      desc: "Compares those who actually took treatment vs. those who didn't. Breaks randomization! Always-takers differ systematically from never-takers (they chose to take treatment for a reason), introducing selection bias.",
+      bias: true, diluted: false,
+    },
+    {
+      name: "IV / CACE (Wald)",
+      value: results.wald,
+      color: COLORS.iv,
+      verdict: "Unbiased for compliers",
+      formula: "ITT / P(compliers)",
+      desc: "Rescales the ITT by the compliance rate. Preserves the unbiasedness of randomization while correcting for the dilution. The estimate applies to compliers only (the LATE/CACE).",
+      bias: false, diluted: false,
+    },
+  ];
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>
+        Three Analysis Strategies: Why Per-Protocol Misleads
+      </h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 12 }}>
+        When there's non-compliance, researchers face a choice: how do we analyze the data? Each strategy
+        answers a different question and comes with different trade-offs.
+      </p>
+
+      <div style={{
+        padding: "10px 14px", marginBottom: 20, borderRadius: 8,
+        background: "rgba(45,55,72,0.03)", border: "1px solid #e2e8f0",
+        fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.6,
+      }}>
+        <strong style={{ color: COLORS.text }}>Simulation setup:</strong>{" "}
+        N=2,000 with true CACE = <strong>5.0</strong>, 35% compliers, 10% always-takers
+        (who have selection bias of +3.0 on the outcome), and 55% never-takers.
+        An unmeasured confounder U affects both treatment-seeking and outcomes.
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 24 }}>
+        {analyses.map((a, i) => (
+          <div key={i}
+            onMouseEnter={() => setHighlight(i)}
+            onMouseLeave={() => setHighlight(null)}
+            style={{
+              padding: "16px", borderRadius: 12,
+              border: `2px solid ${highlight === i ? a.color : a.color + "30"}`,
+              background: highlight === i ? `${a.color}0d` : "white",
+              cursor: "pointer", transition: "all 0.2s",
+            }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <span style={{ fontWeight: 700, color: a.color, fontSize: "0.95rem" }}>{a.name}</span>
+              <span style={{
+                fontSize: "1.3rem", fontWeight: 700, color: a.color,
+                fontFamily: "'Playfair Display', serif",
+              }}>{a.value.toFixed(2)}</span>
+            </div>
+            <div style={{
+              fontSize: "0.78rem", padding: "4px 8px", borderRadius: 6,
+              background: a.bias ? "rgba(229,62,62,0.08)" : a.diluted ? "rgba(107,70,193,0.08)" : "rgba(47,133,90,0.08)",
+              color: a.bias ? COLORS.pp : a.diluted ? COLORS.itt : COLORS.iv,
+              fontWeight: 600, display: "inline-block", marginBottom: 8,
+            }}>{a.verdict}</div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5, marginBottom: 8 }}>{a.desc}</div>
+            <div style={{
+              fontSize: "0.8rem", fontFamily: "monospace", color: COLORS.muted,
+              padding: "4px 8px", background: "rgba(45,55,72,0.03)", borderRadius: 4,
+            }}>{a.formula}</div>
+          </div>
+        ))}
+      </div>
+
+      <ChartCard>
+        <ResponsiveContainer width="100%" height={280}>
+          <BarChart
+            data={[
+              ...analyses.map(a => ({ name: a.name.split(" (")[0].split(" /")[0], value: parseFloat(a.value.toFixed(2)), color: a.color })),
+              { name: "True CACE", value: results.trueCACE, color: COLORS.text },
+            ]}
+            margin={{ top: 20, right: 30, bottom: 30, left: 20 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+            <XAxis dataKey="name" tick={{ fontSize: 11, fontWeight: 500 }} />
+            <YAxis tick={{ fontSize: 11 }}>
+              <Label value="Estimated effect" angle={-90} position="left" offset={5} style={{ fontSize: 13 }} />
+            </YAxis>
+            <ReferenceLine y={results.trueCACE} stroke={COLORS.text} strokeDasharray="6 3" strokeWidth={1.5}
+              label={{ value: "Truth", position: "right", style: { fontSize: 11, fill: COLORS.text } }} />
+            <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+              {[COLORS.itt, COLORS.pp, COLORS.iv, COLORS.text].map((c, i) => (
+                <Cell key={i} fill={c} fillOpacity={0.65} stroke={c} strokeWidth={1} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+        <Caption>
+          Per-protocol overshoots the truth (selection bias from always-takers). ITT undershoots (dilution). The Wald estimator is closest to truth.
+        </Caption>
+      </ChartCard>
+
+      <InsightBox title="Why per-protocol is tempting but dangerous" gradient="linear-gradient(135deg, rgba(229,62,62,0.04), rgba(107,70,193,0.04))">
+        Per-protocol analysis answers the question "what happened to people who actually took the treatment?"
+        But it <em>breaks randomization</em>. Always-takers are systematically different from never-takers:
+        they chose to take treatment, often because they were sicker, more motivated, or had better access.
+        This introduces the same confounding that randomization was designed to eliminate. The IV/CACE approach
+        preserves randomization while correcting for dilution, at the cost of applying only to compliers.
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Section 4: TRICORDER Case Study ──────────────────────────────────────────
+
+const Section4 = () => {
+  const ittData = [
+    { condition: "Heart failure", irr: 0.94, ci_low: 0.87, ci_high: 1.00, sig: false },
+    { condition: "Atrial fibrillation", irr: 1.01, ci_low: 0.94, ci_high: 1.10, sig: false },
+    { condition: "Valvular heart disease", irr: 1.00, ci_low: 0.91, ci_high: 1.10, sig: false },
+  ];
+
+  const ppData = [
+    { condition: "Heart failure", irr: 2.33, ci_low: 1.28, ci_high: 4.26, sig: true },
+    { condition: "Atrial fibrillation", irr: 3.45, ci_low: 2.24, ci_high: 5.32, sig: true },
+    { condition: "Valvular heart disease", irr: 1.92, ci_low: 1.09, ci_high: 3.40, sig: true },
+  ];
+
+  const usageData = [
+    { category: "High (31+ uses)", pct: 6, color: "#2f855a" },
+    { category: "Medium (10-30)", pct: 15, color: "#38a169" },
+    { category: "Low (1-9)", pct: 40, color: "#dd6b20" },
+    { category: "Non-use (0)", pct: 40, color: "#e53e3e" },
+  ];
+
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>
+        TRICORDER: A Real-World Compliance Story
+      </h2>
+
+      <div style={{
+        padding: "16px 20px", marginBottom: 20,
+        background: "linear-gradient(135deg, rgba(190,0,0,0.04), rgba(70,130,180,0.04))",
+        borderRadius: 10, border: "1px solid #e2e8f0",
+      }}>
+        <p style={{ color: COLORS.subtle, lineHeight: 1.7, fontSize: "0.92rem", margin: 0 }}>
+          <strong>The TRICORDER trial</strong> (Kelshiker, Petri, et al., <a href="https://www.thelancet.com/journals/lancet/article/PIIS0140-6736(25)02156-7/fulltext" target="_blank" rel="noopener noreferrer" style={{ color: "#be0000", textDecoration: "underline" }}><em>The Lancet</em>, 2025</a>) randomized 205 UK
+          primary care practices to receive an AI-enabled stethoscope capable of detecting heart failure, atrial
+          fibrillation, and valvular heart disease. Practices were cluster-randomized, but <strong>use of the
+          stethoscope was entirely discretionary</strong>. This makes the trial a natural setting for understanding
+          compliance types and the ITT vs. per-protocol distinction.
+        </p>
+        <p style={{ color: COLORS.accent, fontSize: "0.85rem", fontWeight: 600, marginTop: 10, marginBottom: 0 }}>
+          One of the authors of this paper will join us for a guest lecture later in the course.
+        </p>
+      </div>
+
+      <h3 style={{ fontSize: "1.1rem", color: COLORS.text, marginBottom: 12, fontFamily: "'Source Sans 3', sans-serif", fontWeight: 700 }}>
+        The compliance problem
+      </h3>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+        <ChartCard>
+          <div style={{ padding: "12px 16px 0" }}>
+            <div style={{ fontSize: "0.9rem", fontWeight: 700, color: COLORS.text, marginBottom: 8 }}>
+              AI Stethoscope Usage at 12 Months
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={usageData} layout="vertical" margin={{ top: 5, right: 30, bottom: 5, left: 100 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#edf2f7" />
+              <XAxis type="number" domain={[0, 50]} tick={{ fontSize: 11 }} tickFormatter={v => `${v}%`} />
+              <YAxis type="category" dataKey="category" tick={{ fontSize: 11 }} width={90} />
+              <Bar dataKey="pct" radius={[0, 6, 6, 0]}>
+                {usageData.map((entry, i) => (
+                  <Cell key={i} fill={entry.color} fillOpacity={0.7} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          <Caption>
+            40% of intervention practices never used the device. Only 6% were high users.
+          </Caption>
+        </ChartCard>
+
+        <div style={{
+          padding: "16px 20px", background: "white", borderRadius: 12,
+          border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "center",
+        }}>
+          <div style={{ fontSize: "0.9rem", fontWeight: 700, color: COLORS.text, marginBottom: 12 }}>Mapping to compliance types:</div>
+          {[
+            { type: "Non-users (40%)", arrow: "Never-takers", color: COLORS.neverTaker, desc: "Assigned the device but never used it" },
+            { type: "Low users (40%)", arrow: "Partial compliers", color: COLORS.complier, desc: "Used the device occasionally (1-9 times)" },
+            { type: "High users (6%)", arrow: "Strong compliers", color: COLORS.iv, desc: "Fully adopted into routine workflow" },
+          ].map(({ type, arrow, color, desc }) => (
+            <div key={type} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <div style={{
+                width: 10, height: 10, borderRadius: "50%", background: color, flexShrink: 0,
+              }} />
+              <div>
+                <div style={{ fontSize: "0.85rem", fontWeight: 600, color }}>{type} <span style={{ color: COLORS.muted }}>&rarr;</span> {arrow}</div>
+                <div style={{ fontSize: "0.78rem", color: COLORS.subtle }}>{desc}</div>
+              </div>
+            </div>
+          ))}
+          <div style={{
+            marginTop: 12, padding: "8px 12px", background: "rgba(229,62,62,0.05)",
+            borderRadius: 6, fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5,
+          }}>
+            Control practices = never exposed to the device. In IV terms, the <strong>instrument</strong> (randomized assignment) had low impact on actual <strong>treatment</strong> (device use).
+          </div>
+        </div>
+      </div>
+
+      <h3 style={{ fontSize: "1.1rem", color: COLORS.text, marginBottom: 12, fontFamily: "'Source Sans 3', sans-serif", fontWeight: 700 }}>
+        ITT vs. per-protocol results
+      </h3>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+        <div>
+          <div style={{
+            padding: "12px 16px", background: `${COLORS.itt}0d`, borderRadius: "10px 10px 0 0",
+            borderBottom: `2px solid ${COLORS.itt}`,
+          }}>
+            <span style={{ fontWeight: 700, color: COLORS.itt, fontSize: "0.9rem" }}>Intention-to-Treat</span>
+            <span style={{ fontSize: "0.78rem", color: COLORS.subtle, marginLeft: 8 }}>(all randomized practices)</span>
+          </div>
+          <div style={{ background: "white", borderRadius: "0 0 10px 10px", border: "1px solid #e2e8f0", borderTop: "none" }}>
+            {ittData.map((d, i) => (
+              <div key={i} style={{
+                padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center",
+                borderBottom: i < 2 ? "1px solid #f0f0f0" : "none",
+              }}>
+                <span style={{ fontSize: "0.85rem", color: COLORS.subtle }}>{d.condition}</span>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ fontWeight: 700, color: COLORS.itt, fontSize: "0.95rem" }}>IRR {d.irr.toFixed(2)}</span>
+                  <div style={{ fontSize: "0.72rem", color: COLORS.muted }}>95% CI: {d.ci_low.toFixed(2)}-{d.ci_high.toFixed(2)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{
+            marginTop: 8, padding: "8px 12px", background: "rgba(107,70,193,0.05)",
+            borderRadius: 6, fontSize: "0.82rem", color: COLORS.itt, fontWeight: 600, textAlign: "center",
+          }}>No significant effect detected</div>
+        </div>
+
+        <div>
+          <div style={{
+            padding: "12px 16px", background: `${COLORS.iv}0d`, borderRadius: "10px 10px 0 0",
+            borderBottom: `2px solid ${COLORS.iv}`,
+          }}>
+            <span style={{ fontWeight: 700, color: COLORS.iv, fontSize: "0.9rem" }}>Per-Protocol</span>
+            <span style={{ fontSize: "0.78rem", color: COLORS.subtle, marginLeft: 8 }}>(patients actually examined)</span>
+          </div>
+          <div style={{ background: "white", borderRadius: "0 0 10px 10px", border: "1px solid #e2e8f0", borderTop: "none" }}>
+            {ppData.map((d, i) => (
+              <div key={i} style={{
+                padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center",
+                borderBottom: i < 2 ? "1px solid #f0f0f0" : "none",
+              }}>
+                <span style={{ fontSize: "0.85rem", color: COLORS.subtle }}>{d.condition}</span>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ fontWeight: 700, color: COLORS.iv, fontSize: "0.95rem" }}>IRR {d.irr.toFixed(2)}</span>
+                  <div style={{ fontSize: "0.72rem", color: COLORS.muted }}>95% CI: {d.ci_low.toFixed(2)}-{d.ci_high.toFixed(2)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{
+            marginTop: 8, padding: "8px 12px", background: "rgba(47,133,90,0.05)",
+            borderRadius: 6, fontSize: "0.82rem", color: COLORS.iv, fontWeight: 600, textAlign: "center",
+          }}>All three conditions significantly detected</div>
+        </div>
+      </div>
+
+      <InsightBox title="The compliance lens on TRICORDER" gradient="linear-gradient(135deg, rgba(190,0,0,0.04), rgba(47,133,90,0.04))">
+        The ITT tells us the <em>policy effect</em>: what happens when you <em>offer</em> AI stethoscopes to
+        primary care practices? Answer: not much, because most didn't adopt the technology. The per-protocol
+        analysis (with propensity score matching) suggests the device <em>works</em> when actually used:
+        2.3x more heart failure detection, 3.5x more atrial fibrillation. But caution is warranted: per-protocol
+        breaks randomization, and the practices/patients who used the device may differ in unmeasured ways.
+        This gap between ITT and per-protocol is <em>precisely</em> the compliance problem that IV methods address.
+        The lesson for policy: the technology's efficacy and its implementation are separate questions.
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Section 5: Synthesis ─────────────────────────────────────────────────────
+
+const Section5 = () => {
+  return (
+    <div>
+      <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: "1.6rem", color: COLORS.text, marginBottom: 8, fontWeight: 700 }}>
+        The Big Picture: IV and the Causal Toolbox
+      </h2>
+      <p style={{ color: COLORS.subtle, lineHeight: 1.7, marginBottom: 24 }}>
+        Instrumental variable methods are fundamentally different from everything else in our toolbox.
+        All prior methods (IPW, G-computation, TMLE, DML) assume <strong>no unmeasured confounding</strong>.
+        IV trades that assumption for a different one: a <strong>valid instrument</strong>.
+      </p>
+
+      <div style={{
+        display: "grid", gridTemplateColumns: "1fr 1fr 1fr",
+        gap: 12, marginBottom: 28,
+      }}>
+        {[
+          { label: "ITT", sub: "Effect of assignment", color: COLORS.itt,
+            pros: ["Preserves randomization", "Always unbiased", "Easy to compute"],
+            cons: ["Diluted by non-compliance", "May miss real effects"] },
+          { label: "Per-Protocol", sub: "Effect among treated", color: COLORS.pp,
+            pros: ["Answers 'does it work?'", "Larger effect size"],
+            cons: ["Breaks randomization", "Selection bias", "Confounded"] },
+          { label: "IV / CACE", sub: "Effect among compliers", color: COLORS.iv,
+            pros: ["Unbiased for compliers", "Preserves randomization", "Handles non-compliance"],
+            cons: ["Only for compliers (LATE)", "Requires valid instrument", "Less precise"] },
+        ].map(({ label, sub, color, pros, cons }) => (
+          <div key={label} style={{
+            padding: "16px", borderRadius: 12,
+            border: `2px solid ${color}30`, background: "white",
+          }}>
+            <div style={{ fontWeight: 700, color, fontSize: "1rem", marginBottom: 2 }}>{label}</div>
+            <div style={{ fontSize: "0.78rem", color: COLORS.muted, marginBottom: 12 }}>{sub}</div>
+            <div style={{ fontSize: "0.82rem", marginBottom: 8 }}>
+              {pros.map((p, i) => (
+                <div key={i} style={{ color: COLORS.iv, marginBottom: 2 }}>
+                  <span style={{ marginRight: 4 }}>+</span>{p}
+                </div>
+              ))}
+            </div>
+            <div style={{ fontSize: "0.82rem" }}>
+              {cons.map((c, i) => (
+                <div key={i} style={{ color: COLORS.pp, marginBottom: 2 }}>
+                  <span style={{ marginRight: 4 }}>&ndash;</span>{c}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{
+        background: "white", borderRadius: 12, padding: "24px",
+        border: "1px solid #e2e8f0", marginBottom: 24,
+      }}>
+        <h4 style={{ margin: "0 0 16px", fontSize: "0.95rem", color: COLORS.text }}>
+          Conceptual Arc
+        </h4>
+        <div style={{ display: "flex", alignItems: "center", gap: 0, flexWrap: "wrap", justifyContent: "center" }}>
+          {[
+            { label: "Standard methods", sub: "IPW, G-comp, TMLE, DML", color: COLORS.complier },
+            { label: "Assume: no unmeasured U", sub: "adjust for all confounders", color: COLORS.muted },
+            { label: "IV methods", sub: "Wald, 2SLS", color: COLORS.iv },
+            { label: "Assume: valid instrument", sub: "exploit exogenous variation", color: COLORS.accent },
+          ].map((item, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center" }}>
+              <div style={{
+                padding: "10px 14px", background: `${item.color}0d`,
+                borderRadius: 10, border: `2px solid ${item.color}30`,
+                textAlign: "center", minWidth: 120,
+              }}>
+                <div style={{ fontSize: "0.82rem", fontWeight: 700, color: item.color }}>{item.label}</div>
+                <div style={{ fontSize: "0.72rem", color: COLORS.subtle, marginTop: 2 }}>{item.sub}</div>
+              </div>
+              {i < 3 && (
+                <div style={{ fontSize: "1.2rem", color: COLORS.muted, margin: "0 6px" }}>
+                  {i === 1 ? "vs." : "\u2192"}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Nobel Prize */}
+      <div style={{
+        background: "linear-gradient(135deg, rgba(210,105,30,0.06), rgba(70,130,180,0.04))",
+        borderRadius: 12, padding: "24px", border: "1px solid #e2e8f0", marginBottom: 24,
+      }}>
+        <h4 style={{ margin: "0 0 14px", fontSize: "0.95rem", color: COLORS.text }}>
+          The 2021 Nobel Prize in Economics
+        </h4>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{
+            padding: "14px", background: "rgba(255,255,255,0.7)", borderRadius: 8,
+            border: "1px solid rgba(210,105,30,0.2)",
+          }}>
+            <div style={{ fontWeight: 700, color: "#d2691e", fontSize: "0.9rem", marginBottom: 6 }}>
+              David Card <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: "0.78rem" }}>(UC Berkeley)</span>
+            </div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5, fontStyle: "italic", marginBottom: 6 }}>
+              "For his empirical contributions to labour economics"
+            </div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5 }}>
+              Pioneered <strong>natural experiments</strong>: using events, policies, or geographic variation
+              that mimic randomization. His work on the returns to education (Card, 1995) using
+              proximity to college as an instrument is a classic IV application.
+            </div>
+          </div>
+          <div style={{
+            padding: "14px", background: "rgba(255,255,255,0.7)", borderRadius: 8,
+            border: "1px solid rgba(70,130,180,0.2)",
+          }}>
+            <div style={{ fontWeight: 700, color: "#4682b4", fontSize: "0.9rem", marginBottom: 6 }}>
+              Joshua Angrist <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: "0.78rem" }}>(MIT)</span>
+              {" & "}Guido Imbens <span style={{ fontWeight: 400, color: COLORS.muted, fontSize: "0.78rem" }}>(Stanford)</span>
+            </div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5, fontStyle: "italic", marginBottom: 6 }}>
+              "For their methodological contributions to the analysis of causal relationships"
+            </div>
+            <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.5 }}>
+              Formalized the <strong>IV/LATE framework</strong>: the compliance types, the monotonicity
+              assumption, and the LATE theorem showing that IV identifies the complier average
+              causal effect (Imbens & Angrist, 1994; Angrist, Imbens & Rubin, 1996).
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* References */}
+      <div style={{
+        background: "white", borderRadius: 12, padding: "20px 24px",
+        border: "1px solid #e2e8f0", marginBottom: 24,
+      }}>
+        <h4 style={{ margin: "0 0 12px", fontSize: "0.95rem", color: COLORS.text }}>
+          Key References
+        </h4>
+        <div style={{ fontSize: "0.82rem", color: COLORS.subtle, lineHeight: 1.8 }}>
+          {[
+            "Imbens, G. & Angrist, J. (1994). Identification and estimation of local average treatment effects. Econometrica, 62(2), 467\u2013476.",
+            "Angrist, J., Imbens, G. & Rubin, D. (1996). Identification of causal effects using instrumental variables. JASA, 91(434), 444\u2013455.",
+            "Card, D. (1995). Using geographic variation in college proximity to estimate the return to schooling. In Aspects of Labour Market Behaviour.",
+            "Staiger, D. & Stock, J. (1997). Instrumental variables regression with weak instruments. Econometrica, 65(3), 557\u2013586.",
+            "Hern\u00e1n, M. & Robins, J. (2020). Causal Inference: What If, Chapter 16. Chapman & Hall.",
+            "Angrist, J. & Pischke, J.-S. (2009). Mostly Harmless Econometrics, Chapters 4\u20136. Princeton University Press.",
+            "Baiocchi, M. et al. (2014). Instrumental variable methods for causal inference. Statistics in Medicine, 33(13), 2297\u20132340.",
+          ].map((ref, i) => (
+            <div key={i} style={{ paddingLeft: 16, textIndent: -16, marginBottom: 4 }}>
+              {ref}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <InsightBox title="Key Takeaway" gradient="linear-gradient(135deg, rgba(47,133,90,0.05), rgba(107,70,193,0.05), rgba(221,107,32,0.05))">
+        IV methods open a <em>different door</em> to causal identification. When unmeasured confounders
+        block the standard approach, a valid instrument provides an alternative path. The price is that
+        the estimate applies only to <strong>compliers</strong> (the LATE), not the full population (the ATE).
+        This framework, formalized by Imbens, Angrist, and Rubin in the 1990s, was recognized with
+        the 2021 Nobel Prize in Economics. The choice between IV and standard methods depends on your
+        question: do you need the population effect (use standard methods if confounders are measured)
+        or is the complier effect informative (use IV when unmeasured confounding is the concern)?
+      </InsightBox>
+    </div>
+  );
+};
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+
+const SECTIONS = [
+  "IV Setup",
+  "TRICORDER",
+  "Synthesis",
+];
+
+function App() {
+  const [activeSection, setActiveSection] = useState(0);
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: COLORS.bg,
+      fontFamily: "'Source Sans 3', 'Source Sans Pro', -apple-system, sans-serif",
+      color: COLORS.text,
+    }}>
+      <header style={{
+        padding: "40px 24px 28px", textAlign: "center",
+        borderBottom: "1px solid #e2e8f0",
+        background: "linear-gradient(180deg, rgba(45,55,72,0.03), transparent)",
+      }}>
+        <div style={{
+          fontSize: "0.72rem", letterSpacing: "0.2em", textTransform: "uppercase",
+          color: COLORS.muted, marginBottom: 10,
+        }}>Interactive Guide</div>
+        <h1 style={{
+          fontFamily: "'Playfair Display', Georgia, serif",
+          fontSize: "2rem", fontWeight: 700, color: COLORS.text,
+          margin: "0 0 8px", lineHeight: 1.2,
+        }}>Instrumental Variables</h1>
+        <p style={{
+          fontSize: "1.05rem", color: COLORS.subtle,
+          maxWidth: 600, margin: "0 auto", lineHeight: 1.5,
+        }}>
+          Compliance, CACE, and why per-protocol analysis<br />
+          can mislead even in randomized trials
+        </p>
+      </header>
+
+      <main style={{ maxWidth: 900, margin: "0 auto", padding: "28px 24px 60px" }}>
+        <SectionNav sections={SECTIONS} active={activeSection} onSelect={setActiveSection} />
+
+        {activeSection === 0 && <Section1 />}
+        {activeSection === 1 && <Section4 />}
+        {activeSection === 2 && <Section5 />}
+
+        <div style={{
+          display: "flex", justifyContent: "space-between", marginTop: 40,
+          paddingTop: 20, borderTop: "1px solid #e2e8f0",
+        }}>
+          <button onClick={() => setActiveSection(Math.max(0, activeSection - 1))}
+            disabled={activeSection === 0}
+            style={{
+              padding: "10px 20px", borderRadius: 8, border: "1px solid #e2e8f0",
+              background: "white", color: activeSection === 0 ? COLORS.muted : COLORS.text,
+              cursor: activeSection === 0 ? "default" : "pointer",
+              fontWeight: 600, fontSize: "0.85rem", fontFamily: "'Source Sans 3', sans-serif",
+            }}>&larr; Previous</button>
+          <span style={{ color: COLORS.muted, fontSize: "0.82rem", alignSelf: "center" }}>
+            {activeSection + 1} / {SECTIONS.length}
+          </span>
+          <button onClick={() => setActiveSection(Math.min(SECTIONS.length - 1, activeSection + 1))}
+            disabled={activeSection === SECTIONS.length - 1}
+            style={{
+              padding: "10px 20px", borderRadius: 8, border: "none",
+              background: activeSection === SECTIONS.length - 1 ? COLORS.muted : COLORS.text,
+              color: "white", cursor: activeSection === SECTIONS.length - 1 ? "default" : "pointer",
+              fontWeight: 600, fontSize: "0.85rem", fontFamily: "'Source Sans 3', sans-serif",
+            }}>Next &rarr;</button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(React.createElement(App));
+  </script>
+</body>
+</html>

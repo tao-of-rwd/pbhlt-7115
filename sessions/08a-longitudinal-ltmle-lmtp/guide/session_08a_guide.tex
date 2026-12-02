@@ -1,0 +1,102 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={Session 8a Study Guide: Longitudinal Treatment Strategies (LTMLE and LMTP)}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt,leftmargin=1.5em}
+
+\title{\textbf{Study Guide: Session 8a}\\From One Decision to a Longitudinal Treatment Strategy (\texttt{LTMLE} \& \texttt{LMTP})}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Roadmap Steps 1, 2, 5 \& 6}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{1. The Time-Varying Confounder--Mediator Dilemma}
+In longitudinal data $O = (L_1, A_1, L_2, A_2, \dots, L_K, A_K, Y)$, prior treatment often changes intermediate clinical status ($A_1 \to L_2$), which subsequently guides treatment ($L_2 \to A_2$) and affects the outcome ($L_2 \to Y$). Thus $L_2$ is simultaneously:
+\begin{itemize}
+  \item A \textbf{confounder} of $A_2 \to Y$ (omitting $L_2$ leaves $A_2 \leftarrow L_2 \to Y$ open).
+  \item A \textbf{mediator} of $A_1 \to Y$ (conditioning on $L_2$ in a single regression blocks $A_1 \to L_2 \to Y$ and can induce collider bias if unmeasured prognosis $U$ affects both $L_2$ and $Y$).
+\end{itemize}
+
+\section*{2. Longitudinal Identification Assumptions and Iterated G-Formula}
+Under:
+\begin{enumerate}
+  \item \textbf{Consistency:} $Y = Y^{\bar{a}}$ and $\bar{L}_t = \bar{L}_t^{\bar{a}}$ whenever observed $\bar{A} = \bar{a}$,
+  \item \textbf{Sequential Exchangeability:} $Y^{\bar{a}} \perp\!\!\!\perp A_t \mid \bar{L}_t, \bar{A}_{t-1}$ for every $t = 1,\dots,K$,
+  \item \textbf{Sequential Positivity:} $P(A_t = d_t(\bar{L}_t) \mid \bar{L}_t, \bar{A}_{t-1}) > 0$ across all supported histories,
+\end{enumerate}
+the counterfactual mean $E[Y^{\bar{d}}]$ is identified by Robins's iterated conditional expectation formula:
+\[
+  \bar{Q}_{K+1} = Y, \qquad \bar{Q}_t(\bar{L}_t, \bar{d}_t) = E\!\left[\bar{Q}_{t+1}(\bar{L}_{t+1}, \bar{d}_{t+1}) \;\middle|\; \bar{L}_t,\, \bar{A}_t = \bar{d}_t(\bar{L}_t)\right] \quad (t = K,\dots,1),
+\]
+with $\psi(P_0) = E_{L_1}[\bar{Q}_1(L_1, d_1(L_1))]$. When $K = 1$, this reduces to point-treatment G-computation (Session 6a).
+
+\section*{3. Sequential Regression LTMLE Algorithm}
+Longitudinal TMLE (van der Laan \& Gruber, 2012; Petersen et al., 2014) iterates Session 6b's targeting step backward from $t = K$ to $t = 1$:
+\begin{enumerate}
+  \item Initialize $\bar{Q}_{K+1}^* \leftarrow Y$ and estimate treatment mechanisms $\hat{g}_s(A_s \mid \bar{L}_s, \bar{A}_{s-1})$ for $s = 1,\dots,K$.
+  \item For $t = K$ down to $1$:
+  \begin{enumerate}[label=(\alph*)]
+    \item Fit initial regression $\hat{\bar{Q}}_t$ of pseudo-outcome $\bar{Q}_{t+1}^*$ on $(\bar{L}_t, \bar{A}_t)$.
+    \item Form cumulative clever covariate $H_t = \mathbb{I}(\bar{A}_t = \bar{d}_t) \big/ \prod_{s=1}^t \hat{g}_s(d_s \mid \bar{L}_s, \bar{d}_{s-1})$.
+    \item Fit logistic fluctuation $\operatorname{logit}(\bar{Q}_t^*) = \operatorname{logit}(\hat{\bar{Q}}_t) + \hat{\varepsilon}_t H_t$ and evaluate $\bar{Q}_t^*$ at $A_t = d_t(\bar{L}_t)$.
+  \end{enumerate}
+  \item Compute $\hat{\psi}_{\text{LTMLE}} = \frac{1}{n}\sum_{i=1}^n \bar{Q}_1^*(L_{1,i}, d_1(L_{1,i}))$ and influence-curve standard errors.
+\end{enumerate}
+
+\section*{4. Static, Dynamic, and Modified Treatment Policies (\texttt{ltmle} vs.\ \texttt{lmtp})}
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.25\textwidth}p{0.34\textwidth}p{0.34\textwidth}@{}}
+\toprule
+\textbf{Capability} & \textbf{\texttt{ltmle} Package} & \textbf{\texttt{lmtp} Package (D\'{\i}az et al., 2023)} \\
+\midrule
+Static regimes $\bar{a} = (1,1)$ & \texttt{abar = c(1, 1)} & \texttt{shift} function returning constants \\
+Dynamic rules $d_t(\bar{L}_t)$ & $n \times K$ binary matrix \texttt{abar = d} & \texttt{shift(data, trt)} with \texttt{mtp = FALSE} \\
+Natural-value MTPs & Unsupported & Full support (\texttt{mtp = TRUE}) \\
+Continuous exposures & Requires binary discretization & Native density-ratio estimation \\
+Marginal Structural Models & \texttt{ltmleMSM()} built in & Separate policy grid contrasts \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{5. Core R Syntax Reference}
+\footnotesize
+\begin{verbatim}
+# 1. ltmle on wide-format ordered columns (L1, A1, L2, A2, Y)
+d_mat <- cbind(as.numeric(df$L1 < 0), as.numeric(df$L2 < 0))
+fit_ltmle <- ltmle::ltmle(df, Anodes = c("A1", "A2"), Lnodes = c("L1", "L2"),
+                          Ynodes = "Y", abar = d_mat, SL.library = c("SL.glm", "SL.ranger"))
+
+# 2. lmtp_tmle with unified policy shift function
+policy_fn <- function(data, trt) as.numeric(data[[sub("A", "L", trt)]] < 0)
+fit_lmtp  <- lmtp::lmtp_tmle(df, trt = c("A1", "A2"), outcome = "Y",
+                             time_vary = list(c("L1"), c("L2")),
+                             shift = policy_fn, mtp = FALSE, folds = 5)
+\end{verbatim}
+\normalsize
+
+\end{document}

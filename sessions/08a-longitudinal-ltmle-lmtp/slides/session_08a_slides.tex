@@ -1,0 +1,403 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, decorations.pathreplacing, calc}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+\definecolor{uteahred}{HTML}{950606}
+\definecolor{exposureblue}{HTML}{0891B2}
+\definecolor{outcomegreen}{HTML}{008F5D}
+\definecolor{confoundergray}{HTML}{6B6258}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\definecolor{accentorange}{HTML}{E07020}
+
+\setbeamertemplate{footline}{}
+
+\title{From One Decision to a Longitudinal Strategy}
+\subtitle{Longitudinal TMLE (\texttt{ltmle}) and Modified Treatment Policies (\texttt{lmtp})}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: WHY TIME CHANGES EVERYTHING
+% ============================================================
+
+\section{Why Time Changes Identification and Estimation}
+
+\begin{frame}{Where We Have Been (Weeks 4 to 7)}
+
+\textbf{Single-decision toolkit:}
+
+\vspace{0.4em}
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, minimum width=2cm, minimum height=0.78cm, align=center, font=\small},
+  arrow/.style={-{Stealth[length=3mm]}, thick}
+]
+\node[box, fill=confoundergray!15] (ipw) at (0,0) {IPW / Match};
+\node[box, fill=confoundergray!15] (sccs) at (2.8,0) {SCCS};
+\node[box, fill=confoundergray!15] (gcomp) at (5.6,0) {G-comp / TMLE};
+\node[box, fill=confoundergray!15] (dml) at (8.6,0) {DoubleML};
+\node[box, fill=confoundergray!15] (iv) at (11.4,0) {IV / 2SLS};
+
+\draw[arrow, confoundergray] (ipw) -- (sccs);
+\draw[arrow, confoundergray] (sccs) -- (gcomp);
+\draw[arrow, confoundergray] (gcomp) -- (dml);
+\draw[arrow, confoundergray] (dml) -- (iv);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+\textbf{Shared simplification in Weeks 4, 6, and 7:} One treatment decision $A$ at time zero, with baseline confounders $W$ measured strictly prior to $A$.
+
+\vspace{0.3em}
+\textbf{Today:} Add longitudinal time $(t = 1, 2, \dots, K)$ when clinical state and treatment co-evolve.
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Real clinical and public-health strategies unfold over time.}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Antiretroviral therapy, ICU repositioning, insulin titration, multi-dose vaccination.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{The Two-Time-Point DAG and Treatment--Confounder Feedback}
+
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={circle, draw, thick, minimum size=0.95cm, font=\normalsize},
+  arrow/.style={-{Stealth[length=3mm]}, thick},
+  treatcov/.style={-{Stealth[length=3mm]}, very thick, uteahred}
+]
+\node[var, fill=confoundergray!20] (L1) at (0,0) {$L_1$};
+\node[var, fill=exposureblue!25] (A1) at (2.5,0) {$A_1$};
+\node[var, fill=confoundergray!20] (L2) at (5,0) {$L_2$};
+\node[var, fill=exposureblue!25] (A2) at (7.5,0) {$A_2$};
+\node[var, fill=outcomegreen!25] (Y) at (10,0) {$Y$};
+
+\draw[arrow] (L1) -- (A1);
+\draw[arrow] (L1) to[bend left=24] (L2);
+\draw[arrow] (L1) to[bend left=30] (Y);
+\draw[arrow] (L2) -- (A2);
+\draw[arrow] (L2) to[bend left=20] (Y);
+\draw[arrow] (A2) -- (Y);
+\draw[arrow] (A1) to[bend right=24] (Y);
+\draw[treatcov] (A1) -- (L2);
+
+\node[uteahred, font=\small\bfseries, align=center] at (4.75, -1.75) {Red edge $A_1 \to L_2$: prior treatment changes future confounder $L_2$};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2em}
+\textbf{Why standard regression fails:}
+\begin{itemize}
+  \item \textbf{Omit $L_2$:} Leaves backdoor path $A_2 \leftarrow L_2 \to Y$ open (confounding bias).
+  \item \textbf{Condition on $L_2$ in one regression:} Blocks indirect effect $A_1 \to L_2 \to Y$ (overadjustment) and can open collider paths if latent $U$ drives $L_2$ and $Y$!
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Three Classes of Longitudinal Treatment Regimes}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.26\textwidth}p{0.28\textwidth}p{0.38\textwidth}@{}}
+\toprule
+\textbf{Regime Class} & \textbf{Assignment Rule} & \textbf{Clinical / Policy Example} \\
+\midrule
+\textbf{Static} & $A_t = a_t$ fixed & ``Treat every patient at both visits'' ($\bar{a} = (1,1)$) \\[0.35em]
+\textbf{Dynamic (DTR)} & $A_t = d_t(\bar{L}_t, \bar{A}_{t-1})$ & ``Treat at visit $t$ whenever biomarker $L_t < 0$'' \\[0.35em]
+\textbf{Modified Treatment Policy (MTP)} & $A_t = f_t(A_t^{\text{nat}}, \bar{L}_t)$ & ``Reduce each patient's natural exposure by 10\%'' \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.3em}
+Dynamic rules and MTPs mirror real clinical care and avoid forcing impossible treatment levels on low-risk patients.
+
+\end{frame}
+
+\begin{frame}[fragile]{Running Synthetic Two-Period Benchmark ($O = (L_1, A_1, L_2, A_2, Y)$)}
+
+\begin{columns}[c]
+\column{0.56\textwidth}
+{\small
+\begin{align*}
+L_1 &\sim \mathcal{N}(0, 1) \\
+A_1 &\sim \text{Bernoulli}\!\left(\operatorname{expit}(0.01 L_1)\right) \\
+L_2 &= 0.5 L_1 + \textcolor{uteahred}{0.7 A_1} + \varepsilon_2 \\
+A_2 &\sim \text{Bernoulli}\!\left(\operatorname{expit}(0.01(L_2 + A_1 + L_1))\right) \\
+Y &\sim \text{Bernoulli}\!\left(\operatorname{expit}(3 L_1 A_1 + 3 L_2 A_2)\right)
+\end{align*}
+}
+
+\column{0.40\textwidth}
+\begin{block}{Simulated Oracle Truth ($N = 10^6$)}
+\small
+\begin{tabular}{@{}lr@{}}
+$E[Y^{(1,1)}]$ (Always treat) & $0.640$ \\
+$E[Y^{(0,0)}]$ (Never treat) & $0.500$ \\
+Static ATE $(1,1) - (0,0)$ & $+0.140$ \\
+$E[Y^d]$ (Treat if $L_t < 0$) & $0.260$ \\
+\end{tabular}
+\end{block}
+\end{columns}
+
+\vspace{0.35em}
+{\footnotesize Notice why dynamic rule $d$ ($L_t < 0$) dramatically lowers adverse outcome risk ($0.260$ vs.\ $0.500$): when $L_t < 0$, the interaction $3 L_t A_t$ makes treatment strongly protective!}
+
+\end{frame}
+
+% ============================================================
+% PART 2: LONGITUDINAL G-FORMULA & LTMLE
+% ============================================================
+
+\section{Iterated G-Formula and Longitudinal TMLE}
+
+\begin{frame}{From Point G-Computation (6a) to the Longitudinal G-Formula}
+
+\textbf{Single time point ($K = 1$, Session 6a):}
+\[
+  \psi(P_0) = E_{L_1}\bigl[E(Y \mid A_1 = a_1, L_1)\bigr]
+\]
+
+\vspace{0.3em}
+\textbf{General $K$-period recursion (Bang \& Robins, 2005; van der Laan \& Gruber, 2012):}
+\begin{align*}
+  \bar{Q}_{K+1} &= Y \\
+  \bar{Q}_t(\bar{L}_t, \bar{a}_t) &= E\!\left[\bar{Q}_{t+1}(\bar{L}_{t+1}, \bar{a}_{t+1}) \;\middle|\; \bar{L}_t,\, \bar{A}_t = \bar{a}_t\right] \quad \text{for } t = K, K-1, \dots, 1 \\
+  \psi(P_0) &= E_{L_1}\!\left[\bar{Q}_1(L_1, a_1)\right].
+\end{align*}
+
+\vspace{0.2em}
+Conditioning on $L_2$ inside $\bar{Q}_2$ deconfounds $A_2$, while integrating $L_2$ out when regressing $\bar{Q}_2$ on $(L_1, A_1)$ preserves the mediated $A_1 \to L_2 \to Y$ pathway!
+
+\end{frame}
+
+\begin{frame}{Visualizing Backward Iteration and Targeting}
+
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={circle, draw, thick, minimum size=0.88cm, font=\small},
+  Qbox/.style={rectangle, draw, thick, rounded corners, minimum width=1.8cm, minimum height=0.68cm, font=\footnotesize, fill=outcomegreen!15},
+  arrow/.style={-{Stealth[length=3mm]}, thick},
+  backarrow/.style={-{Stealth[length=3.5mm]}, very thick, uteahred, dashed}
+]
+\node[var, fill=confoundergray!20] (L1) at (0,0) {$L_1$};
+\node[var, fill=exposureblue!25] (A1) at (2.2,0) {$A_1$};
+\node[var, fill=confoundergray!20] (L2) at (4.4,0) {$L_2$};
+\node[var, fill=exposureblue!25] (A2) at (6.6,0) {$A_2$};
+\node[var, fill=outcomegreen!25] (Y) at (8.8,0) {$Y$};
+
+\draw[arrow] (L1) -- (A1);
+\draw[arrow] (A1) -- (L2);
+\draw[arrow] (L2) -- (A2);
+\draw[arrow] (A2) -- (Y);
+
+\node[Qbox] (Q2) at (6.6,-1.7) {$\bar{Q}_2^* \leftarrow \text{target } E[Y \mid \bar{L}_2, \bar{A}_2]$};
+\node[Qbox] (Q1) at (2.2,-1.7) {$\bar{Q}_1^* \leftarrow \text{target } E[\bar{Q}_2^* \mid L_1, A_1]$};
+\node[Qbox] (psi) at (-1.8,-1.7) {$\hat{\psi} = \frac{1}{n}\sum \bar{Q}_1^*$};
+
+\draw[backarrow] (Y) -- (Q2);
+\draw[backarrow] (Q2) -- (Q1);
+\draw[backarrow] (Q1) -- (psi);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3em}
+At every step $t = K, \dots, 1$, we fluctuate $\hat{\bar{Q}}_t \mapsto \bar{Q}_t^*$ using the cumulative clever covariate before passing $\bar{Q}_t^*$ backward as the pseudo-outcome for period $t-1$.
+
+\end{frame}
+
+\begin{frame}{The Longitudinal Clever Covariate and Cumulative Positivity}
+
+\textbf{Cumulative inverse-probability clever covariate at period $t$:}
+\[
+  H_t(\bar{A}_t, \bar{L}_t) = \frac{\mathbb{I}\bigl(\bar{A}_t = \bar{d}_t(\bar{L}_t)\bigr)}{\displaystyle\prod_{s=1}^{t} \hat{g}_s\bigl(A_s \mid \bar{L}_s, \bar{A}_{s-1}\bigr)}
+\]
+
+\vspace{0.25em}
+\begin{alertblock}{Why Longitudinal Positivity Gets Harder Over Time}
+Multiplying $K$ treatment probabilities shrinks the denominator rapidly as $K$ grows. Few patients naturally follow a rigid static sequence like ``turn every single day for 6 days'' ($\bar{a} = (1,\dots,1)$), inflating cumulative weights and variance (which we audit directly in Week 12a!).
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}{The Sequential Regression LTMLE Algorithm}
+
+\begin{center}
+\fbox{\begin{minipage}{0.90\textwidth}
+\small
+\textbf{Initialize:} Set $\bar{Q}_{K+1}^* \leftarrow Y$. Fit treatment mechanisms $\hat{g}_s(a_s \mid \bar{L}_s, \bar{A}_{s-1})$ for $s = 1,\dots,K$.\\[0.3em]
+\textbf{Iterate backward for $t = K$ down to $1$:}
+\begin{enumerate}
+  \item Regress pseudo-outcome $\bar{Q}_{t+1}^*$ on observed history $(\bar{L}_t, \bar{A}_t)$ (among followers) to obtain $\hat{\bar{Q}}_t$.
+  \item Compute cumulative clever weight $H_t = \mathbb{I}(\bar{A}_t = \bar{d}_t) \big/ \prod_{s=1}^t \hat{g}_s$.
+  \item Fit logistic fluctuation $\operatorname{logit}(\bar{Q}_t^*) = \operatorname{logit}(\hat{\bar{Q}}_t) + \hat{\varepsilon}_t H_t$ and evaluate $\bar{Q}_t^*$ under rule $d_t$.
+\end{enumerate}
+\vspace{0.2em}
+\textbf{Output:} $\hat{\psi}_{\text{LTMLE}} = \frac{1}{n}\sum_{i=1}^n \bar{Q}_1^*(L_{1,i}, d_1(L_{1,i}))$, with longitudinal EIF standard error.
+\end{minipage}}
+\end{center}
+
+\vspace{0.25em}
+\small
+\textbf{Sequential Double Robustness:} Consistent if at each period $t$ either $\bar{Q}_t$ or $g_t$ is consistently estimated (under sequential exchangeability $Y^{\bar{a}} \perp\!\!\!\perp A_t \mid \bar{L}_t, \bar{A}_{t-1}$, consistency, and positivity).
+
+\end{frame}
+
+\begin{frame}[fragile]{Implementing \texttt{ltmle()} in R}
+
+\begin{columns}[c]
+\column{0.55\textwidth}
+\scriptsize
+\begin{verbatim}
+library(ltmle)
+
+# Static regime abar = c(1, 1)
+res_11 <- ltmle(
+  data = df,              # ordered L1, A1, L2, A2, Y
+  Anodes = c("A1", "A2"),
+  Lnodes = c("L1", "L2"),
+  Ynodes = "Y",
+  abar = c(1, 1),
+  SL.library = c("SL.glm", "SL.ranger")
+)
+summary(res_11)
+\end{verbatim}
+
+\column{0.42\textwidth}
+\small
+\textbf{Simulated recovery ($n = 10{,}000$):}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Target} & \textbf{Truth} & \textbf{LTMLE} \\
+\midrule
+$E[Y^{(1,1)}]$ & $0.640$ & $0.641$ \\
+$E[Y^{(0,0)}]$ & $0.500$ & $0.500$ \\
+$E[Y^d]$ & $0.260$ & $0.268$ \\
+ATE & $+0.140$ & $+0.141$ \\
+\bottomrule
+\end{tabular}
+\end{columns}
+
+\end{frame}
+
+% ============================================================
+% PART 3: LMTP
+% ============================================================
+
+\section{Modified Treatment Policies (\texttt{lmtp})}
+
+\begin{frame}{Dynamic Rules and Modified Treatment Policies}
+
+\begin{columns}[c]
+\column{0.52\textwidth}
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/Rule1.png}
+\end{center}
+
+\column{0.45\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Dynamic rule $d_t(\bar{L}_t)$:} Checks patient state at period $t$ and assigns $0$ or $1$.
+  \item \textbf{Modified Treatment Policy $f_t(A_t^{\text{nat}}, \bar{L}_t)$ (D\'{\i}az et al., 2023):} Shifts a continuous or multi-level natural exposure (e.g., ``cut daily opioid MME by 15\%'' or ``add 1 bedside turn if observed turns $< 4$'').
+  \item \textbf{Positivity advantage:} Shifts remain inside observed support!
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}[fragile]{Unified Policy Estimation with \texttt{lmtp\_tmle()}}
+
+\begin{columns}[c]
+\column{0.54\textwidth}
+\footnotesize
+\begin{verbatim}
+library(lmtp)
+
+policy_dtr <- function(data, trt) {
+  if (trt == "A1") return(as.numeric(data$L1 < 0))
+  if (trt == "A2") return(as.numeric(data$L2 < 0))
+}
+
+fit_lmtp <- lmtp_tmle(
+  data = df,
+  trt = c("A1", "A2"),
+  outcome = "Y",
+  time_vary = list(c("L1"), c("L2")),
+  shift = policy_dtr,
+  mtp = FALSE,
+  folds = 5
+)
+\end{verbatim}
+
+\column{0.43\textwidth}
+\small
+\begin{block}{\texttt{ltmle} vs.\ \texttt{lmtp} Selection}
+\footnotesize
+\begin{itemize}
+  \item \textbf{\texttt{ltmle}:} Classic binary treatments, static contrasts, dynamic rule matrices, and \texttt{ltmleMSM()}.
+  \item \textbf{\texttt{lmtp}:} Continuous/categorical exposures, natural-value shift MTPs (\texttt{mtp = TRUE}), cross-fitting, and density-ratio estimation.
+\end{itemize}
+\end{block}
+\end{columns}
+
+\end{frame}
+
+% ============================================================
+% PART 4: BRIDGE TO CCW & CLINICAL ARC
+% ============================================================
+
+\section{Preview: Clone--Censor--Weight and Clinical Arc}
+
+\begin{frame}{Where Longitudinal Estimation Goes Next in PBHLT 7115}
+
+\begin{itemize}
+  \item \textbf{Session 8b (Thursday):} Midpoint Toolkit Matchmaker synthesizing Weeks 1--8a ahead of the Take-Home Midterm.
+  \item \textbf{Session 9a:} Dynamic Treatment Regimes, clinical thresholds, and backward Q-learning vs.\ \texttt{ltmle} / \texttt{lmtp}.
+  \item \textbf{Session 11a:} Target Trial Emulation under grace periods, Immortal Time Bias, and why \textbf{LTMLE subsumes Clone--Censor--Weighting (CCW)} with double robustness.
+  \item \textbf{Sessions 11b--12b (ICU Repositioning Clinical Arc):} Comparing point \texttt{TMLE}, 6-day \texttt{LTMLE}, and positivity-supported \texttt{LMTP} on hospital-acquired pressure injury prevention (\textbf{Checkpoint 5 `CP5`}).
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Session 8a Takeaways}
+
+\begin{textblock*}{1.4cm}(0.89\paperwidth,0.04\paperheight)
+  \IfFileExists{images/fireworks.png}{\includegraphics[width=1.2cm]{images/fireworks.png}}{}
+\end{textblock*}
+
+\small
+\begin{enumerate}
+  \item \textbf{Treatment--confounder feedback ($A_1 \to L_2 \to A_2$)} makes $L_2$ both a confounder for $A_2$ and a mediator for $A_1$, defeating single-equation regression.
+  \item \textbf{Robins's longitudinal G-formula} resolves this via backward iterated conditional expectations.
+  \item \textbf{LTMLE} applies Session 6b's targeting step at each period using cumulative propensity products, achieving sequential double robustness.
+  \item \textbf{LMTP} unifies static, dynamic, and dose-shift interventions while mitigating longitudinal positivity collapse.
+\end{enumerate}
+
+\end{frame}
+
+\end{document}

@@ -1,0 +1,622 @@
+% Session 1b notes
+% Causal Methods in Public Health
+% PBHLT 7115
+
+\documentclass[11pt]{article}
+
+% Packages
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Session 1b: Counterfactuals and DAGs}
+\rhead{PBHLT 7115}
+\cfoot{\thepage}
+
+% Custom environments
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+\newtheorem{assumption}{Assumption}
+
+\newtcolorbox{keypoint}{
+  colback=blue!5!white,
+  colframe=blue!75!black,
+  title=Key Point
+}
+
+\newtcolorbox{warning}{
+  colback=red!5!white,
+  colframe=red!75!black,
+  title=Common Pitfall
+}
+
+% Title
+\title{\textbf{Session 1b Study Guide} \\
+       \large Counterfactuals and Directed Acyclic Graphs}
+\author{Causal Methods in Public Health \\ PBHLT 7115}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Counterfactual Framework for Causal Inference}
+
+\subsection{Intuitive Definition of Causation}
+
+We begin with an intuitive understanding of causation that aligns with everyday reasoning and legal definitions:
+
+\begin{keypoint}
+A treatment causes an outcome if: the outcome would occur when the treatment is administered, but would not occur when the treatment is withheld (all else being held equal).
+\end{keypoint}
+
+This ``all else being equal'' clause is crucial and formalizes the counterfactual nature of causal inference.
+
+\subsection{Counterfactual Notation}
+
+\begin{definition}[Potential Outcomes]
+For individual $i$ and treatment $a \in \{0, 1\}$, we define:
+\begin{itemize}
+    \item $Y_i^{a=1}$ or $Y_i^1$: the \textbf{potential outcome} if individual $i$ receives treatment ($a=1$)
+    \item $Y_i^{a=0}$ or $Y_i^0$: the \textbf{potential outcome} if individual $i$ does not receive treatment ($a=0$)
+\end{itemize}
+These are also called \textbf{counterfactual outcomes} because at most one can be observed for any individual.
+\end{definition}
+
+\begin{example}[Zeus and Hera]
+Consider two patients awaiting heart transplants:
+\begin{itemize}
+    \item Both receive transplant: $A_Z = 1$, $A_H = 1$
+    \item Observed outcomes: $Y_Z = 1$ (Zeus dies), $Y_H = 0$ (Hera lives)
+    \item Counterfactual outcomes (revealed by divine knowledge):
+    \begin{align*}
+        Y_Z^{a=1} &= 1, \quad Y_Z^{a=0} = 0 \\
+        Y_H^{a=1} &= 0, \quad Y_H^{a=0} = 0
+    \end{align*}
+\end{itemize}
+
+\textbf{Interpretation:} The transplant was causal for Zeus ($Y_Z^1 \neq Y_Z^0$) but not for Hera ($Y_H^1 = Y_H^0$).
+\end{example}
+
+\subsection{Individual vs. Average Causal Effects}
+
+\begin{definition}[Individual Causal Effect]
+The causal effect of treatment for individual $i$ is:
+\[
+\tau_i = Y_i^{a=1} - Y_i^{a=0}
+\]
+A causal effect exists for individual $i$ if $\tau_i \neq 0$.
+\end{definition}
+
+\begin{keypoint}
+We can \textbf{never} observe the individual causal effect because we cannot observe both $Y_i^{a=1}$ and $Y_i^{a=0}$ for the same individual. This is the \textbf{fundamental problem of causal inference}.
+\end{keypoint}
+
+\begin{definition}[Average Causal Effect]
+The average causal effect (ACE) in a population is:
+\begin{align}
+\text{ACE} &= E[Y^{a=1}] - E[Y^{a=0}] \quad \text{(for continuous outcomes)} \\
+\text{ACE} &= P(Y^{a=1} = 1) - P(Y^{a=0} = 1) \quad \text{(for binary outcomes)}
+\end{align}
+\end{definition}
+
+\begin{example}[Mount Olympus Population]
+Consider 20 gods with complete counterfactual data:
+\[
+\begin{array}{lcc}
+\text{God} & Y^{a=0} & Y^{a=1} \\
+\hline
+\text{Rheia} & 0 & 1 \\
+\text{Kronos} & 1 & 0 \\
+\text{Demeter} & 0 & 0 \\
+\vdots & \vdots & \vdots \\
+\text{Dionysus} & 1 & 0
+\end{array}
+\]
+
+Computing the average causal effect:
+\[
+\text{ACE} = P(Y^{a=1} = 1) - P(Y^{a=0} = 1) = \frac{10}{20} - \frac{10}{20} = 0
+\]
+
+\textbf{Key insight:} There is no average causal effect even though many individuals have individual causal effects. Effects cancel out in the population.
+\end{example}
+
+\newpage
+\section{Identifiability Assumptions}
+
+The central theoretical result of causal inference is:
+
+\begin{keypoint}
+Under certain \textbf{identifiability assumptions}, association \textbf{does} imply causation. Specifically, the observed associational contrast $E[Y|A=1] - E[Y|A=0]$ equals the causal contrast $E[Y^{a=1}] - E[Y^{a=0}]$.
+\end{keypoint}
+
+Three assumptions are required:
+
+\subsection{Assumption 1: Consistency}
+
+\begin{assumption}[Consistency]
+\label{ass:consistency}
+For each individual, the observed outcome $Y$ equals the potential outcome corresponding to the treatment actually received:
+\[
+Y = Y^A
+\]
+where $A$ is the observed treatment. Equivalently, if $A_i = a$, then $Y_i = Y_i^a$.
+\end{assumption}
+
+\textbf{Interpretation:} The ``actual is factual.'' This assumption allows us to link the hypothetical potential outcomes to the observed data.
+
+\begin{keypoint}
+Consistency is \textbf{not testable} from observed data. It must be assumed based on subject-matter knowledge.
+\end{keypoint}
+
+\textbf{Related concept: SUTVA (Stable Unit Treatment Value Assumption)}
+\begin{itemize}
+    \item No interference between units: Individual $i$'s outcome is unaffected by the treatment assignment of individual $j \neq i$
+    \item Well-defined interventions: Only one version of each treatment level
+    \item \textbf{Violations:} Infectious diseases (vaccination affects others), social networks, classroom interventions
+\end{itemize}
+
+\subsection{Assumption 2: Positivity}
+
+\begin{assumption}[Positivity]
+\label{ass:positivity}
+Every combination of covariate values has some probability of receiving each treatment level:
+\[
+P(A = a \mid L = \ell) > 0
+\]
+for all values $a \in \{0, 1\}$ and for all values $\ell \in \mathcal{L}$ with $P(L = \ell) > 0$.
+\end{assumption}
+
+\textbf{Interpretation:} We need observed data at each treatment level within every stratum of covariates to estimate effects.
+
+\begin{keypoint}
+Positivity \textbf{can be tested} from observed data using diagnostic plots and propensity score distributions.
+\end{keypoint}
+
+\begin{example}[Positivity Violation: COVID Treatment]
+In a study of 8,304 COVID-19 patients with 150+ covariates:
+\begin{itemize}
+    \item Some covariate patterns $W = w$ have $P(A=1|W=w) \approx 0$
+    \item \textbf{Implications:} The research question may not have empirical support in this dataset
+    \item \textbf{Solutions:}
+    \begin{itemize}
+        \item Restrict to population with positivity
+        \item Simplify covariate set
+        \item Reconsider the question
+    \end{itemize}
+\end{itemize}
+\end{example}
+
+\subsection{Assumption 3: Exchangeability}
+
+\subsubsection{Unconditional Exchangeability (Randomized Trials)}
+
+\begin{assumption}[Exchangeability]
+\label{ass:exchangeability}
+The potential outcomes are independent of treatment assignment:
+\[
+Y^a \perp\!\!\!\perp A \quad \text{for all } a
+\]
+Equivalently:
+\[
+P(Y^a = y \mid A = 1) = P(Y^a = y \mid A = 0) = P(Y^a = y)
+\]
+\end{assumption}
+
+\textbf{Interpretation:} Treated and untreated individuals are \textbf{exchangeable}. If we could swap their treatment assignments, the outcome distributions would not change.
+
+\textbf{When it holds:} Randomized experiments (by design)
+
+\subsubsection{Conditional Exchangeability (Observational Studies)}
+
+\begin{assumption}[Conditional Exchangeability]
+\label{ass:conditional_exchangeability}
+The potential outcomes are independent of treatment assignment, conditional on measured covariates $L$:
+\[
+Y^a \perp\!\!\!\perp A \mid L \quad \text{for all } a
+\]
+Equivalently:
+\[
+P(Y^a = y \mid A = 1, L) = P(Y^a = y \mid A = 0, L) = P(Y^a = y \mid L)
+\]
+\end{assumption}
+
+\textbf{Alternative names:}
+\begin{itemize}
+    \item ``No unmeasured confounders''
+    \item ``Ignorability given $L$''
+    \item ``Selection on observables''
+\end{itemize}
+
+\begin{warning}
+Conditional exchangeability is often \textbf{heroic} in observational studies because:
+\begin{itemize}
+    \item We must measure \textbf{all} confounders
+    \item Any unmeasured variable $U$ that affects both $A$ and $Y$ violates the assumption
+    \item Cannot be directly tested (though DAGs help assess plausibility)
+\end{itemize}
+\end{warning}
+
+\section{Directed Acyclic Graphs (DAGs)}
+
+\subsection{What are DAGs?}
+
+\begin{definition}[Directed Acyclic Graph]
+A \textbf{directed acyclic graph (DAG)} is a visual representation of causal assumptions consisting of:
+\begin{itemize}
+    \item \textbf{Nodes} (vertices): Variables
+    \item \textbf{Directed edges} (arrows): Direct causal effects
+    \item \textbf{Acyclicity}: No variable can cause itself (directly or indirectly)
+\end{itemize}
+\end{definition}
+
+\begin{keypoint}
+DAGs encode \textbf{causal assumptions}, not statistical associations. They represent what we believe about how the world works, \textbf{not} what we observe in the data.
+\end{keypoint}
+
+\subsection{DAG Terminology}
+
+\begin{itemize}
+    \item \textbf{Parent:} If $X \to Y$, then $X$ is a parent of $Y$
+    \item \textbf{Child:} If $X \to Y$, then $Y$ is a child of $X$
+    \item \textbf{Ancestor:} $X$ is an ancestor of $Y$ if there is a directed path $X \to \cdots \to Y$
+    \item \textbf{Descendant:} $Y$ is a descendant of $X$ if $X$ is an ancestor of $Y$
+    \item \textbf{Path:} A sequence of edges connecting two variables (ignoring arrow directions)
+    \item \textbf{Directed path:} A path where all arrows point in the same direction
+\end{itemize}
+
+\subsection{Three Fundamental DAG Structures}
+
+\subsubsection{Structure 1: Confounder (Fork)}
+
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (L) {$L$};
+    \node (A) [below left of=L] {$A$};
+    \node (Y) [below right of=L] {$Y$};
+    \draw[->] (L) -- (A);
+    \draw[->] (L) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item $L$ is a \textbf{common cause} of $A$ and $Y$
+    \item Creates backdoor path: $A \leftarrow L \to Y$
+    \item $A$ and $Y$ are associated even without direct causal effect
+    \item \textbf{Solution:} Adjust (condition) for $L$ to close backdoor path
+\end{itemize}
+
+\subsubsection{Structure 2: Collider (Inverted Fork)}
+
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (A) {$A$};
+    \node (Y) [below of=A, xshift=2cm] {$Y$};
+    \node (U) [below of=A, xshift=-2cm] {$U$};
+    \draw[->] (A) -- (Y);
+    \draw[->] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item $Y$ is a \textbf{common effect} of $A$ and $U$
+    \item $Y$ is a \textbf{collider} on path $A \to Y \leftarrow U$
+    \item $A$ and $U$ are \textbf{independent} marginally
+    \item $A$ and $U$ become \textbf{associated} when conditioning on $Y$ (or its descendants)
+    \item \textbf{Solution:} Do \textbf{NOT} adjust for colliders
+\end{itemize}
+
+\begin{example}[Basketball Players]
+\begin{itemize}
+    \item Height ($A$) and Speed ($U$) are independent in general population
+    \item Both affect being a Professional Player ($Y$)
+    \item Among professional players ($Y=1$), height and speed are \textbf{negatively} associated
+    \item Conditioning on $Y$ (selecting professionals) induces spurious association
+\end{itemize}
+\end{example}
+
+\subsubsection{Structure 3: Mediator (Chain)}
+
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (A) {$A$};
+    \node (M) [right of=A] {$M$};
+    \node (Y) [right of=M] {$Y$};
+    \draw[->] (A) -- (M);
+    \draw[->] (M) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+    \item $M$ is a \textbf{mediator} on the causal path from $A$ to $Y$
+    \item Path $A \to M \to Y$ transmits causal effect
+    \item Adjusting for $M$ blocks the indirect effect through $M$
+    \item \textbf{Use case:} Mediation analysis (requires special methods)
+\end{itemize}
+
+\subsection{Theoretical Foundations}
+
+\begin{assumption}[Causal Markov Assumption]
+A variable $X$ is independent of all variables that are not its effects (descendants), conditional on its direct causes (parents).
+\end{assumption}
+
+\begin{assumption}[Faithfulness]
+The probability distribution is \textbf{faithful} to the DAG if all and only the conditional independencies in the distribution are entailed by the DAG structure. Equivalently, positive and negative causal effects do not perfectly cancel.
+\end{assumption}
+
+\newpage
+
+\subsection{d-Separation}
+
+\begin{definition}[d-separation]
+Two variables $X$ and $Y$ are \textbf{d-separated} by a set of variables $\mathbf{L}$ if all paths between $X$ and $Y$ are blocked by $\mathbf{L}$.
+
+A path is \textbf{blocked} by $\mathbf{L}$ if at least one of the following holds:
+\begin{enumerate}
+    \item The path contains a non-collider that is in $\mathbf{L}$, OR
+    \item The path contains a collider, and neither the collider nor any of its descendants is in $\mathbf{L}$
+\end{enumerate}
+\end{definition}
+
+\begin{keypoint}
+If $X$ and $Y$ are d-separated by $\mathbf{L}$, then $X \perp\!\!\!\perp Y \mid \mathbf{L}$ in any distribution faithful to the DAG.
+\end{keypoint}
+
+\textbf{Intuition:} Conditioning on a variable \textbf{reverses} its role:
+\begin{itemize}
+    \item Conditioning \textbf{closes} paths through non-colliders (confounders)
+    \item Conditioning \textbf{opens} paths through colliders
+\end{itemize}
+
+\subsection{Backdoor Criterion and Adjustment Sets}
+
+\begin{definition}[Backdoor Path]
+A \textbf{backdoor path} from $A$ to $Y$ is a path that:
+\begin{enumerate}
+    \item Starts with an arrow \textbf{into} $A$ ($\cdots \to A$)
+    \item Ends at $Y$
+\end{enumerate}
+These are non-causal paths that can create confounding.
+\end{definition}
+
+\begin{definition}[Sufficient Adjustment Set]
+A set of variables $\mathbf{L}$ is a \textbf{sufficient adjustment set} for estimating the causal effect of $A$ on $Y$ if:
+\begin{enumerate}
+    \item $\mathbf{L}$ blocks all backdoor paths from $A$ to $Y$, AND
+    \item No variable in $\mathbf{L}$ is a descendant of $A$
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Minimal Sufficient Adjustment Set]
+A sufficient adjustment set with no proper subset that is also sufficient.
+\end{definition}
+
+\begin{example}[Diabetes and Education]
+Consider the following DAG:
+
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2.5cm, every node/.style={align=center}]
+    \node (MGR) {Mother's\\Genetic Risk};
+    \node (MD) [below right of=MGR] {Mother's\\Diabetes};
+    \node (FI) [below left of=MGR] {Family\\Income};
+    \node (LE) [below of=FI] {Low\\Education};
+    \node (DI) [below right of=MD] {Diabetes in\\Index Person};
+
+    \draw[->] (MGR) -- (MD);
+    \draw[->] (MGR) to [bend left=30] (DI);
+    \draw[->] (MD) -- (DI);
+    \draw[->] (FI) -- (MD);
+    \draw[->] (FI) -- (LE);
+    \draw[->] (LE) -- (DI);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Goal:} Estimate causal effect of Low Education on Diabetes in Index Person
+
+\textbf{Backdoor paths:}
+\begin{enumerate}
+    \item $\text{Low Ed} \leftarrow \text{Family Income} \to \text{Mother's Diabetes} \to \text{Diabetes}$
+    \item $\text{Low Ed} \leftarrow \text{Family Income} \to \text{Mother's Diabetes} \leftarrow \text{MGR} \to \text{Diabetes}$
+\end{enumerate}
+
+\textbf{Sufficient adjustment sets:}
+\begin{itemize}
+    \item $\{\text{Family Income}\}$ (\textbf{minimal})
+    \item $\{\text{Family Income}, \text{Mother's Genetic Risk}\}$
+    \item $\{\text{Mother's Genetic Risk}, \text{Mother's Diabetes}\}$
+\end{itemize}
+
+\textbf{What about adjusting for Mother's Diabetes alone?}
+This \textbf{does not} block all backdoor paths because it opens the collider on the second path. Mother's Diabetes is a collider on:
+\[
+\text{Family Income} \to \text{Mother's Diabetes} \leftarrow \text{MGR}
+\]
+\end{example}
+
+\newpage
+
+\section{Using DAGitty}
+
+DAGitty (\url{www.dagitty.net}) is a free browser-based tool for:
+\begin{itemize}
+    \item Drawing and editing DAGs
+    \item Automatically identifying minimal sufficient adjustment sets
+    \item Checking testable implications
+    \item Exporting DAG code and images
+\end{itemize}
+
+\textbf{Basic workflow:}
+\begin{enumerate}
+    \item Draw DAG by clicking to add nodes and dragging to add edges
+    \item Designate exposure and outcome variables
+    \item View automatically computed adjustment sets
+    \item Highlight biasing pathways
+    \item Export code or image
+\end{enumerate}
+
+\textbf{DAGitty code structure:}
+\begin{verbatim}
+dag {
+  bb="-0.5,-0.5,0.5,0.5"
+  "Variable 1" [exposure,pos="x1,y1"]
+  "Variable 2" [outcome,pos="x2,y2"]
+  "Variable 3" [pos="x3,y3"]
+  "Variable 1" -> "Variable 2"
+  "Variable 3" -> "Variable 1"
+  "Variable 3" -> "Variable 2"
+}
+\end{verbatim}
+
+\newpage
+
+\section{Advanced DAG Applications and Pitfalls}
+
+\subsection{Selection Bias (Berkson's Bias)}
+
+\begin{example}[Fundamental Structure of Selection Bias]
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (A) {$A$};
+    \node (Y) [right of=A] {$Y$};
+    \node (S) [below of=A, xshift=1cm, fill=red!20] {$S$};
+
+    \draw[->] (A) -- (S);
+    \draw[->] (Y) -- (S);
+\end{tikzpicture}
+\end{center}
+
+$S$ is an indicator of selection (e.g., hospital admission, survey response). When both exposure $A$ and outcome $Y$ affect selection, $S$ becomes a collider. Analyzing only observed data conditions on $S=1$, opening the path $A \to S \leftarrow Y$ and creating spurious association even if $A$ and $Y$ are truly independent. This is \textbf{Berkson's Bias}.
+\end{example}
+
+\subsection{Adjusting for Mediators}
+
+\begin{warning}
+Adjusting for mediators blocks the indirect effect and can introduce bias.
+\end{warning}
+
+\begin{example}
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (X) {$X$};
+    \node (M) [right of=X] {$M$};
+    \node (Y) [right of=M] {$Y$};
+    \node (U) [above of=M] {$U$};
+
+    \draw[->] (X) -- (M);
+    \draw[->] (M) -- (Y);
+    \draw[->] (U) -- (M);
+    \draw[->] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Problem with adjusting for $M$:}
+\begin{enumerate}
+    \item Blocks causal path $X \to M \to Y$
+    \item Opens backdoor path $X \to M \leftarrow U \to Y$
+\end{enumerate}
+
+\textbf{Mediation analysis requires special methods} (e.g., controlled direct effects, natural effects).
+\end{example}
+
+\subsection{Collider Structures in Complex DAGs}
+
+\begin{example}[Education and Alzheimer's Disease]
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2.5cm]
+    \node (X) {Education};
+    \node (U) [right of=X] {Intellect};
+    \node (S) [below of=U, xshift=-1.25cm] {Selected};
+    \node (Y) [right of=U] {Alzheimer's};
+
+    \draw[->] (X) -- (S);
+    \draw[->] (U) -- (S);
+    \draw[->] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Selection criteria:} (1) College education OR (2) Memory impairment
+
+Selection ($S$) is a collider embedded in a larger structure. Restricting to $S=1$ opens path $\text{Education} \to S \leftarrow \text{Intellect} \to \text{Alzheimer's}$, creating spurious inverse association.
+
+\textbf{Key lesson:} Watch for ``local'' collider structures embedded in larger DAGs.
+\end{example}
+
+\subsection{Instrumental Variables}
+
+\begin{definition}[Instrumental Variable]
+A variable $Z$ is a valid \textbf{instrument} for the effect of $X$ on $Y$ if:
+\begin{enumerate}
+    \item $Z$ and $X$ are statistically associated (relevance)
+    \item $Z$ affects $Y$ \textbf{only} through $X$ (exclusion restriction)
+    \item $Z$ and $Y$ share no unmeasured common causes (exchangeability)
+\end{enumerate}
+\end{definition}
+
+\textbf{DAG representation:}
+\begin{center}
+\begin{tikzpicture}[>=stealth, node distance=2cm]
+    \node (Z) {$Z$};
+    \node (X) [right of=Z] {$X$};
+    \node (Y) [right of=X] {$Y$};
+    \node (U) [above of=X, xshift=1cm] {$U$};
+
+    \draw[->] (Z) -- (X);
+    \draw[->] (X) -- (Y);
+    \draw[->] (U) -- (X);
+    \draw[->] (U) -- (Y);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Key property:} All paths from $Z$ to $Y$ go through $X$ ($X$ mediates all $Z$-$Y$ paths).
+
+\textbf{Example:} Random assignment to treatment group ($Z$) when actual treatment ($X$) is not fully compliant.
+
+\section{Summary}
+
+\begin{keypoint}
+\textbf{Main Takeaways:}
+\begin{enumerate}
+    \item \textbf{Counterfactuals formalize causation:} Individual effects ($Y_i^{a=1} - Y_i^{a=0}$) are unobservable; average effects ($E[Y^{a=1}] - E[Y^{a=0}]$) are identifiable under assumptions.
+
+    \item \textbf{Three identifiability assumptions:} Consistency ($Y = Y^A$), Positivity ($P(A=a|L=\ell) > 0$), Conditional exchangeability ($Y^a \perp\!\!\!\perp A \mid L$).
+
+    \item \textbf{DAGs encode causal assumptions:} Adjust for confounders, do NOT adjust for colliders, mediators require special methods.
+
+    \item \textbf{DAGitty and similar tools} automate adjustment set identification and make assumptions transparent.
+\end{enumerate}
+\end{keypoint}
+
+\newpage
+\section{References}
+
+\begin{itemize}[leftmargin=*]
+    \item Hernán, M. A., \& Robins, J. M. (2021). \textit{Causal Inference: What If}. Chapman \& Hall/CRC.
+
+    \item Pearl, J. (2009). \textit{Causality: Models, Reasoning, and Inference} (2nd ed.). Cambridge University Press.
+
+    \item Greenland, S., Pearl, J., \& Robins, J. M. (1999). Causal diagrams for epidemiologic research. \textit{Epidemiology}, 10(1), 37–48.
+
+    \item Shrier, I., \& Platt, R. W. (2008). Reducing bias through directed acyclic graphs. \textit{BMC Medical Research Methodology}, 8, 70.
+
+    \item Textor, J., Hardt, J., \& Knüppel, S. (2011). DAGitty: A graphical tool for analyzing causal diagrams. \textit{Epidemiology}, 22(5), 745.
+
+    \item VanderWeele, T. J., \& Shpitser, I. (2013). On the definition of a confounder. \textit{Annals of Statistics}, 41(1), 196–220.
+
+    \item Elwert, F., \& Winship, C. (2014). Endogenous selection bias: The problem of conditioning on a collider variable. \textit{Annual Review of Sociology}, 40, 31–53.
+\end{itemize}
+
+\end{document}

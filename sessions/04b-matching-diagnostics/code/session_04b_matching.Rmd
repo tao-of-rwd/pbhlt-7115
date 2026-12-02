@@ -1,0 +1,192 @@
+---
+title: "Propensity Score Matching & Balance Diagnostics in R"
+subtitle: "PBHLT 7115: Session 04b"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 7.8, fig.height = 4.6)
+
+library(dplyr)
+library(tibble)
+library(ggplot2)
+library(MatchIt)
+library(WeightIt)
+library(cobalt)
+library(lmtest)
+library(sandwich)
+library(knitr)
+
+theme_set(theme_minimal(base_size = 12))
+set.seed(12345)
+```
+
+# Overview: Outcome-Blind Design and Balance Verification
+
+Donald Rubin (2001) emphasized that propensity-score diagnostics belong to an outcome-blind design stage: before estimating how maternal smoking (`mbsmoke_num`) affects low birthweight (`lbweight`) on the empirical Cattaneo cohort (`cattaneo2.csv`, $N = 4{,}642$), we check whether matching or weighting actually balances the baseline confounders $W$.
+
+```{r load-data}
+data <- read.csv("cattaneo2.csv", stringsAsFactors = FALSE) %>%
+  mutate(
+    mbsmoke_num = ifelse(mbsmoke == "Smoker", 1L, 0L),
+    fbaby = factor(fbaby),
+    mmarried = factor(mmarried),
+    prenatal1 = factor(prenatal1)
+  )
+
+ps_form <- mbsmoke_num ~ mage + medu + fbaby + mmarried + prenatal1
+```
+
+# Part 1: Nearest-Neighbor vs. Caliper Matching with `MatchIt` (ATT vs. Estimand Drift)
+
+1:1 nearest-neighbor matching pairs each of the $864$ smoking mothers with the closest non-smoking control on the propensity score, targeting the **Average Treatment Effect on the Treated (`ATT`)**. Imposing a tight caliper (`caliper = 0.03` SD) improves worst-case pair closeness at the potential cost of dropping treated mothers who lack a close match (**estimand drift**).
+
+```{r fit-matches}
+m_nn <- matchit(ps_form, data = data, method = "nearest", ratio = 1, estimand = "ATT")
+m_cal <- matchit(ps_form, data = data, method = "nearest", ratio = 1, caliper = 0.03, estimand = "ATT")
+m_mahal <- matchit(ps_form, data = data, method = "nearest", distance = "mahalanobis", estimand = "ATT")
+w_att <- weightit(ps_form, data = data, method = "glm", estimand = "ATT")
+w_ate <- weightit(ps_form, data = data, method = "glm", estimand = "ATE")
+
+tibble(
+  Design = c(
+    "Unadjusted Cohort",
+    "1:1 Nearest-Neighbor PS Match (ATT)",
+    "1:1 Caliper PS Match (caliper = 0.03 SD)",
+    "1:1 Mahalanobis Covariate Match (King & Nielsen alternative)",
+    "IPW Weighted Sample (ATT)",
+    "IPW Weighted Sample (ATE)"
+  ),
+  Treated_Retained = c(
+    sum(data$mbsmoke_num == 1L),
+    sum(match.data(m_nn)$mbsmoke_num == 1L),
+    sum(match.data(m_cal)$mbsmoke_num == 1L),
+    sum(match.data(m_mahal)$mbsmoke_num == 1L),
+    sum(data$mbsmoke_num == 1L),
+    sum(data$mbsmoke_num == 1L)
+  ),
+  Controls_Used = c(
+    sum(data$mbsmoke_num == 0L),
+    sum(match.data(m_nn)$mbsmoke_num == 0L),
+    sum(match.data(m_cal)$mbsmoke_num == 0L),
+    sum(match.data(m_mahal)$mbsmoke_num == 0L),
+    sum(data$mbsmoke_num == 0L),
+    sum(data$mbsmoke_num == 0L)
+  ),
+  Target_Estimand = c("Confounded", "ATT", "Feasible-match ATT (check drift)", "ATT", "ATT", "ATE")
+) %>%
+  kable(caption = "Sample Retention and Target Estimand Across Matching and Weighting Designs")
+```
+
+```{r jitter-plot}
+plot(m_nn, type = "jitter", interactive = FALSE)
+```
+
+# Part 2: Standardized Mean Differences and Love Plots with `cobalt`
+
+Using `cobalt::bal.tab()` and `cobalt::love.plot()`, we audit covariate balance before and after adjustment against the $|\text{SMD}| < 0.10$ benchmark across both matched and IPW-weighted samples.
+
+```{r cobalt-balance, fig.width=8.0, fig.height=4.8}
+bal.tab(m_nn, m.threshold = 0.1, v.threshold = 2, un = TRUE)
+
+pretty_names <- data.frame(
+  old = c("mage", "medu", "fbaby_Yes", "mmarried_Not married", "prenatal1_Yes"),
+  new = c("Maternal Age", "Years of Education", "First Baby", "Unmarried", "1st-Trimester Prenatal Care")
+)
+
+love.plot(
+  ps_form,
+  data = data,
+  weights = list(
+    NN_PS_Match = m_nn,
+    Caliper_Match = m_cal,
+    Mahalanobis_Match = m_mahal,
+    IPW_ATT = w_att
+  ),
+  stat = "mean.diffs",
+  threshold = 0.1,
+  abs = TRUE,
+  var.order = "unadjusted",
+  var.names = pretty_names,
+  title = "Covariate Balance Comparison: Propensity Matching, Mahalanobis Matching, and IPW"
+)
+```
+
+```{r age-density-check}
+bal.plot(m_nn, var.name = "mage", which = "both")
+```
+
+# Part 3: Estimating Treatment Effects with Cluster-Robust Standard Errors
+
+Only after confirming $|\text{SMD}| < 0.10$ across all baseline covariates do we unblind the outcome model. Because matched pairs share propensity strata (`subclass`), we compute pair-clustered sandwich standard errors via `sandwich::vcovCL`.
+
+```{r outcome-estimation}
+fit_matched_or <- function(m_obj, label, target_est) {
+  md <- match.data(m_obj)
+  fit <- glm(lbweight ~ mbsmoke_num, family = binomial(), data = md, weights = weights)
+  ct <- coeftest(fit, vcov. = vcovCL, cluster = ~subclass)
+  ci <- exp(coefci(fit, vcov. = vcovCL, cluster = ~subclass, level = 0.95))
+  tibble(
+    Method = label,
+    Estimand = target_est,
+    OR = exp(ct["mbsmoke_num", "Estimate"]),
+    CI_Low = ci["mbsmoke_num", 1],
+    CI_High = ci["mbsmoke_num", 2]
+  )
+}
+
+crude_fit <- glm(lbweight ~ mbsmoke_num, family = binomial(), data = data)
+crude_ci <- suppressMessages(exp(confint.default(crude_fit)["mbsmoke_num", ]))
+
+ipw_fit <- glm(lbweight ~ mbsmoke_num, family = quasibinomial(), data = data, weights = w_ate$weights)
+ipw_vcov <- vcovHC(ipw_fit, type = "HC0")
+ipw_ci <- exp(coefci(ipw_fit, vcov. = ipw_vcov)["mbsmoke_num", ])
+
+comparison_tbl <- bind_rows(
+  tibble(
+    Method = "1. Crude Unadjusted",
+    Estimand = "Confounded",
+    OR = exp(coef(crude_fit)[["mbsmoke_num"]]),
+    CI_Low = crude_ci[1],
+    CI_High = crude_ci[2]
+  ),
+  fit_matched_or(m_nn, "2. 1:1 Nearest-Neighbor PS Match", "ATT"),
+  fit_matched_or(m_cal, "3. 1:1 Caliper PS Match (0.03 SD)", "Overlap ATT"),
+  fit_matched_or(m_mahal, "4. 1:1 Mahalanobis Match", "ATT"),
+  tibble(
+    Method = "5. Stabilized IPW (WeightIt)",
+    Estimand = "ATE",
+    OR = exp(coef(ipw_fit)[["mbsmoke_num"]]),
+    CI_Low = ipw_ci[1],
+    CI_High = ipw_ci[2]
+  )
+)
+
+kable(
+  comparison_tbl,
+  digits = 3,
+  caption = "Empirical Cattaneo Low-Birthweight Odds Ratios Across Crude, Matched, and Weighted Designs"
+)
+```
+
+# Part 4: Previewing Step 7 Sensitivity Analysis via VanderWeele's E-Value
+
+Even perfect balance (`SMD = 0`) across measured covariates $W$ leaves unmeasured confounders $U$ (such as household environmental exposures or nutrition) unaddressed. For rare binary outcomes (here baseline low birthweight is $\approx 6\%$), VanderWeele and Ding's (2017) E-value on the odds-ratio scale is $E = \text{OR} + \sqrt{\text{OR} \times (\text{OR} - 1)}$.
+
+```{r evalue-preview}
+or_pt <- comparison_tbl$OR[2]
+or_lo <- comparison_tbl$CI_Low[2]
+e_val_pt <- or_pt + sqrt(or_pt * (or_pt - 1))
+e_val_ci <- if (or_lo > 1) or_lo + sqrt(or_lo * (or_lo - 1)) else 1.0
+
+cat(sprintf(
+  "Matched ATT OR = %.2f (95%% CI: %.2f to %.2f)\nE-value (point estimate) = %.2f; E-value (lower 95%% CI) = %.2f\n",
+  or_pt, or_lo, comparison_tbl$CI_High[2], e_val_pt, e_val_ci
+))
+```

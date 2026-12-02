@@ -1,0 +1,455 @@
+% PBHLT 7115 Clinical Arc, C1 study guide
+% Build (from this folder):
+%   BIBINPUTS=../../shared: latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build L1_study_guide.tex
+% Real-data numbers are transcribed from the repositioning report and
+% results/longitudinal/repositioning/tmle_estimates.csv; simulated numbers come
+% from figures/full/numbers_L1.tex through the \Lone... macros.
+\documentclass[11pt,letterpaper]{article}
+\input{../../clinical-arc-shared/pbhlt_guide_preamble.tex}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\rhead{Session 11b (Clinical Arc C1) Study Guide}
+\loadnumbers{../../clinical-arc-shared/numbers_defaults_L1.tex}{../figures/full/numbers_L1.tex}
+
+\title{\textbf{Session 11b (Clinical Arc I) Study Guide}\\[0.3em]
+\large Crude Effects and the Causal Roadmap, on a Real ICU Question}
+\author{PBHLT 7115: Causal Methods in Public Health (Spring 2027)}
+\date{}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+
+\keymessage{A crude effect is a fact about who got the care, rather than what the care did.}
+
+%----------------------------------------------------------------------
+\section{The Question and the Patients}
+%----------------------------------------------------------------------
+
+Repositioning (turning a patient every two to three hours) is the canonical nursing intervention against hospital-acquired pressure injury (HAPrI). The ICU record charts it on a drumbeat. The clinical question for this arc is whether that intervention protects against injury; the methodological question for C1 is what the charted record can and cannot say about it.
+
+Two \textbf{stylized composite patients} carry the problem. They are described in prose only; neither is a patient record.
+
+\begin{itemize}
+  \item \textbf{Hector} (a composite): a man in his seventies, ventilated from day one, Braden in the high-risk range. The unit does everything right by him, loudly: turned and charted every two hours, a pressure-reducing device from the first day, labs drawn many times a day. A stage 2 pressure injury is documented in his first week.
+  \item \textbf{Lisa} (a composite): a woman in her forties, awake on a stepdown unit, Braden in the mild range. She turns herself and the Turn item says so; a handful of chartings with a long overnight gap, few labs. She leaves the ICU within days, injury-free.
+\end{itemize}
+
+Compare them naively and you conclude that turning and padding cause pressure injuries. That absurdity is the whole methodological problem in miniature: \emph{intensity of care is a readout of risk before it is a treatment}. Every analysis in this arc is a way of taking Hector-versus-Lisa seriously.
+
+\textbf{Where C1 sits.} This session is an applied review of Session 3a (the causal roadmap \citep{petersen2014roadmap} and the target trial \citep{hernan2016targettrial}) with one new idea: \textbf{measurement as a node in the DAG}. C2 picks up the estimators from 6b and 8a on the same question; C3 asks who responds.
+
+%----------------------------------------------------------------------
+\section{The 8-Step Causal Roadmap (\url{https://navigator.tao-rwd.com}), Steps 1--5}
+%----------------------------------------------------------------------
+
+\subsection*{Step 1: the question}
+
+\begin{itemize}
+  \item \textbf{Population}: adult first ICU stays, injury-free and still observed at hour 48 (a \emph{landmark cohort}).
+  \item \textbf{Exposure}: regular repositioning during hours 0--48, summarised three ways (Section~\ref{sec:codings}).
+  \item \textbf{Outcome}: HAPrI by hour 384 (day 16).
+  \item \textbf{Contrast}: risk of injury had everyone been turned regularly, versus had nobody been.
+\end{itemize}
+
+The landmark matters: exposure is summarised over a window that is complete before follow-up starts, so a stay that ends inside the window cannot be ``exposed'' by surviving it. That is the immortal-time trap \citep{suissa2008immortal}, and the hour-48 landmark is the standard way around it.
+
+\begin{center}
+\begin{tabular}{p{3.2cm}p{10.5cm}}
+\toprule
+\textbf{Target-trial element} & \textbf{The turning trial we would run, and what the record offers} \\
+\midrule
+Eligibility & adult first ICU stay, injury-free and observed at hour 48 \\
+Strategies & turn at least every 2--3 h for hours 0--48, versus usual care with lapses \\
+\textcolor{uteahred}{Assignment} & randomised at admission. \textcolor{uteahred}{In the data: observed only as charting.} \\
+Follow-up & hour 48 to hour 384, ICU discharge, or death \\
+Outcome & first documented HAPrI \\
+Causal contrast & intention-to-turn, and per-protocol \\
+\textcolor{uteahred}{Analysis plan (and adherence monitoring)} & adjusted comparison of injury risk; adherence monitored by observation. \textcolor{uteahred}{In the data: the chart is the only witness.} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The red rows are the ones the ICU record cannot fill. Both assignment and adherence are known to us only through what a nurse wrote down.
+
+\subsection*{Step 2: the causal model}
+
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={rectangle, draw, thick, rounded corners, minimum width=2.2cm, minimum height=0.8cm, align=center, font=\small},
+  latent/.style={var, dashed, draw=confoundergray, text=confoundergray},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick},
+  conf/.style={-{Stealth[length=2.5mm]}, very thick, uteahred},
+  meas/.style={-{Stealth[length=2.5mm]}, very thick, accentblue}
+]
+\node[latent] (U) at (0,1.8) {Severity $U$};
+\node[var, fill=confoundergray!20] (W) at (0,-0.6) {Braden $W$};
+\node[latent] (T) at (4,0.6) {Turning delivered $T$};
+\node[latent] (P) at (8,0.6) {Pressure};
+\node[var, fill=outcomegreen!30] (Y) at (12,0.6) {Injury $Y$};
+\node[var, fill=accentblue!30] (A) at (4,-2) {Charted $A$};
+\node[latent] (C) at (0,-2.6) {Charting practice};
+\draw[conf] (U) -- (W);
+\draw[conf] (W) -- (T);
+\draw[conf] (U) to[bend left=18] (Y);
+\draw[conf] (U) -- (T);
+\draw[arrow] (T) -- (P);
+\draw[arrow] (P) -- (Y);
+\draw[meas] (T) -- (A);
+\draw[meas, dashed] (U) to[bend right=35] (A);
+\draw[meas] (C) -- (A);
+\node[uteahred, font=\small, align=left, anchor=west] at (5.4,-1.7) {Path 1: $A \leftarrow T \leftarrow W \leftarrow U \rightarrow Y$ (indication)\\ \quad and $A \leftarrow T \leftarrow U \rightarrow Y$ (indication beyond $W$)\\ Path 2: $A \leftarrow U \rightarrow Y$ (documentation tracks acuity)};
+\node[accentblue, font=\small, anchor=west] at (5.4,-2.9) {Blue: the measurement step, $T \to A$};
+\end{tikzpicture}
+\end{center}
+
+The report's own DAG (the committed figure \texttt{fig\_repo\_dag}, shown in class) adds tissue tolerance (albumin, haemoglobin, MAP as proxies) between severity and injury, and names the latent nodes explicitly: critical illness severity, turning delivered, pressure intensity $\times$ duration, and charting practice (unit, shift, era) are all unobserved; Braden, the charted record, and the injury are what MIMIC-IV holds \citep{johnson2023mimiciv}.
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{\textbf{Severity enters the record twice}: it raises the true turning need, and it raises documentation intensity. ``More repositioning'' is first of all a label for ``sicker patient.''}}
+
+\subsection*{Step 3: consider the observed data}
+
+MIMIC-IV \citep{johnson2023mimiciv}. Repositioning is not one variable but a timestamped sequence across 17 flowsheet items (Position, Turn, Pressure Reducing Device, therapeutic beds): 12.0 million rows. The landmark cohort holds \textbf{31{,}224} stays injury-free at hour 48, with \textbf{1{,}562} injuries over \textbf{97{,}904} patient-days. The covariate set $W$ has \textbf{36} hours-0--48 variables: Braden subscales \citep{bergstrom1987braden}, labs with their measured flags, hemodynamics, ventilation, fluids, comorbidity, measurement-intensity counts, and Turns-by-Self as a mobility proxy. Per landmark stay, $O = (W, A, Y)$.
+
+\begin{center}
+\includegraphics[width=\textwidth]{fig_repo_regularity}
+\end{center}
+
+The q2h drumbeat is real, at least on paper: position is documented on 99.8\% of eligible stays; the median interval between chartings is 2.0 h, 94\% of intervals fall within 4 h and only 1.4\% beyond 8 h; chartings cluster on even clock hours with shift-assessment peaks at 08:00 and 20:00; coverage holds at 98--99\% of stays on every ICU day out to hour 384. In the first 48 hours a stay averages 18.5 Position chartings; the median \emph{longest} gap is 4.7 h, 13\% of stays never gap past 3 h and 32\% gap past 6 h.
+
+\realcaveat
+
+\subsection*{Three codings of one exposure}
+\label{sec:codings}
+
+\begin{center}
+\begin{tabular}{p{5.2cm}p{4.2cm}rr}
+\toprule
+\textbf{Coding (hours 0--48)} & \textbf{Reads as} & $n$ & $n$ \textbf{exposed} \\
+\midrule
+no gap over 6 h (vs a gap over 6 h) & ``never lapsed badly'' (primary) & 31{,}224 & 21{,}339 \\
+every gap 3 h or less (vs not) & ``strict q2--3h'' & 31{,}224 & 3{,}931 \\
+most vs fewest chartings (tertiles) & ``intensity'' (middle tertile excluded) & 21{,}582 & 12{,}823 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each coding is a different summary of the same record, hence a different $A$ and a different $\psi_A$. None of them is $T$. The strict coding is rare, and rare for a reason: it is the one most tightly tied to perceived risk.
+
+\subsection*{Step 4: assess identifiability}
+
+For turning delivered, under consistency ($T = t \Rightarrow Y = Y(t)$), conditional exchangeability ($Y(t) \perp\!\!\!\perp T \mid W$) and positivity ($0 < P(T{=}1 \mid W) < 1$),
+\[
+\psi_T = E_W\!\left[\,E(Y \mid T{=}1, W) - E(Y \mid T{=}0, W)\,\right],
+\]
+the g-formula \citep{robins1986,greenland1986identifiability,hernan2020whatif}. The record holds $A$, not $T$. Replacing $T$ by the charted $A$ breaks consistency ($A = a$ says nothing about whether turning was delivered), so the same functional evaluated on $A$ is $\psi_A$, an adjusted association, and $\psi_A \ne \psi_T$. Section~\ref{sec:assumptions} states each assumption with the way it fails for turning. The point to carry: identification is a statement about $\psi_T$ from $(W, T, Y)$; with $(W, A, Y)$ the roadmap stops at $\psi_A$, and it can tell us exactly where it stops \citep{pearl2009causality}.
+
+\subsection*{Step 5: define the statistical estimand}
+
+What we want is the effect of turning delivered, in potential-outcome notation \citep{rubin1974,robins1986}:
+\[
+\psi_T = E\!\left[Y(T{=}1)\right] - E\!\left[Y(T{=}0)\right].
+\]
+What a perfect adjustment on the charted $A$ recovers is the g-formula functional on $A$,
+\[
+\psi_A = E_W\!\left[\,E(Y \mid A{=}1, W) - E(Y \mid A{=}0, W)\,\right],
+\]
+an \emph{adjusted association}, not a potential-outcome contrast: the chart entry has no causal path to $Y$, so there is no $Y(A{=}a)$ to contrast. What a $2 \times 2$ table gives is
+\[
+\text{RD}_{\text{crude}} = P(Y{=}1 \mid A{=}1) - P(Y{=}1 \mid A{=}0).
+\]
+Two gaps, two remedies: $\text{RD}_{\text{crude}} \ne \psi_A$ is confounding, which adjustment addresses (C2); $\psi_A \ne \psi_T$ is the measurement step, which no adjustment addresses. Scale throughout: risk difference per 100 patients, positive $=$ more injuries among the exposed.
+
+%----------------------------------------------------------------------
+\section{Concepts}
+%----------------------------------------------------------------------
+
+\begin{description}[style=nextline, leftmargin=0pt]
+  \item[Confounding by indication] The care follows the risk. Whoever is judged most likely to be injured is turned most, padded most, and charted most, so any contrast on a marker of care inherits the judgment that produced it. The judgment is clinical, well calibrated, and only partly written down.
+  \item[Measurement as a node] The act ($T$, turning delivered) and its record ($A$, charted repositioning) are different variables with an arrow between them. Adjustment can close back-door paths into $A$; it cannot convert $A$ into $T$ \citep{piccininni2020dags}.
+  \item[Differential misclassification] $P(A{=}1 \mid T{=}1)$ is the charting sensitivity and $P(A{=}1 \mid T{=}0)$ is one minus the specificity. When these depend on severity (the chart is more complete for sicker patients), the contrast on $A$ is biased in a direction that depends on the joint data-generating process, not on a rule; the non-differential case is pulled toward the null.
+  \item[Landmark cohort] Exposure summarised over a closed window (hours 0--48), follow-up starting at its end, among stays still eligible at that point. It removes immortal time \citep{suissa2008immortal} at the price of freezing the exposure at the landmark; C2's longitudinal design lifts that price.
+  \item[Allocation fact versus effect] A crude contrast is a fact about allocation: who got the care. An effect is a fact about what the care did. The first is in every database; the second requires the identification assumptions of Step 4 and, for turning, a measurement the record does not contain.
+\end{description}
+
+%----------------------------------------------------------------------
+\section{Algorithm: Reading a Crude Contrast}
+%----------------------------------------------------------------------
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{Five checks before a crude contrast is allowed to mean anything}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Name the act and the record.} What was done to the patient, and what column of the database stands for it? If they differ, write the arrow between them.
+  \item \textbf{Look at the allocation before the outcome.} Tabulate the exposure against severity (Braden group, labs, ventilation). If exposure rises with severity, the sign of the confounding is known before any outcome is counted.
+  \item \textbf{Find a marker that cannot cause the outcome} (a device, a lab-draw count) and compute its crude contrast. If it ``causes'' injury too, the engine is indication, not the exposure.
+  \item \textbf{Stratify once} (Mantel--Haenszel on a coarse severity measure). If the contrast moves toward the null, write down how far; that is the least adjustment will have to do.
+  \item \textbf{Write the interpretation before the estimate.} State what the contrast is a fact about (who got the care) and what it is not (what the care did), and keep the sentence through C2.
+\end{enumerate}
+\end{minipage}}
+\end{center}
+
+%----------------------------------------------------------------------
+\section{Assumptions, and How Each Fails for Turning}
+\label{sec:assumptions}
+%----------------------------------------------------------------------
+
+The assumptions are stated for turning delivered $T$; the last item says what happens when the record's $A$ stands in for it.
+
+\begin{enumerate}
+  \item \textbf{Exchangeability}: $Y(t) \perp\!\!\!\perp T \mid W$. \\
+  \emph{Turning-specific failure}: $W$ must carry everything a nurse saw that moved both the turning and the risk. Braden is a start; the report's 36 covariates are its attempt. Whatever the nurse saw and did not chart (skin tone, moisture, the way the patient lies) is in $U$, and $U$ drives both the turning and the injury.
+
+  \item \textbf{Positivity}: $0 < P(T{=}1 \mid W) < 1$ for every $W$ with support. \\
+  \emph{Turning-specific failure}: strict q2--3h charting is rare among the mildly ill and nearly universal among the sickest; the strictest coding has estimated propensities down to 0.003 (a C2 topic). Where nobody with a given $W$ is unexposed, the contrast is extrapolation.
+
+  \item \textbf{Consistency}: $T = t \Rightarrow Y = Y(t)$. \\
+  \emph{Turning-specific failure}: consistency holds for the act. Replace $T$ by the charted $A$ and it breaks: $A = a$ says nothing about whether turning was delivered, because the record cannot tell two stays apart when one was turned and charted and the other was charted without being turned. That is the causal gap between Steps 4 and 5: the functional on $A$ is $\psi_A$, an adjusted association, and $\psi_A \ne \psi_T$.
+\end{enumerate}
+
+%----------------------------------------------------------------------
+\section{Who Gets Turned: the Real Allocation}
+%----------------------------------------------------------------------
+
+\begin{center}
+\includegraphics[width=\textwidth]{fig_repo_intensity_by_braden}
+\end{center}
+
+Within first-day Braden groups: \textbf{49\%} of high-risk stays sit in the most-charted tertile against \textbf{28\%} of mild-risk stays; a longest gap over 6 h occurs in \textbf{44\%} of mild-risk but only \textbf{24\%} of high-risk stays; ``Turns by Self'' is charted for \textbf{81\%} of mild-risk versus \textbf{19\%} of high-risk patients; and a named prophylactic device appears on \textbf{47\%} of high-risk versus \textbf{33\%} of mild-risk stays.
+
+\begin{center}
+\includegraphics[width=\textwidth]{fig_repo_gap_by_braden}
+\end{center}
+
+\textbf{The device example.} Within every Braden group, device-charted patients have roughly \emph{twice} the injury rate; in the high-risk group, \textbf{27.6 versus 13.9} injuries per 1{,}000 patient-days. Nobody believes the Mepilex causes the injury. The Mepilex finds the patients the nurses were right to worry about.
+
+\textbf{The crude risk differences.} Transcribed from the committed estimates table (risk of HAPrI by hour 384, per 100 patients; positive $=$ more documented repositioning, more injuries). The adjusted column is C2's.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Exposure (hours 0--48)} & \textbf{risk, exposed} & \textbf{risk, unexposed} & \textbf{crude RD} \\
+\midrule
+no gap over 6 h (vs a gap over 6 h) & 5.6\% & 3.8\% & $+1.75$ \\
+every gap 3 h or less (vs not) & 7.4\% & 4.7\% & $+2.72$ \\
+most vs fewest chartings (tertiles) & 6.3\% & 3.4\% & $+2.86$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The showdown.} Take the same landmark cohort, stratify by first-day Braden group, and compute the injury-rate ratio between the most- and least-documented tertile, once for lab draws and once for position chartings, both over hours 0--48. Lab draws: \textbf{3.7$\times$} the injury rate among mild-risk patients (Braden 15--23), \textbf{2.6$\times$} at moderate risk, \textbf{2.1$\times$} at high risk. Position chartings: \textbf{1.4$\times$}, \textbf{1.1$\times$}, \textbf{0.9$\times$}, statistically indistinguishable from flat in two of three strata.
+
+\begin{center}
+\includegraphics[width=0.95\textwidth]{fig_repo_showdown}
+\end{center}
+
+Both are forms of documentation intensity; both track acuity. Inside the same nursing-risk stratum, the phlebotomy signal carries several times more injury information than the turning signal. Measurement density is the hot wire in this dataset, the same measurement-as-signal finding the 2024 AJCC prediction model reached from the other direction: its top predictors are measurement counts \citep{alderden2024ajcc,alderden2018ml}.
+
+\realcaveat
+
+%----------------------------------------------------------------------
+\section{The Simulation: a World Where Turning Helps}
+%----------------------------------------------------------------------
+
+The three lectures share one simulated ICU (\texttt{clinical-arc-clinical-arc-shared/sim\_icu.R}): six decision days, a morning record $L_t = (\text{braden}_t, \text{immobile}_t, \text{map}_t, \text{labn}_t)$, a true turning decision $T_t$, its charted version $A_t$, censoring (discharge or death) and a monotone injury outcome. A latent acuity $U$ the analyst never sees generates the baseline; turning follows perceived risk; and in the default world turning protects only on immobile days. The L1 script lands the stays on the point-treatment frame with \texttt{to\_point()} (observed and injury-free at the end of day 1; $A = A_1$; $Y$ = injury by day 7). Truths come from intervening in the simulator, never from an estimator: the $T$ truth intervenes on $T_1$ (\texttt{truth\_point}); the oracle value for the charted $A$ is the g-formula functional on $A$ with the true conditional means, $E_W[(\text{PPV}_W + \text{NPV}_W - 1)(Q_{1,W} - Q_{0,W})]$, computed as a stay-level Monte Carlo over the landmark stays (per-stay $Q_1$, $Q_0$ from \texttt{truth\_cate}, $K = 50$; $\text{PPV}_W$, $\text{NPV}_W$ from the oracle $P(T_1{=}1 \mid W)$ and the simulator's charting sensitivity, which rises with lab count and immobility). It is the attenuation identity of the Key Formulas, taken stay by stay.
+
+\simest{the landmark frame holds \LoneN\ stays; \LonePrevA\ percent carry charted regular repositioning; the injury risk by day 7 is \LoneIncidence\ percent; charting sensitivity \LoneSens\ and specificity \LoneSpec.}
+
+\begin{center}
+\includegraphics[width=0.48\textwidth]{fig_L1_who_gets_charted}\hfill
+\includegraphics[width=0.48\textwidth]{fig_L1_intensity_gradient}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{fig_L1_naive_vs_truth}
+\end{center}
+
+\begin{center}
+{\footnotesize
+\begin{tabular}{p{5.3cm}p{5.6cm}p{3.6cm}}
+\toprule
+\textbf{Quantity (RD per 100 unless noted)} & \textbf{Value} & \textbf{Provenance} \\
+\midrule
+true RD of turning delivered $T$ & \simtruth{\LoneTruthRDT} & oracle \\
+oracle adjusted association for the charted $A$ & \simtruth{\LoneTruthRDA} & stay-level Monte Carlo \\
+crude RD, charted $A$ & \simest{\LoneCrudeRDA} & $2 \times 2$ table \\
+crude RR, charted $A$ (ratio) & \simest{\LoneCrudeRRA} & $2 \times 2$ table \\
+crude RD, delivered $T$ & \simest{\LoneCrudeRDT} & $2 \times 2$ table on $T$ \\
+Mantel--Haenszel RR of $A$, severity tertiles (ratio) & \simest{\LoneMHRR} & stratified \\
+g-computation RD of $A$ & \simest{\LoneGcompRD\ \LoneGcompCI} & glm + standardisation, bootstrap CI \\
+stabilised IPW (Hajek) RD of $A$ & \simest{\LoneIPWRD\ \LoneIPWCI} & glm propensity \\
+largest stabilised weight & \simest{\LoneWeightMax} & weight diagnostic \\
+g-computation RD of $A$, $U$ also drives $A$ and $Y$ & \simest{\LoneUconfRD} & \texttt{u\_strength = 1} \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\textbf{Reading the table.} \simtruth{the simulation knows that turning delivered helps (RD \LoneTruthRDT\ per 100).} \simest{the crude contrast on the chart (\LoneCrudeRDA) carries the opposite sign, because turning follows perceived risk and so does documentation; stratifying by a coarse severity tertile moves the ratio toward the null; g-computation and IPW on the simulated $W$ recover the oracle adjusted association \emph{for $A$}, and the gap between \LoneTruthRDA\ and \LoneTruthRDT\ is what charting sensitivity \LoneSens\ and specificity \LoneSpec\ cost.}
+
+\textbf{Same patient, two worlds.} The last row is the instructor's sensitivity run: the same simulated stays with the latent $U$ allowed to drive both $A$ and $Y$ directly. \simest{g-computation on the same $W$ then returns \LoneUconfRD\ instead of \LoneGcompRD.} Exchangeability given $W$ held in the first world and fails in the second; nothing in the observed data distinguishes them. This is why the real analysis carries a negative control (Section~\ref{sec:ahead}).
+
+\begin{center}
+\includegraphics[width=0.7\textwidth]{fig_L1_weights}
+\end{center}
+
+\textbf{Weights.} The histogram shows the stabilised weights $sw = P(A{=}a)/P(A{=}a \mid W)$. \simest{the largest is \LoneWeightMax.} On the real strict coding the propensities reach 0.003, which is the C2 positivity story in advance.
+
+%----------------------------------------------------------------------
+\section{Crude, Adjusted, Causal: Three Different Sentences}
+%----------------------------------------------------------------------
+
+\begin{center}
+\begin{tabular}{p{2.2cm}p{3.9cm}p{4.2cm}p{3.3cm}}
+\toprule
+ & \textbf{Crude} & \textbf{Adjusted} & \textbf{Causal} \\
+\midrule
+Quantity & $P(Y{=}1{\mid}A{=}1) - P(Y{=}1{\mid}A{=}0)$ & $E_W[\,E(Y{\mid}A{=}1,W) - E(Y{\mid}A{=}0,W)\,]$ & $E[Y(T{=}1)] - E[Y(T{=}0)]$ \\[0.4em]
+A fact about & who got the care & who got the care, given $W$ & what the care did \\[0.4em]
+Needs & a $2 \times 2$ table & exchangeability, positivity, a model (C2) & all of that, and consistency for $T$ \\[0.4em]
+On turning & positive under every coding & C2 & out of reach of this record \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The adjusted column is where TMLE (6b), LTMLE and LMTP (8a) live; C2 fills it. The causal column needs a different measurement, not a different estimator.
+
+%----------------------------------------------------------------------
+\section{R Workflow Summary}
+%----------------------------------------------------------------------
+
+Illustrative calls from the L1 script (\texttt{code/L1\_crude\_roadmap.R} in this lecture's folder). Run it as \texttt{Rscript L1\_crude\_roadmap.R smoke} for a fast check and with \texttt{full} for the deck's numbers; it writes \path{figures/<config>/numbers_L1.tex}, which this guide reads.
+
+\begin{verbatim}
+source("../../clinical-arc-shared/sim_icu.R")
+set.seed(7115)
+
+# 1. simulate, land on the point frame
+sim <- sim_icu(n = 5000, seed = 7115, effect_mode = "immobile_only",
+               sens = 0.85, spec = 0.95)
+pt  <- to_point(sim)   # A charted, T delivered (oracle), Y = injury by day 7
+# the oracle, by intervening in the simulator (never from an estimator)
+tp      <- sapply(0:1, truth_point, effect_mode = "immobile_only")
+truth_T <- 100 * (tp["value", 2] - tp["value", 1])
+# oracle adjusted association for A: stay-level Monte Carlo of
+# (PPV_W + NPV_W - 1) (Q1_W - Q0_W), with Q1, Q0 per stay from truth_cate()
+tc      <- truth_cate(pt, K = 50, effect_mode = "immobile_only")
+# ppv_w, npv_w per stay as in the script (oracle g_1, chart sensitivity)
+truth_A <- 100 * mean((ppv_w + npv_w - 1) * (tc$Q1 - tc$Q0))
+
+# 2. crude contrasts, charted A and delivered T
+r  <- prop.table(table(pt$A, pt$Y), 1)
+rd_crude_A <- 100 * (r[2, 2] - r[1, 2]);  rr_crude_A <- r[2, 2] / r[1, 2]
+rT <- prop.table(table(pt$T, pt$Y), 1)
+rd_crude_T <- 100 * (rT[2, 2] - rT[1, 2])
+
+# 3. one stratification: Mantel-Haenszel RISK ratio by severity tertile
+#    RR_MH = sum_k a_k n0k / n_k  over  sum_k b_k n1k / n_k   (not an odds ratio)
+sev <- cut(pt$braden0, quantile(pt$braden0, 0:3 / 3), include.lowest = TRUE)
+num <- den <- 0
+for (k in split(seq_len(nrow(pt)), sev)) {
+  x <- pt[k, ]; nk <- nrow(x); n1 <- sum(x$A); n0 <- nk - n1
+  num <- num + sum(x$Y[x$A == 1]) * n0 / nk
+  den <- den + sum(x$Y[x$A == 0]) * n1 / nk
+}
+rr_mh <- num / den
+
+# 4. g-computation by hand, with a 200-replicate bootstrap
+ADJ   <- c(W_COLS, paste0(L_COLS, "_1"))   # baseline W + day-1 record, never U
+gcomp <- function(d) {
+  q <- glm(reformulate(c("A", ADJ), "Y"), binomial, d)
+  100 * mean(predict(q, transform(d, A = 1), type = "response") -
+             predict(q, transform(d, A = 0), type = "response"))
+}
+rd_g  <- gcomp(pt)
+boot  <- replicate(200, gcomp(pt[sample(nrow(pt), replace = TRUE), ]))
+ci_g  <- quantile(boot, c(0.025, 0.975))
+
+# 5. stabilised IPW (Hajek)
+gh <- fitted(glm(reformulate(ADJ, "A"), binomial, pt))
+sw <- ifelse(pt$A == 1, mean(pt$A) / gh, (1 - mean(pt$A)) / (1 - gh))
+m  <- function(a) weighted.mean(pt$Y[pt$A == a], sw[pt$A == a])
+rd_ipw <- 100 * (m(1) - m(0))
+
+# 6. the other world: U also drives A and Y
+sim_u <- sim_icu(n = 5000, seed = 7115, u_strength = 1,
+                 sens = 0.85, spec = 0.95)
+rd_g_u <- gcomp(to_point(sim_u))
+\end{verbatim}
+
+Self-check rule, as in every arc script: g-computation and IPW at \texttt{u\_strength = 0} with \texttt{sens = spec = 1} must land within 3 SE of the printed truth or the script stops; the crude, stratified, misclassified and \texttt{u\_strength = 1} estimates are biased by design and are sign-checked and printed as ``expected biased.''
+
+%----------------------------------------------------------------------
+\section{Key Formulas}
+%----------------------------------------------------------------------
+
+\begin{align*}
+\text{RD}_{\text{crude}} &= P(Y{=}1 \mid A{=}1) - P(Y{=}1 \mid A{=}0), \qquad
+\text{RR}_{\text{crude}} = \frac{P(Y{=}1 \mid A{=}1)}{P(Y{=}1 \mid A{=}0)} \\[0.4em]
+\text{RR}_{\text{MH}} &= \frac{\sum_k a_k\, n_{0k} / n_k}{\sum_k b_k\, n_{1k} / n_k}
+\quad \text{($a_k$, $b_k$: events among exposed, unexposed in stratum $k$)} \\[0.4em]
+\psi_A &= E_W\!\left[E(Y \mid A{=}1, W) - E(Y \mid A{=}0, W)\right]
+\quad \text{(g-formula; g-computation plugs in } \hat{Q}\text{)} \\[0.4em]
+\hat{\psi}_{\text{IPW}} &= \frac{\sum_i sw_i A_i Y_i}{\sum_i sw_i A_i} - \frac{\sum_i sw_i (1{-}A_i) Y_i}{\sum_i sw_i (1{-}A_i)}
+\quad \text{(Hajek)} \\[0.4em]
+sw_i &= \frac{P(A{=}A_i)}{\hat{g}(A_i \mid W_i)} \quad \text{(stabilised weight)} \\[0.4em]
+P(A{=}1 \mid T{=}1) &= \text{sens}, \qquad P(A{=}1 \mid T{=}0) = 1 - \text{spec} \\[0.4em]
+\text{RD}_A &= \text{RD}_T \times (\text{PPV} + \text{NPV} - 1)
+\quad \text{(non-differential, no confounding, } Y \perp\!\!\!\perp A \mid T\text{)}
+\end{align*}
+
+The last line is the attenuation identity: with $\text{PPV} = P(T{=}1 \mid A{=}1)$ and $\text{NPV} = P(T{=}0 \mid A{=}0)$, a contrast on the record is the contrast on the act shrunk by a factor between 0 and 1. Marginally it does not hold when sensitivity or specificity depend on severity; then the direction is a property of the joint distribution. The script's oracle for $A$ applies the identity \emph{within} $W$, where the chart noise is independent of everything else, and averages over the landmark stays: a stay-level Monte Carlo, which is what \simtruth{\LoneTruthRDA} reports.
+
+%----------------------------------------------------------------------
+\section{Exercises}
+%----------------------------------------------------------------------
+
+\begin{exercise}
+Write the seven target-trial elements for ``regular repositioning in hours 0--48 versus usual care with lapses'' on the landmark cohort. Circle the element the ICU record cannot fill and explain, in one sentence, why no column of the database can stand in for it.
+\end{exercise}
+
+\begin{exercise}
+Add an arrow from \emph{charting practice} (unit, shift, era) to \emph{injury} in the step 2 DAG. What does the new arrow do to the identification of $\psi_A$, and what would an analyst have to measure to repair it? Does the answer change if the arrow is instead from charting practice to turning delivered only?
+\end{exercise}
+
+\begin{exercise}
+In the showdown, the position-charting gradient is $0.9\times$ among high-risk patients and $1.4\times$ among mild-risk patients. Give two explanations for the difference that involve no effect of turning in either direction.
+\end{exercise}
+
+\begin{exercise}
+Among high-risk stays, device-charted patients have 27.6 injuries per 1{,}000 patient-days and the rest 13.9. Compute the crude rate difference. Then list what an adjusted analysis of ``device versus none'' would need to measure for exchangeability to be plausible, and say why the exposure would still not be the device.
+\end{exercise}
+
+\begin{exercise}
+Re-run the L1 script with charting sensitivity lowered from 0.85 to 0.70 (\texttt{sens = 0.70}, specificity unchanged). Before running it, predict what happens to the crude RD on $A$ relative to the crude RD on $T$ and to the simulated truth for $A$. Then run it and reconcile.
+\end{exercise}
+
+\begin{exercise}
+Suppose the chart is more complete for sicker patients: sensitivity rises with severity while specificity is constant. Does the crude contrast on $A$ move toward or away from the sign of the confounding by indication? Give the argument in terms of who ends up in the $A{=}1$ group.
+\end{exercise}
+
+\begin{exercise}
+A nurse manager reads the crude table and asks whether her unit should stop turning. Answer in two sentences that are faithful to the data and say nothing the data do not support.
+\end{exercise}
+
+%----------------------------------------------------------------------
+\section{Looking Ahead}
+\label{sec:ahead}
+%----------------------------------------------------------------------
+
+\textbf{A note on the model you just fit.} The g-computation and IPW in the script use main-effects logistic models, and in this simulation the planted effect lives only on immobile days, so a main-effects outcome model is mildly misspecified: on the seed the script runs, the g-computation point estimate sits about 1.5 standard errors from the truth while its interval covers it. That is not a failure of g-computation; it is the reason C2 lets Super Learner choose the model and lets the targeting step repair what it misses.
+
+\textbf{Session 12a (C2)} fills in Step 6 (Choose Estimator) and Navigator Checkpoint 5. TMLE on the point contrast (Session 6b) with SuperLearner for both the outcome model and the propensity score, adjusting for the 36 covariates: adjustment removes most of the crude excess, and nothing protective is left. Then the question is rebuilt as the longitudinal one it always was, one turning decision per ICU day with each day's covariates measured before that day's turning, estimated with LTMLE and LMTP (Session 8a): the lagged design, cumulative positivity and effective sample size, four policies, and a sign-convention frame so the point and longitudinal scales are never flipped to match.
+
+\textbf{Step 7, sensitivity analysis and negative controls} \citep{lipsitch2010negativecontrols}: an outcome the exposure cannot cause but that shares its confounding. For turning the natural one is next-day death; the report's heterogeneity supplement finds that an adequately charted day is followed by about one eighth the next-day mortality, which charting cannot cause. That is confounding by indication, measured in full, and C3 returns to it.
+
+\textbf{Session 12b (C3)} asks who responds: VTE, causal forests, honest RATE, and TE-VIM, built on the EIF (7a) and SuperLearner (6a), setting up Week 13 (XAI, SHAP, and CAPRE causal recourse). Session 11a showed how clone-censor-weight and LTMLE address grace-period time zero.
+
+\textbf{Step 8, interpretation and recourse preview}, written now so that it survives C2: the exposure is nursing documentation, not turning delivered; the positive crude differences are what confounding by indication predicts; nobody should read them as turning hurting patients, and nobody can read them as turning protecting patients either. The record audits the process, rather than the protection.
+
+\realcaveat
+
+\bibliographystyle{plainnat}
+\bibliography{lectures}
+
+\end{document}

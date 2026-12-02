@@ -1,0 +1,136 @@
+---
+title: "IMRAD Capstone Briefing Kit: [Your Study Title]"
+subtitle: "PBHLT 7115 · Causal Methods in Public Health"
+author: "[Your Name]"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 7.5, fig.height = 4.2)
+library(tidyverse)
+set.seed(12345)
+```
+
+<!-- ============================================================
+  HOW TO USE THIS STARTER KIT
+  1. Export your Checkpoints CP1-CP6 from https://navigator.tao-rwd.com.
+  2. Replace every bracketed placeholder [ ... ] with your study details.
+  3. Choose Option A (base-R / Credence simulation) OR Option B (empirical CSV / PopHIVE Parquet).
+  4. See anemia_demo.Rmd in this folder for a complete worked example.
+============================================================ -->
+
+# Introduction (Roadmap Steps 1–2)
+
+**Causal question (Step 1):** Among `[target population]`, how does `[intervention / exposure A = 1]` compared with `[comparator A = 0]` starting at `[time zero]` affect `[outcome Y]` over `[follow-up window]`?
+
+**Clinical or policy stakes:** `[Write 2 to 3 sentences explaining why answering this causal contrast matters and what confounding or design challenge motivates your study.]`
+
+---
+
+# Methods (Roadmap Steps 2–7)
+
+## Step 2 & Step 3: Data Provenance and Causal Model
+
+### Option A: Transparent Base-R Structural Causal Model (Zero Archived Dependencies)
+
+```{r scm-template, eval=FALSE}
+sim_my_study <- function(n, intervene_A = NULL) {
+  W1 <- rnorm(n, mean = 0, sd = 1)
+  W2 <- rbinom(n, size = 1, prob = 0.4)
+
+  if (is.null(intervene_A)) {
+    A <- rbinom(n, size = 1, prob = plogis(-0.5 + 0.6 * W1 + 0.8 * W2))
+  } else {
+    A <- rep(as.integer(intervene_A), n)
+  }
+
+  p_y <- plogis(-2.0 + 0.5 * W1 + 0.7 * W2 + 0.4 * A)
+  Y   <- rbinom(n, size = 1, prob = p_y)
+  tibble(W1 = W1, W2 = W2, A = A, Y = Y, p_y = p_y)
+}
+
+# Compute exact interventional oracle truth (label explicitly as simulated!)
+pop_1 <- sim_my_study(n = 500000, intervene_A = 1)
+pop_0 <- sim_my_study(n = 500000, intervene_A = 0)
+oracle_rd <- mean(pop_1$p_y) - mean(pop_0$p_y)
+
+# Draw observed sample
+dat <- sim_my_study(n = 2000) |> select(-p_y)
+```
+
+### Option B: Empirical Open Cohort or Live PopHIVE Stream
+
+```{r empirical-load, eval=FALSE}
+# Example: load Credence observed.csv, NHEFS, Cattaneo, or live PopHIVE Parquet
+# dat <- read_csv("observed.csv")
+```
+
+## Step 4: Identifiability Verdict and Adjustment Set
+
+- **Unit of analysis:** `[e.g., individual patient / stay-day trajectory / 50-state panel]`
+- **Adjustment set / conditioning structure:** $W = \{ \text{[list confounders]} \}$
+- **Primary causal-gap threat:** `[Name the sharpest unmeasured confounder, selection path, or spillover threat]`
+
+## Steps 5–7: Estimand, Primary Estimator, and Sensitivity Plan
+
+- **Statistical estimand $\psi(P_0)$:** `[Write functional, e.g., standardized risk difference or cohort ATT]`
+- **Primary estimator:** `[e.g., Stabilized IPTW, G-computation, TMLE, DML, LTMLE, LMTP, CAPRE, rdrobust, fixest::sunab]`
+- **Step 7 sensitivity check:** `[e.g., E-value, sensemakr partial R2, learner dispersion, negative-control outcome, Fisher permutation]`
+
+---
+
+# Results (Roadmap Step 8)
+
+## 1. Baseline Unadjusted Contrast
+
+```{r unadjusted, eval=FALSE}
+# crude_fit <- glm(Y ~ A, family = binomial(), data = dat)
+# summary(crude_fit)
+```
+
+## 2. Positivity / Balance / Pre-Trend Diagnostic
+
+```{r diagnostics, eval=FALSE}
+# Plot propensity score overlap, cobalt::love.plot(), or fixest::iplot() pre-trends
+```
+
+## 3. Primary Adjusted Estimate & Sensitivity Analysis
+
+```{r primary-estimator, eval=FALSE}
+# Fit your chosen estimator (TMLE, IPTW, G-comp, DML, LTMLE, LMTP, sunab, rdrobust)
+# Compute your Step 7 sensitivity metric (E-value, sensemakr, or placebo permutation)
+```
+
+## 4. Summary Comparison Table
+
+| Analysis / Estimator | Estimate | 95% CI | Diagnostic / Sensitivity Note |
+|---|---|---|---|
+| Unadjusted baseline | `[ ]` | `[ ]` | Before confounding adjustment |
+| `[Primary Estimator]` | `[ ]` | `[ ]` | `[Overlap / balance / pre-trends verified]` |
+| `[Triangulation / Sensitivity]` | `[ ]` | `[ ]` | `[E-value / sensemakr / placebo result]` |
+
+---
+
+# Discussion (Roadmap Step 8)
+
+## Strength-Matched Substantive Interpretation
+
+`[2 to 3 sentences interpreting the direction, magnitude, and precision of your estimate, matched honestly to your Step 4 identifiability verdict.]`
+
+## Causal-Gap Limitations and Alternative Design Contrast
+
+1. **`[Limitation 1: Unmeasured confounding / parallel trends]`**
+2. **`[Limitation 2: Positivity / measurement / recording sinks]`**
+3. **`[Alternative feasible design: How would SCCS, IV, RDD, LTMLE, or panel DDD triangulate this question?]`**
+
+---
+
+# References & Data Attribution
+
+- `[Cite dataset DOI / source and primary estimator references]`

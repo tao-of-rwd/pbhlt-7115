@@ -1,0 +1,90 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+\definecolor{modelgreen}{HTML}{008F5D}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={Session 6b Study Guide: Doubly Robust Estimation (AIPW and TMLE)}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[itemize]{topsep=3pt,itemsep=3pt,leftmargin=1.4em}
+\setlist[enumerate]{topsep=3pt,itemsep=3pt,leftmargin=1.5em}
+
+\title{\textbf{Study Guide: Session 6b}\\Doubly Robust Estimation: AIPW and Point-Treatment TMLE}
+\author{PBHLT 7115: Causal Methods in Public Health \quad|\quad Roadmap Steps 5 \& 6 (\texttt{M})}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{1. Motivation: Overcoming Single-Model Fragility}
+Inverse probability weighting (Session 4a) requires a consistent propensity score model $\hat{g}(W) = \hat{P}(A=1 \mid W)$, whereas G-computation (Session 6a) requires a consistent outcome regression $\hat{Q}(A,W) = \hat{E}[Y \mid A, W]$. \textbf{Doubly robust estimators} incorporate both nuisance models so that:
+\begin{enumerate}
+  \item The estimator is consistent for $\psi(P_0) = E_W[E(Y\mid A=1,W) - E(Y\mid A=0,W)]$ if \emph{either} $\hat{Q}(A,W)$ \emph{or} $\hat{g}(W)$ is consistently estimated.
+  \item When both nuisance models converge at rate $o_P(n^{-1/4})$ (achievable with machine learning ensembles), the product of their estimation errors vanishes faster than $n^{-1/2}$, yielding asymptotically normal $\sqrt{n}$-consistent inference at the \textbf{semiparametric efficiency bound}.
+\end{enumerate}
+
+\section*{2. Augmented Inverse Probability Weighting (AIPW)}
+The AIPW estimator augments the G-computation plug-in contrast with inverse-probability-weighted outcome residuals:
+\[
+  \hat{\psi}_{\text{AIPW}} = \underbrace{\frac{1}{n}\sum_{i=1}^{n}\bigl[\hat{Q}(1,W_i) - \hat{Q}(0,W_i)\bigr]}_{\text{Piece A: G-computation plug-in}}
+  + \underbrace{\frac{1}{n}\sum_{i=1}^{n}\left[\frac{A_i\bigl(Y_i - \hat{Q}(1,W_i)\bigr)}{\hat{g}(W_i)} - \frac{(1-A_i)\bigl(Y_i - \hat{Q}(0,W_i)\bigr)}{1 - \hat{g}(W_i)}\right]}_{\text{Piece B: Residual augmentation}}.
+\]
+\begin{itemize}
+  \item \textbf{If $\hat{Q}$ is consistent:} Conditional residuals satisfy $E[Y - Q_0(a,W) \mid A=a, W] = 0$, so Piece B converges in probability to $0$ regardless of $\hat{g}$, leaving the consistent G-computation estimate.
+  \item \textbf{If $\hat{g}$ is consistent:} Taking conditional expectations given $W$ shows $E[A/\hat{g}(W) \mid W] \to 1$, so the $\hat{Q}(1,W)$ and $\hat{Q}(0,W)$ terms cancel between Pieces A and B, recovering consistent IPW while reducing variance.
+  \item \textbf{Caveat:} Because Piece B adds weighted residuals outside the outcome link function, extreme weights can push AIPW counterfactual mean estimates outside $[0,1]$ for binary outcomes.
+\end{itemize}
+
+\section*{3. Point-Treatment TMLE Step by Step}
+Targeted Minimum Loss-Based Estimation (van der Laan \& Rubin, 2006) solves the same efficient influence function (EIF) equation \emph{inside} a valid substitution model:
+\begin{enumerate}
+  \item \textbf{Initial Nuisance Fits:} Fit $\hat{Q}^0(A,W)$ and $\hat{g}(W)$ (e.g., via \texttt{SuperLearner}; bound $\hat{g}$ away from $0$ and $1$, such as $[0.01, 0.99]$). For continuous $Y \in [a, b]$, scale $Y^* = (Y - a)/(b - a) \in (0,1)$ during logistic fluctuation and rescale at the end.
+  \item \textbf{Clever Covariate:} Compute
+  \[
+    H(A_i, W_i) = \frac{A_i}{\hat{g}(W_i)} - \frac{1 - A_i}{1 - \hat{g}(W_i)}, \qquad H(1, W_i) = \frac{1}{\hat{g}(W_i)}, \qquad H(0, W_i) = -\frac{1}{1 - \hat{g}(W_i)}.
+  \]
+  \item \textbf{Logistic Fluctuation:} Estimate the scalar fluctuation parameter $\hat{\varepsilon}$ via no-intercept logistic regression with frozen offset $\operatorname{logit}(\hat{Q}^0(A_i, W_i))$:
+  \[
+    \operatorname{logit}\bigl(Q_\varepsilon(A_i, W_i)\bigr) = \operatorname{logit}\bigl(\hat{Q}^0(A_i, W_i)\bigr) + \varepsilon \, H(A_i, W_i).
+  \]
+  Its score equation enforces $\frac{1}{n}\sum_{i=1}^n H(A_i,W_i)\bigl(Y_i - \hat{Q}^*(A_i,W_i)\bigr) = 0$.
+  \item \textbf{Targeted Plug-In Update:} Compute $\hat{Q}^*(a, W_i) = \operatorname{expit}\bigl(\operatorname{logit}(\hat{Q}^0(a, W_i)) + \hat{\varepsilon} H(a, W_i)\bigr)$ for $a \in \{0, 1\}$, then average:
+  \[
+    \hat{\psi}_{\text{TMLE}} = \frac{1}{n}\sum_{i=1}^{n}\bigl[\hat{Q}^*(1, W_i) - \hat{Q}^*(0, W_i)\bigr].
+  \]
+  \item \textbf{Influence-Function Inference:} Evaluate each unit's empirical influence curve
+  \[
+    \text{IF}_i = H(A_i, W_i)\bigl(Y_i - \hat{Q}^*(A_i, W_i)\bigr) + \hat{Q}^*(1, W_i) - \hat{Q}^*(0, W_i) - \hat{\psi}_{\text{TMLE}},
+  \]
+  giving $\widehat{\text{SE}} = \sqrt{\widehat{\operatorname{Var}}(\text{IF}_i) / n}$ and 95\% Wald CI $\hat{\psi}_{\text{TMLE}} \pm 1.96\,\widehat{\text{SE}}$.
+\end{enumerate}
+
+\section*{4. Base-R SCM Stress Testing and Credence Benchmarks}
+Rather than relying on CRAN-archived \texttt{simcausal}, \texttt{code/session\_06b\_tmle\_lab.Rmd} pairs two reproducible verification layers:
+\begin{itemize}
+  \item \textbf{4-Way Double-Robustness Stress Test (Base-R SCM):} Generates nonlinear confounding in both $g_0(W)$ and $Q_0(A,W)$ with known oracle truth, confirming empirically that IPW fails when $g$ is misspecified, G-computation fails when $Q$ is misspecified, and both AIPW and TMLE succeed whenever at least one nuisance model is accurately specified.
+  \item \textbf{Credence Semi-Synthetic Cohort (\href{https://github.com/andystats/causally-credible}{github.com/andystats/causally-credible}):} Loads \texttt{credence\_\allowbreak pneumonia\_\allowbreak measured\_\allowbreak only\_\allowbreak observed.csv} and \texttt{credence\_\allowbreak pneumonia\_\allowbreak observed.csv} from \texttt{course/shared-sim/data/}, fits Naive, IPW, G-computation, AIPW, manual TMLE, and \texttt{tmle::tmle()} outcome-blind, and then unseals \texttt{oracle\_truth.csv} to evaluate bias and 95\% CI coverage.
+\end{itemize}
+
+\textbf{Remember Step 4 Identifiability:} Double robustness protects against \emph{statistical functional-form misspecification} of $Q$ or $g$ given measured $W$; if an unmeasured confounder $U$ violates conditional exchangeability ($Y^a \not\!\perp\!\!\!\perp A \mid W$), every backdoor estimator shares that structural causal gap.
+
+\end{document}

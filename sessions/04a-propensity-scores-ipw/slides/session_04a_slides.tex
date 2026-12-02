@@ -1,0 +1,1048 @@
+% Session 4a: Introduction to Estimation - IPW and the Propensity Score
+% Causal Methods in Public Health - HANDOUT VERSION
+\documentclass[aspectratio=169]{beamer}
+\usepackage{pgfpages}
+
+% Theme and packages
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,arrows,decorations.pathreplacing,fit}
+
+\title[Estimation \& IPW]{Causal Methods in Public Health}
+\subtitle{Session 4a: Introduction to Estimation: IPW and the Propensity Score}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 4, Session 4a}
+
+\definecolor{accent}{HTML}{4A9EFF}
+\definecolor{warning}{HTML}{E74C3C}
+\definecolor{success}{HTML}{27AE60}
+\definecolor{utah}{HTML}{CC0000}
+\definecolor{purple}{HTML}{9B59B6}
+\definecolor{teal}{HTML}{1ABC9C}
+\definecolor{orange}{HTML}{E67E22}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\begin{document}
+
+% ========================================
+% TITLE SLIDE
+% ========================================
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.08\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ========================================
+% KEY MESSAGE
+% ========================================
+\begin{frame}{Today's Key Message}
+  \centering
+  \vfill
+  {\Large
+  ``Estimation is where confounding adjustment\\[0.3em]
+  actually happens.''}
+  \vfill
+
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{We've learned:}\\[0.3em]
+      \textit{What} to adjust for\\
+      (DAGs, d-separation, Roadmap)
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      $\Rightarrow$
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{Now we learn:}\\[0.3em]
+      \textit{How} to adjust\\
+      (IPW, propensity scores)
+    \end{column}
+  \end{columns}
+  \vfill
+\end{frame}
+
+% ========================================
+% PART 1: FROM IDENTIFICATION TO ESTIMATION
+% ========================================
+\section{Part 1: From Identification to Estimation}
+
+% ----------------------------------------
+\begin{frame}{Where We've Been}
+  \textbf{The journey so far:}
+
+  \begin{itemize}
+    \item \textbf{Week 1:} ``The causes are not in the data'' (we need assumptions)
+    \item \textbf{Week 2:} DAGs, d-separation, simulation (understanding causal structure)
+    \item \textbf{Week 3:} The Causal Roadmap (a checklist for rigorous inference)
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Key skill acquired:} Given a DAG, identify a sufficient adjustment set\\
+      to block backdoor paths and achieve conditional exchangeability.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The 8-Step Causal Roadmap: Where Are We?}
+  \centering
+  \begin{tikzpicture}[
+    rmstep/.style={draw, rounded corners, minimum width=2.2cm, minimum height=0.68cm, align=center, font=\footnotesize},
+    arrow/.style={->, thick, >=stealth}
+  ]
+    \node[rmstep, fill=gray!25] (s1) at (0,2.3) {1. Question (\texttt{Q})};
+    \node[rmstep, fill=gray!25] (s2) at (2.8,2.3) {2. Model (\texttt{Q})};
+    \node[rmstep, fill=gray!25] (s3) at (5.6,2.3) {3. Data (\texttt{D})};
+    \node[rmstep, fill=orange!20] (s4) at (8.4,2.3) {4. Identify (\texttt{D})};
+
+    \node[rmstep, fill=gray!25] (s5) at (0,0.5) {5. Estimand (\texttt{M})};
+    \node[rmstep, fill=orange!40, line width=1.4pt] (s6) at (2.8,0.5) {\textbf{6. Estimator (\texttt{M})}};
+    \node[rmstep, fill=accent!15] (s7) at (5.6,0.5) {7. Sensitivity (\texttt{M})};
+    \node[rmstep, fill=accent!15] (s8) at (8.4,0.5) {8. Synthesis};
+
+    \draw[arrow, gray] (s1) -- (s2);
+    \draw[arrow, gray] (s2) -- (s3);
+    \draw[arrow, gray] (s3) -- (s4);
+    \draw[arrow, gray] (s4.south) -- ++(0,-0.45) -| (s5.north);
+    \draw[arrow, gray] (s5) -- (s6);
+    \draw[arrow, gray] (s6) -- (s7);
+    \draw[arrow, gray] (s7) -- (s8);
+
+    \node[draw=orange, thick, rounded corners, fit=(s6), inner sep=3pt] {};
+    \node[font=\footnotesize, text=orange, align=center] at (2.8,-0.45) {\textbf{TODAY}};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \fcolorbox{orange}{orange!10}{%
+    \parbox{0.84\textwidth}{%
+      \centering
+      \small
+      \textbf{Step 6: Choose and implement an estimator} (paired with Step 4 positivity checks)\\
+      Today: Inverse Probability Weighting (IPW) at \url{https://navigator.tao-rwd.com}
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Identification-Estimation Gap}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Identification \& Estimand (Steps 1--5)}
+      \begin{itemize}
+        \item What's the causal question?
+        \item What assumptions do we need?
+        \item Can we express the causal effect\\in terms of observed data?
+      \end{itemize}
+
+      \vspace{0.5em}
+      \centering
+      {\small \textit{``Can we, in principle, answer\\the question?''}}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Estimation (Step 6)}
+      \begin{itemize}
+        \item \textit{How} do we compute the answer?
+        \item What algorithm/method?
+        \item IPW, G-computation, TMLE, \ldots
+      \end{itemize}
+
+      \vspace{0.5em}
+      \centering
+      {\small \textit{``How do we actually\\compute the answer?''}}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Critical:} Identification comes first. If the effect isn't identifiable,\\
+      no estimator can save you.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Preview: Estimation Methods}
+  \centering
+  \textbf{Three main approaches to causal effect estimation}
+
+  \vspace{1em}
+  \begin{tikzpicture}[
+    method/.style={draw, rounded corners, minimum width=3cm, minimum height=1.8cm, align=center}
+  ]
+    \node[method, fill=orange!25] (ipw) at (0,0) {
+      \textbf{IPW}\\[0.2em]
+      {\footnotesize Inverse Probability}\\
+      {\footnotesize Weighting}\\[0.3em]
+      {\scriptsize Model treatment}
+    };
+
+    \node[method, fill=accent!15] (gcomp) at (4.5,0) {
+      \textbf{G-computation}\\[0.2em]
+      {\footnotesize Outcome}\\
+      {\footnotesize Regression}\\[0.3em]
+      {\scriptsize Model outcome}
+    };
+
+    \node[method, fill=purple!15] (tmle) at (9,0) {
+      \textbf{TMLE}\\[0.2em]
+      {\footnotesize Targeted}\\
+      {\footnotesize Learning}\\[0.3em]
+      {\scriptsize Model both}
+    };
+
+    % Today marker
+    \node[draw=orange, thick, rounded corners, fit=(ipw), inner sep=3pt] {};
+    \node[font=\footnotesize, text=orange] at (0,-1.5) {\textbf{Today}};
+    \node[font=\footnotesize, text=gray] at (4.5,-1.5) {Later};
+    \node[font=\footnotesize, text=gray] at (9,-1.5) {Later};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  {\small \textit{Also coming later: \textbf{Propensity Score Matching} (a different use of the propensity score)}}
+\end{frame}
+
+% ========================================
+% PART 2: THE PROPENSITY SCORE
+% ========================================
+\section{Part 2: The Propensity Score}
+
+% ----------------------------------------
+\begin{frame}{What is the Propensity Score?}
+  \centering
+  \vspace{0.5em}
+
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.7\textwidth}{%
+      \centering
+      \Large
+      $e(L) = P(A = 1 \mid L)$
+    }%
+  }
+
+  \vspace{1em}
+  \textbf{The propensity score is the probability of receiving treatment,\\given the covariates.}
+
+  \vspace{1em}
+  \begin{itemize}
+    \item For each person: ``How likely were they to be treated, given their characteristics?''
+    \item High $e(L)$: Very likely to be treated
+    \item Low $e(L)$: Unlikely to be treated
+  \end{itemize}
+
+  \vspace{0.5em}
+  \small
+  \textit{Rosenbaum \& Rubin (1983): ``The central role of the propensity score in observational studies for causal effects''}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why Model Treatment Instead of Outcome?}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Traditional approach:}\\[0.3em]
+      Model the outcome
+
+      \vspace{0.5em}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=gray!20] (L) at (1.5,1.2) {L};
+        \node[draw, circle, fill=accent!20] (A) at (0,0) {A};
+        \node[draw, circle, fill=warning!20, line width=1.5pt] (Y) at (3,0) {Y};
+        \draw[->, thick] (L) -- (A);
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick] (A) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\small $E[Y \mid A, L]$}\\
+      {\footnotesize Adjust for L in outcome model}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Propensity score approach:}\\[0.3em]
+      Model the treatment
+
+      \vspace{0.5em}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=gray!20] (L) at (1.5,1.2) {L};
+        \node[draw, circle, fill=accent!20, line width=1.5pt] (A) at (0,0) {A};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {Y};
+        \draw[->, thick] (L) -- (A);
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick] (A) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\small $P(A \mid L)$}\\
+      {\footnotesize Model how treatment was assigned}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Key insight:} The propensity score captures the ``treatment mechanism'':\\
+      how confounders influenced who got treated.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Propensity Score as a Balancing Score}
+  \centering
+  \textbf{Remarkable property:}
+
+  \vspace{0.5em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      Within strata of the propensity score,\\
+      treatment is \textbf{independent} of covariates L.\\[0.3em]
+      $A \perp L \mid e(L)$
+    }%
+  }
+
+  \vspace{1em}
+  \begin{itemize}
+    \item Among people with the same propensity score (e.g., $e(L) = 0.3$)...
+    \item ...treated and untreated groups have similar covariate distributions
+    \item The propensity score is a \textbf{balancing score}
+  \end{itemize}
+
+  \vspace{0.5em}
+  {\small \textit{This is what allows us to use a single number $e(L)$ instead of all of L.}}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Estimating the Propensity Score}
+  \textbf{In practice:} Fit a model for treatment given confounders
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \textbf{Logistic regression:}
+      \begin{align*}
+        \text{logit}(P(A=1 \mid L)) &= \beta_0 + \beta_1 L_1 + \beta_2 L_2 + \ldots
+      \end{align*}
+
+      \vspace{0.3em}
+      \texttt{\small ps <- glm(A \textasciitilde{} L1 + L2,}\\
+      \texttt{\small \ \ \ \ \ \ \ \ \ \ family = "binomial")}\\
+      \texttt{\small e\_L <- predict(ps, type="response")}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \textbf{Or machine learning:}
+      \begin{itemize}
+        \item Random forests
+        \item Gradient boosting
+        \item SuperLearner ensemble
+      \end{itemize}
+
+      \vspace{0.3em}
+      {\small \textit{We'll see SuperLearner later today}}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.95\textwidth}{%
+      \centering
+      \small
+      \textbf{Important:} Include all confounders in the propensity score model.\\
+      The propensity score only balances what you put in.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Visualizing Propensity Scores}
+  \centering
+  \textbf{Check overlap between treated and untreated}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}[scale=0.9]
+    % Axes
+    \draw[->] (0,0) -- (8,0) node[right] {\small $e(L)$};
+    \draw[->] (0,0) -- (0,3.5) node[above] {\small Density};
+
+    % X-axis labels
+    \node at (0,-0.3) {\tiny 0};
+    \node at (4,-0.3) {\tiny 0.5};
+    \node at (8,-0.3) {\tiny 1};
+
+    % Untreated distribution (left-shifted) - simplified bell curve
+    \draw[thick, accent, fill=accent!20, opacity=0.7]
+      (0.5,0) .. controls (1,0.5) and (1.5,2.5) .. (2,2.5)
+      .. controls (2.5,2.5) and (3.5,0.5) .. (4.5,0) -- cycle;
+
+    % Treated distribution (right-shifted) - simplified bell curve
+    \draw[thick, orange, fill=orange!20, opacity=0.7]
+      (3.5,0) .. controls (4.5,0.5) and (5,2.5) .. (5.5,2.5)
+      .. controls (6,2.5) and (6.5,0.5) .. (7.5,0) -- cycle;
+
+    % Legend
+    \node[accent] at (2,3.2) {\small Untreated (A=0)};
+    \node[orange] at (6,3.2) {\small Treated (A=1)};
+
+    % Overlap region
+    \draw[<->, thick, success] (3.7,0.3) -- (4.3,0.3);
+    \node[success, font=\footnotesize] at (4,-0.6) {Overlap};
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  \begin{itemize}
+    \item \textbf{Good:} Substantial overlap: both groups have similar propensity scores
+    \item \textbf{Bad:} No overlap at extremes (positivity violation)
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% PART 3: INVERSE PROBABILITY WEIGHTING
+% ========================================
+\section{Part 3: Inverse Probability Weighting}
+
+% ----------------------------------------
+\begin{frame}{The Core Idea of IPW}
+  \begin{columns}[c]
+    \begin{column}{0.72\textwidth}
+      \centering
+      \vfill
+      {\Large
+      IPW \textbf{reweights} the sample to create a\\[0.3em]
+      \textbf{pseudo-population} where treatment\\[0.3em]
+      is independent of confounders.}
+      \vfill
+
+      \fcolorbox{success}{success!10}{%
+        \parbox{0.95\textwidth}{%
+          \centering
+          In the pseudo-population, it's \textit{as if} treatment were randomized.\\[0.3em]
+          The crude association = the causal effect.
+        }%
+      }
+      \vfill
+    \end{column}
+    \begin{column}{0.25\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{images/balancing_robot.jpeg}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{A Motivating Example: Unequal Sampling}
+  \centering
+  \textbf{Imagine three cities with different population sizes}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}
+    % City boxes
+    \node[draw, rounded corners, fill=accent!20, minimum width=1.5cm, minimum height=1.5cm] (c1) at (0,0) {};
+    \node[draw, rounded corners, fill=accent!20, minimum width=2.2cm, minimum height=2.2cm] (c2) at (3.5,0) {};
+    \node[draw, rounded corners, fill=accent!20, minimum width=3cm, minimum height=3cm] (c3) at (7.5,0) {};
+
+    % Labels
+    \node at (0,-1.3) {\small $n_1 = 30$};
+    \node at (3.5,-1.6) {\small $n_2 = 90$};
+    \node at (7.5,-2) {\small $n_3 = 160$};
+
+    \node at (0,0) {\small City A};
+    \node at (3.5,0) {\small City B};
+    \node at (7.5,0) {\small City C};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item If we sample equally from each city (10 people each)...
+    \item ...we \textbf{overrepresent} small cities and \textbf{underrepresent} large ones
+    \item The sample mean $\neq$ the population mean
+  \end{itemize}
+
+  \vspace{0.3em}
+  \textbf{Solution:} Weight each city by its population proportion
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Worked Example: The Setup}
+  \vspace{-0.5em}
+  \centering
+  \includegraphics[height=0.68\textheight]{images/weighted_avg_setup.png}
+
+  \vspace{-0.3em}
+  {\small Three cities with different sizes and different mean incomes.\\
+  True population mean: $\bar{X}_t = 17.5$}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Worked Example: Unweighted Average (Biased)}
+  \vspace{-0.5em}
+  \centering
+  \includegraphics[height=0.68\textheight]{images/weighted_avg_unweighted.png}
+
+  \vspace{-0.3em}
+  {\small Equal samples ($n_s = 10$) from each city $\Rightarrow$ unweighted mean = \textbf{14.6}\\
+  This overweights small cities!}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Worked Example: Weighted Average (Corrected)}
+  \vspace{-0.5em}
+  \centering
+  \includegraphics[height=0.68\textheight]{images/weighted_avg_weighted.png}
+
+  \vspace{-0.3em}
+  {\small Weight by population proportion: $w_1 = 30/280$, $w_2 = 90/280$, $w_3 = 160/280$\\
+  Weighted mean = \textbf{16.9} (closer to truth!)}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Worked Example: Consistency}
+  \vspace{-0.5em}
+  \centering
+  \includegraphics[height=0.65\textheight]{images/weighted_avg_consistent.png}
+
+  \vspace{-0.3em}
+  {\small With larger samples, weighted estimate $\to$ true population mean.\\
+  \textbf{Weighting corrects for unequal sampling probabilities.}}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{IPW: The Same Idea for Confounding}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \textbf{The problem:}\\[0.3em]
+      Treatment isn't random.\\
+      Confounders affect who gets treated.
+
+      \vspace{0.5em}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=gray!20] (L) at (1.5,1.2) {L};
+        \node[draw, circle, fill=accent!20] (A) at (0,0) {A};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {Y};
+        \draw[->, thick, red] (L) -- (A) node[midway, left, font=\tiny] {bias};
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick] (A) -- (Y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{The solution:}\\[0.3em]
+      Reweight so that, in the pseudo-population, L doesn't predict A.
+
+      \vspace{0.5em}
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=gray!20] (L) at (1.5,1.2) {L};
+        \node[draw, circle, fill=accent!20] (A) at (0,0) {A};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {Y};
+        \draw[->, thick, gray, dashed] (L) -- (A) node[midway, left, font=\tiny, text=success] {broken};
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick] (A) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\small \textit{IPW ``breaks'' the L$\to$A arrow}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The IP Weight Formula}
+  \centering
+  \textbf{Weight each person by the inverse probability of their own treatment}
+
+  \vspace{1em}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \fcolorbox{accent}{accent!10}{%
+        \parbox{0.9\textwidth}{%
+          \centering
+          \textbf{If treated} $(A_i = 1)$:\\[0.5em]
+          $\displaystyle w_i = \frac{1}{P(A=1 \mid L_i)} = \frac{1}{e(L_i)}$
+        }%
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \fcolorbox{orange}{orange!10}{%
+        \parbox{0.9\textwidth}{%
+          \centering
+          \textbf{If untreated} $(A_i = 0)$:\\[0.5em]
+          $\displaystyle w_i = \frac{1}{P(A=0 \mid L_i)} = \frac{1}{1 - e(L_i)}$
+        }%
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \textbf{Intuition:}
+  \begin{itemize}
+    \item Someone unlikely to be treated, but was treated? $\Rightarrow$ High weight
+    \item Someone likely to be treated, and was treated? $\Rightarrow$ Low weight
+  \end{itemize}
+
+  \vspace{0.5em}
+  {\small Each person represents $w_i$ ``copies'' of themselves in the pseudo-population.}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{IPW: A Concrete Example}
+  \small
+  \textbf{Example:} Person with $L$ such that $P(A=1 \mid L) = 0.25$
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{If this person was treated:}
+      \begin{itemize}
+        \item Only 25\% chance of treatment
+        \item But they \textit{were} treated
+        \item Weight: $w = 1/0.25 = 4$
+        \item They represent 4 people
+      \end{itemize}
+
+      \vspace{0.3em}
+      {\footnotesize \textit{``Upweight the surprising cases''}}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{If this person was untreated:}
+      \begin{itemize}
+        \item 75\% chance of no treatment
+        \item And they weren't treated
+        \item Weight: $w = 1/0.75 = 1.33$
+        \item They represent 1.33 people
+      \end{itemize}
+
+      \vspace{0.3em}
+      {\footnotesize \textit{``Downweight the expected cases''}}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \centering
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \small
+      \textbf{Result:} In the weighted pseudo-population, treatment is balanced\\
+      across levels of L, as if it had been randomized.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why Does IPW Work?}
+  \centering
+  \textbf{The factorization of the joint distribution}
+
+  \vspace{0.5em}
+  If the data $\{L, A, Y\}$ follow a DAG: \quad
+  \begin{tikzpicture}[baseline=-0.5ex, scale=0.6]
+    \node[draw, circle, fill=gray!20, inner sep=2pt, font=\small] (L) at (1.5,1) {L};
+    \node[draw, circle, fill=accent!20, inner sep=2pt, font=\small] (A) at (0,0) {A};
+    \node[draw, circle, fill=warning!20, inner sep=2pt, font=\small] (Y) at (3,0) {Y};
+    \draw[->, thick] (L) -- (A);
+    \draw[->, thick] (L) -- (Y);
+    \draw[->, thick] (A) -- (Y);
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  Then: \quad $f(L, A, Y) = \underbrace{f(L)}_{\text{covariates}} \cdot \underbrace{f(A \mid L)}_{\text{treatment}} \cdot \underbrace{f(Y \mid A)}_{\text{outcome}}$
+
+  \vspace{1em}
+  \begin{itemize}
+    \item $f(A \mid L)$ is the \textbf{treatment mechanism}: how confounders affect treatment
+    \item IPW reweights by $1/f(A \mid L)$, effectively ``removing'' this term
+    \item In the pseudo-population: $f^*(A) \perp L$
+  \end{itemize}
+
+  \vspace{0.5em}
+  {\small \textit{We're not changing the data; we're changing how much each observation counts.}}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{IPW and Standardization: Two Routes, Same Destination}
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw, rounded corners, fill=gray!10, minimum width=2.5cm, minimum height=1cm, align=center},
+    arrow/.style={->, thick, >=stealth}
+  ]
+    \node[box, fill=warning!20] (goal) at (4.5,2.5) {\textbf{Causal Effect}\\$E[Y^{a=1}] - E[Y^{a=0}]$};
+
+    \node[box, fill=accent!20] (ipw) at (1.5,0) {\textbf{IPW}\\{\footnotesize Reweight to}\\{\footnotesize pseudo-population}};
+
+    \node[box, fill=success!20] (std) at (7.5,0) {\textbf{Standardization}\\{\footnotesize Average over}\\{\footnotesize covariate distribution}};
+
+    \draw[arrow] (ipw) -- (goal);
+    \draw[arrow] (std) -- (goal);
+
+    \node[font=\footnotesize, align=center] at (1.5,-1.3) {Model treatment:\\$P(A \mid L)$};
+    \node[font=\footnotesize, align=center] at (7.5,-1.3) {Model outcome:\\$E[Y \mid A, L]$};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Same estimand, different models.}\\
+      IPW models treatment; standardization models outcome.\\
+      Both estimate $E[Y^a]$ under the same identification assumptions.
+    }%
+  }
+\end{frame}
+
+% ========================================
+% PART 4: IPW IN PRACTICE
+% ========================================
+\section{Part 4: IPW in Practice}
+
+% ----------------------------------------
+\begin{frame}{The 3-Step IPW Process}
+  \centering
+  \small
+
+  \begin{tabular}{ccccc}
+    \fcolorbox{accent}{accent!15}{\parbox{2.5cm}{\centering\textbf{Step 1}\\ Fit treatment model\\ $P(A \mid L)$}}
+    & $\longrightarrow$ &
+    \fcolorbox{accent}{accent!15}{\parbox{3.8cm}{\centering\textbf{Step 2}\\ Calculate IP weights\\ $w = 1/P(\text{own } A \mid L)$}}
+    & $\longrightarrow$ &
+    \fcolorbox{accent}{accent!15}{\parbox{2.5cm}{\centering\textbf{Step 3}\\ Fit weighted\\ outcome model}}
+  \end{tabular}
+
+  \vspace{1.5em}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \centering
+      \texttt{\small glm(A \textasciitilde{} L)}\\[0.3em]
+      {\footnotesize Get propensity scores}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \texttt{\small w = ifelse(A==1,}\\
+      \texttt{\small 1/ps, 1/(1-ps))}\\[0.3em]
+      {\footnotesize Create weights}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \texttt{\small glm(Y \textasciitilde{} A,}\\
+      \texttt{\small weights = w)}\\[0.3em]
+      {\footnotesize Estimate effect}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{Example: Smoking and Birthweight}
+  \small
+  \textbf{Research question:} Does maternal smoking during pregnancy cause low birthweight?
+
+  \vspace{0.3em}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \textbf{Cattaneo dataset:}
+      \begin{itemize}
+        \item $A$: Maternal smoking (yes/no)
+        \item $Y$: Low birthweight (yes/no)
+        \item $L$: Mother's age, education, marital status, prenatal care, first baby
+      \end{itemize}
+
+      \vspace{0.3em}
+      \textbf{DAG:}\\
+      \centering
+      \begin{tikzpicture}[scale=0.7]
+        \node[draw, circle, fill=gray!20, inner sep=2pt] (L) at (1.5,1) {\tiny L};
+        \node[draw, circle, fill=accent!20, inner sep=2pt] (A) at (0,0) {\tiny Smoke};
+        \node[draw, circle, fill=warning!20, inner sep=2pt] (Y) at (3,0) {\tiny LBW};
+        \draw[->, thick] (L) -- (A);
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick] (A) -- (Y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \textbf{Confounders:}
+      \begin{itemize}
+        \item Age affects smoking \& birthweight
+        \item Education affects both
+        \item Prenatal care affects both
+        \item etc.
+      \end{itemize}
+
+      \vspace{0.3em}
+      {\footnotesize \textit{We need to adjust for L}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{R Code: Step 0: Crude Analysis}
+  \small
+  \textbf{First, the unadjusted (confounded) estimate:}
+
+  \vspace{0.5em}
+  \texttt{crude <- glm(lbweight \textasciitilde{} mbsmoke,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ family = "binomial",}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ data = data)}\\[0.3em]
+  \texttt{exp(coef(crude)["mbsmoke"])}
+
+  \vspace{0.5em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.6\textwidth}{%
+      \centering
+      \textbf{Crude OR: 2.40}\\[0.2em]
+      {\small But this is confounded!}
+    }%
+  }
+
+  \vspace{0.5em}
+  {\small Smokers differ from non-smokers in ways that also affect birthweight.\\
+  We can't interpret this as causal.}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{R Code: Step 1: Treatment Model}
+  \small
+  \textbf{Fit logistic regression for treatment (smoking) given confounders:}
+
+  \vspace{0.5em}
+  \texttt{ps\_model <- glm(mbsmoke \textasciitilde{} mage + medu + fbaby +}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ mmarried + prenatal1,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ family = "binomial",}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ data = data)}\\[0.5em]
+  \texttt{\# Save propensity scores}\\
+  \texttt{data\$ps <- predict(ps\_model, type = "response")}
+
+  \vspace{0.5em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \small
+      \texttt{data\$ps} now contains $\hat{e}(L_i) = \hat{P}(A=1 \mid L_i)$ for each person
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{R Code: Step 2: Calculate Weights}
+  \small
+  \textbf{Create IP weights from propensity scores:}
+
+  \vspace{0.5em}
+  \texttt{data\$ipw <- ifelse(data\$mbsmoke == 1,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ 1 / data\$ps,\ \ \ \ \ \ \ \ \# If treated}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ 1 / (1 - data\$ps))\ \# If untreated}
+
+  \vspace{1em}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Treated person:}\\
+      $ps = 0.25 \Rightarrow w = 4$
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Untreated person:}\\
+      $ps = 0.25 \Rightarrow w = 1.33$
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  {\footnotesize \textit{Check:} \texttt{summary(data\$ipw)}: are there extreme weights?}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[fragile]{R Code: Step 3: Weighted Outcome Model}
+  \small
+  \textbf{Fit outcome model with IP weights:}
+
+  \vspace{0.5em}
+  \texttt{ipw\_model <- glm(lbweight \textasciitilde{} mbsmoke,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ family = "binomial",}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ data = data,}\\
+  \texttt{\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ weights = ipw)}\\[0.5em]
+  \texttt{exp(coef(ipw\_model)["mbsmoke"])}
+
+  \vspace{0.5em}
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.6\textwidth}{%
+      \centering
+      \textbf{IPW-adjusted OR: 2.03}\\[0.2em]
+      {\small Causal estimate (given assumptions)}
+    }%
+  }
+
+  \vspace{0.5em}
+  \textbf{Compare:}\\
+  \begin{tabular}{ll}
+    Crude OR: & 2.40 (confounded) \\
+    IPW OR: & 2.03 (adjusted)
+  \end{tabular}
+
+  \vspace{0.3em}
+  {\small Confounding biased the crude estimate \textit{away} from the null.}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Bonus: SuperLearner for Propensity Scores}
+  \small
+  \textbf{Why limit ourselves to logistic regression?}
+
+  \vspace{0.3em}
+  \begin{itemize}
+    \item Logistic regression assumes a specific functional form
+    \item Machine learning can capture complex relationships
+    \item \textbf{SuperLearner:} Ensemble of multiple algorithms
+  \end{itemize}
+
+  \vspace{0.5em}
+  \texttt{\small library(SuperLearner)}\\
+  \texttt{\small sl\_libs <- c("SL.glmnet", "SL.ranger", "SL.xgboost")}\\
+  \texttt{\small ps\_sl <- SuperLearner(Y = A, X = L,}\\
+  \texttt{\small \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ family = binomial(),}\\
+  \texttt{\small \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ SL.library = sl\_libs)}\\
+  \texttt{\small data\$ps\_sl <- predict(ps\_sl)\$pred}
+
+  \vspace{0.5em}
+  {\footnotesize \textit{van der Laan, Polley \& Hubbard (2007). ``Super Learner''}}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Common Pitfalls}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{1. Positivity violations}
+      \begin{itemize}
+        \item Some covariate combinations have $P(A=1 \mid L) \approx 0$ or $\approx 1$
+        \item Leads to extreme weights
+        \item Check: \texttt{summary(weights)}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{2. Model misspecification}
+      \begin{itemize}
+        \item Wrong functional form
+        \item Missing confounders
+        \item Remedy: flexible models,\\sensitivity analysis
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Practical tip:} If weights are very large (e.g., $>$ 20),\\
+      consider weight truncation or stabilized weights (covered later).
+    }%
+  }
+\end{frame}
+
+% ========================================
+% WRAP UP
+% ========================================
+\section{Wrap Up}
+
+% ----------------------------------------
+\begin{frame}{Today's Key Takeaways}
+  \begin{enumerate}
+    \item \textbf{Estimation is Step 6 of the 8-Step Causal Roadmap}\\
+    {\small We've moved from ``what to adjust for'' to ``how to adjust''}
+
+    \vspace{0.3em}
+    \item \textbf{The propensity score captures the treatment mechanism}\\
+    {\small $e(L) = P(A=1 \mid L)$: probability of treatment given confounders}
+
+    \vspace{0.3em}
+    \item \textbf{IPW creates a pseudo-population without confounding}\\
+    {\small Reweight by $1/P(\text{own treatment} \mid L)$ to ``break'' the L$\to$A arrow}
+
+    \vspace{0.3em}
+    \item \textbf{The 3-step process:} Treatment model $\to$ Weights $\to$ Weighted outcome
+
+    \vspace{0.3em}
+    \item \textbf{IPW and standardization estimate the same thing}\\
+    {\small Different routes to the same causal estimand}
+  \end{enumerate}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Preview: Session 4b}
+  \textbf{Coming up:}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{Balance diagnostics}\\
+    {\small How do we know IPW worked? Checking covariate balance.}
+
+    \vspace{0.3em}
+    \item \textbf{Stabilized weights}\\
+    {\small Reducing variance from extreme weights}
+
+    \vspace{0.3em}
+    \item \textbf{More hands-on practice}\\
+    {\small Full workflow from data to interpretation}
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Readings}
+  \textbf{Required:}
+  \begin{itemize}
+    \item Hern\'an \& Robins, \textit{Causal Inference: What If}, Chapters 12--13
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{Optional:}
+  \begin{itemize}
+    \item Cole \& Hern\'an (2008). Constructing inverse probability weights for marginal structural models. \textit{Am J Epidemiol}.
+    \item Austin (2011). An introduction to propensity score methods. \textit{Multivariate Behav Res}.
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% FINAL SLIDE
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions?}
+  \vfill
+  \small
+  Next: Session 4b: Balance Diagnostics \& More Estimation
+\end{frame}
+
+\end{document}

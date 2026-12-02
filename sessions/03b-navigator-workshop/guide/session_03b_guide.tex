@@ -1,0 +1,144 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+
+\definecolor{qdmq}{HTML}{950606}
+\definecolor{qdmd}{HTML}{0891B2}
+\definecolor{qdmm}{HTML}{008F5D}
+\definecolor{accent}{HTML}{E07020}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{PBHLT 7115 $\cdot$ Session 03b: Causal Navigator Workshop (\texttt{CP1})}
+\rhead{Spring 2027}
+\cfoot{\thepage}
+
+\newtcolorbox{auditbox}[1]{
+  colback=orange!5!white,
+  colframe=accent,
+  fonttitle=\bfseries,
+  title=#1
+}
+
+\title{\textbf{Session 03b Student Guide \& Checkpoint 1 Workbook}\\[0.35em]
+\large Live 8-Step Causal Navigator Case Study and Peer Protocol Critique}
+\author{PBHLT 7115: Causal Methods in Public Health $\cdot$ University of Utah}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section*{How to Use This Guide}
+
+Causal Navigator (\url{https://navigator.tao-rwd.com}) turns the 8-step Causal Roadmap into an explicit, exportable study record with zero login required. Today's workshop has two parts:
+\begin{enumerate}[nosep]
+  \item \textbf{Worked Pneumonia Case Study:} Walk all 8 steps on a fixed synthetic cohort ($N = 5{,}000$), locking design and identification decisions before unblinding adjusted estimates.
+  \item \textbf{Semester Checkpoint 1 (\texttt{CP1}):} Initialize your own living study record across \textbf{Steps 1 to 4} and exchange records with a partner for structured protocol and DAG critique.
+\end{enumerate}
+
+\section{Part 1: Pneumonia Worked Study Decision Log}
+
+\textbf{Motivating question:} Among adults in a synthetic health-system cohort ($N = 5{,}000$), what is the causal effect of baseline pneumococcal vaccination ($A = 1$) versus no baseline vaccination ($A = 0$) on 12-month pneumonia hospitalization ($Y \in \{0, 1\}$)?
+
+In the unadjusted synthetic data, observed 12-month pneumonia hospitalization risk is \textbf{7.19\%} among the $1{,}627$ vaccinated adults versus \textbf{6.43\%} among the $3{,}373$ unvaccinated adults (crude risk difference $= +0.76$ percentage points; $334$ total events). All figures in this worked example are simulated teaching values rather than clinical effectiveness evidence.
+
+\subsection*{Step 1 (\texttt{Q}): Define the Causal Question \& Target Trial Protocol}
+
+Record your protocol specification before consulting the plenary entry:
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{>{\bfseries\color{qdmq}}p{0.24\textwidth}p{0.68\textwidth}}
+\toprule
+Protocol Element & Specification \\
+\midrule
+Target population & Adults in the synthetic health-system cohort ($N = 5{,}000$; age centered at 65) \\
+Intervention ($A=1$) & Pneumococcal vaccination administered at baseline visit \\
+Comparator ($A=0$) & No pneumococcal vaccination at baseline visit \\
+Time zero ($t_0$) & Baseline eligibility visit (eligibility, assignment, and follow-up aligned) \\
+Outcome \& horizon & Hospitalization with pneumonia within 12 months of $t_0$ \\
+Counterfactual contrast & Average treatment effect on the risk-difference scale: $\psi^* = E[Y^1] - E[Y^0]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Step 2 (\texttt{Q}): Specify the Causal Model (DAG)}
+
+Measured baseline covariates in the synthetic cohort are $W = \{\text{age}, \text{priorPneumonia}, \text{priorVaccine}\}$.
+\begin{verbatim}
+dag {
+  A [exposure]
+  Y [outcome]
+  age -> priorPneumonia
+  age -> priorVaccine
+  age -> A
+  age -> Y
+  priorPneumonia -> A
+  priorPneumonia -> Y
+  priorVaccine -> A
+  priorVaccine -> Y
+  A -> Y
+}
+\end{verbatim}
+\textbf{Check:} Under this stipulated DAG, $W = \{\text{age}, \text{priorPneumonia}, \text{priorVaccine}\}$ blocks all backdoor paths between $A$ and $Y$. In a real electronic health record (EHR) study, unrecorded frailty, immunosuppression, or care-seeking behavior ($U$) would also enter Step 2 as latent common causes.
+
+\subsection*{Step 3 (\texttt{D}) \& Step 4 (\texttt{D}): Observed Data Audit and Identifiability Verdict}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{>{\bfseries\color{qdmd}}p{0.22\textwidth}p{0.34\textwidth}p{0.36\textwidth}}
+\toprule
+Assumption & Empirical Diagnostic & Substantive Judgment Required \\
+\midrule
+Conditional exchangeability & Baseline SMDs across $W$ before vs.\ after weighting/matching & Are unmeasured common causes $U$ (e.g., functional frailty) absent? \\
+Positivity & Fitted propensity score support: $[0.0765, 0.9091]$ & Can every eligible patient stratum clinically receive either $A=1$ or $A=0$? \\
+Consistency & Single baseline vaccine indicator without hidden versions & Does $A=1$ correspond to a well-defined clinical action? \\
+No interference & One row per adult in cohort file & Could household or community transmission link one patient's $A_i$ to another's $Y_j$? \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Steps 5 to 8 (\texttt{M} and Synthesis): Estimand, Estimator, Sensitivity, and Claim Calibration}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Step 5 (Statistical Estimand):} Under Steps 1--4, $\psi^* = \psi(P_0) = E_W\big[E(Y \mid A=1, W) - E(Y \mid A=0, W)\big]$.
+  \item \textbf{Step 6 (Estimator):} Doubly robust point-treatment \texttt{TMLE} pairing outcome model $\bar{Q}(A,W)$ and propensity model $g(W)$ with influence-curve standard errors.
+  \item \textbf{Step 7 (Sensitivity Plan):} Prespecify unmeasured-confounding tipping-point / E-value bounds, alternative learner libraries, and outcome coding validation. Note that the 95\% confidence interval quantifies finite-sample statistical uncertainty around $\psi(P_0)$ rather than the structural causal gap $\psi(P_0) - \psi^*$.
+  \item \textbf{Step 8 (Results \& Interpretation):} On the synthetic cohort, covariate adjustment reverses the $+0.76$ pp crude risk difference to $-3.28$ pp (G-computation), $-2.94$ pp (Hajek IPW), and $-3.0$ pp (\texttt{TMLE}, 95\% CI: $-4.6$ to $-1.5$ pp). Defensible interpretation stays calibrated to the synthetic model and recorded assumptions.
+\end{itemize}
+
+\newpage
+\section{Part 2: Semester Checkpoint 1 (\texttt{CP1}) Worksheet \& Peer Critique}
+
+Open \url{https://navigator.tao-rwd.com} (or copy \texttt{course/navigator-checkpoints/causal\_roadmap\_study\_record.md}) and draft Steps 1 to 4 for a public-health causal question of your choice.
+
+\begin{auditbox}{Checkpoint 1 (\texttt{CP1}): Steps 1 to 4 Self-Audit}
+\begin{enumerate}[nosep]
+  \item \textbf{Step 1 (\texttt{Q}):} Have you named the target population, well-defined intervention, comparator, aligned time zero ($t_0$), outcome window, and counterfactual summary contrast?
+  \item \textbf{Step 2 (\texttt{Q}):} Have you written a valid \texttt{dagitty} specification that separates measured confounders $W$, at least one plausible unmeasured confounder $U$, mediators, colliders, and censoring?
+  \item \textbf{Step 3 (\texttt{D}):} Have you stated the exact unit of analysis (individual patient, case-only person-time, longitudinal stay-day, or jurisdiction panel) and how exposure and outcome are measured?
+  \item \textbf{Step 4 (\texttt{D}):} Have you recorded an explicit identifiability verdict (\emph{plausibly point-identified} vs.\ \emph{non-zero causal gap expected}) and named the single biggest threat to carry into Step 7?
+\end{enumerate}
+\end{auditbox}
+
+\subsection*{Structured Peer Protocol Critique (Exchange Records in Pairs)}
+
+Review your partner's Steps 1 to 4 record against three diagnostic prompts:
+
+\begin{enumerate}[leftmargin=1.5em, itemsep=1.2cm]
+  \item \textbf{Time-Zero Alignment Check:} Could a patient become eligible at one time, be classified as treated weeks later, and accumulate ``immortal'' event-free person-time in between? Suggest how to align eligibility, assignment, and follow-up at $t_0$.
+  \item \textbf{DAG Adjustment Pitfall Check:} Inspect your partner's Step 2 graph in \texttt{dagitty}. Does their proposed adjustment set accidentally condition on a post-treatment mediator, a recording/utilization sink, or a selection collider?
+  \item \textbf{Positivity \& Design Preview:} Identify one realistic subgroup where $P(A = a \mid W = w) \approx 0$, and note one alternative study design (such as SCCS in Week 5, IV in Week 7b, or panel DiD in Week 14b--15a) worth comparing in Step 8.
+\end{enumerate}
+
+\vspace{1.5cm}
+\noindent\textbf{Export Reminder:} Click \textbf{Export Markdown} in Causal Navigator at the end of class so you can update the same living study record at Checkpoints \texttt{CP2} (Session 5b) through \texttt{CP6} (Session 15a).
+
+\end{document}

@@ -1,0 +1,768 @@
+% Session 1a: Introduction to Causal Methods in Public Health
+% Randomized Clinical Trials and Causal Effects
+% HANDOUT VERSION - all content visible
+\documentclass[aspectratio=169]{beamer}
+
+% Theme and packages
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+\usepackage[numbers]{natbib}
+\usepackage{pgfpages}
+
+% Configure handout mode - 1 slide per page (no layout needed)
+
+\title[Causal Methods]{Public Health 7115\\Causal Methods in Public Health}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 1, Session 1a}
+
+\definecolor{accent}{HTML}{4A9EFF}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\newcounter{savedframenumber}
+
+\begin{document}
+
+% ========================================
+% TITLE SLIDE
+% ========================================
+% Make title slide plain to hide slide number
+\begin{frame}[plain]
+  \titlepage
+  \begin{textblock*}{3cm}(0.85\paperwidth,0.05\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2.5cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+
+
+
+
+% ========================================
+% AGENDA
+% ========================================
+\begin{frame}{Agenda}
+  \small
+  \begin{itemize}
+    \item Introductions
+    \item Goals for causal models and the course
+    \item Course logistics and software (R, Python)
+    \item Data pitfalls and deception
+    \item Potential outcomes and counterfactuals: working definition of cause
+    \item Directed acyclic graphs (DAGs)
+    \item RCTs vs observational studies
+    \item Assignment, reading discussion, and wrap-up
+  \end{itemize}
+\end{frame}
+
+
+
+
+
+
+
+% ----------------------------------------
+\begin{frame}{Introductions}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{itemize}
+        \item Who you are and what you are up to
+        \item Experience with epi/public health
+        \item Software of choice
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      % Rounded corners + slight transparency
+      \begin{tikzpicture}
+        % Invisible node to establish bounding box
+        \node[inner sep=0, opacity=0] (img) {\includegraphics[width=\linewidth]{images/skittles.jpeg}};
+        \begin{scope}
+          \clip[rounded corners=12pt] (img.south west) rectangle (img.north east);
+          \node[inner sep=0, opacity=0.68] at (img.center) {\includegraphics[width=\linewidth]{images/skittles.jpeg}};
+        \end{scope}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Goals}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Of (modern) Causal Methods}
+      \begin{itemize}
+        \item \emph{Mathematize} the conditions under which association implies causation
+        \item Provide new or modified statistical methods to assess causality
+        \item Focus on manipulable interventions; carefully extend to other exposures
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Of this course}
+      \begin{itemize}
+        \item Lay analytic foundations to perform and interpret causal analyses
+        \item Enhance how you produce and critically consume causal methods and models\footnote{\tiny evangelize the causal roadmap}
+        \item Be better citizens in the causal and real-world data revolution
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ========================================
+% SECTION: COURSE LOGISTICS
+% ========================================
+\section{Course Logistics}
+
+% ----------------------------------------
+\begin{frame}{Software}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \begin{itemize}
+        \item We will (mostly) use \textbf{R} and \textbf{Python}
+        \item Other software (SAS, Stata, Julia) works too
+        \item Code examples and notebooks provided for both R and Python
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      \includegraphics[width=0.85\linewidth]{images/R_logo.png}\\[0.6em]
+      \includegraphics[width=0.85\linewidth]{images/Python_logo.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+% ----------------------------------------
+\begin{frame}{Textbooks}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.65\linewidth]{images/TL_book.png}\\[0.6em]
+      \footnotesize
+      Laan MJ van der, Rose S.\\
+      \emph{Targeted Learning: Causal Inference for Observational and Experimental Data}.\\
+      Springer; 2011.\\
+      \color{gray}{(Free to download from CANVAS with permission)}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=0.65\linewidth]{images/WhatIF_book.png}\\[0.6em]
+      \footnotesize
+      Hern\'an MA, Robins JM (2020).\\
+      \emph{Causal Inference: What If}.\\
+      \color{gray}{(Free to download from CANVAS with permission)}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+
+
+% ========================================
+% SECTION: From Data to Causes
+% ========================================
+\section{From Data to Causes}
+
+% ----------------------------------------
+\begin{frame}{Why Data Isn't Enough}
+  \small
+  \begin{itemize}
+    \item \textbf{Data are} beautiful, powerful, informative, persuasive.
+    \item But also, \alert{deceitful}
+    \item Example: \emph{"Pneumococcal vaccines increase pneumonia incidence"}
+    \item The more you interrogate data, the more confidently it will confess; keep squeezing and it may \emph{say anything}.
+  \end{itemize}
+
+  \vspace{0.8em}
+  \begin{quote}
+    \centering
+    \Large ``The causes aren't in the data.''\\[0.25em]
+    \normalsize \textemdash{} Judea Pearl
+  \end{quote}
+
+\end{frame}
+
+% Transition slide
+\begin{frame}{}
+  What we need is a causal framework!
+\end{frame}
+
+\begin{frame}{Two Schools of Thought in Causal Inference}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.49\textwidth}
+      \textbf{Neyman--Rubin (Counterfactual)}
+      \begin{itemize}
+        \item Units have potential outcomes $Y(1)$ and $Y(0)$
+        \item Fundamental problem: only one of $\{Y(1),\,Y(0)\}$ is observed
+        \item Causal effects defined as contrasts of potential outcomes
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Causal Structural (Pearl/Graphical)}
+      \begin{itemize}
+        \item Variables ``listen'' to each other via directed edges
+        \item Structural equations and DAGs encode causal assumptions
+        \item Identification via do-operator, backdoor paths, and rules
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.4em}
+  \small Both perspectives are complementary; we will use both throughout the course.
+\end{frame}
+
+
+% ========================================
+% Subsection: Neyman Rubin
+% ========================================
+\section{Neyman-Rubin}
+
+
+\begin{frame}{The Neyman-Rubin counterfactual framework}
+  \small
+  \begin{itemize}
+    \item The fundamental problem of causal methods: we can't observe both outcomes
+    \item Each unit has potential outcomes under treatment and control
+    \item We only observe one of these outcomes for each unit
+  \end{itemize}
+
+  \vspace{0.5em}
+  \centering
+  \includegraphics[width=0.58\linewidth]{images/counterfactual_outcomes.png}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Causal Consistency}
+  \centering
+  \includegraphics[width=0.76\linewidth]{images/Causal Consistency Zeus.png}
+\end{frame}
+
+
+
+
+% ========================================
+% Subsection:Causal Structural (Pearl-graphical) approach
+% ========================================
+\section{Causal Structural (Pearl-graphical) approach}
+
+\begin{frame}{Causal Structural Approach}
+
+The Causal Structural (Pearl-graphical) approach is where variables 'listen' to each other, i.e., we focus on the \emph{influence} variables have on each other.\\
+ Our primary tool for this is (drawing) directed acyclic graphs (DAGs).
+
+\end{frame}
+
+
+
+% ----------------------------------------
+
+
+
+
+\begin{frame}{Directed Acyclic Graphs (DAGs)}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.60\textwidth}
+      \begin{itemize}
+        \item Directed acyclic graphs (DAGs) are visual representations of causal assumptions
+        \item They encode our assumptions about the way variables relate to each other
+        \item DAGs can help untangle seemingly paradoxical findings and inform analyses
+      \end{itemize}
+
+      \vspace{1em}
+      \small
+      \textbf{Reference:} Shrier, I., \& Platt, R. W. (2008). Reducing bias through directed acyclic graphs. \emph{BMC Medical Research Methodology}, 8, 70. \\
+      \url{https://doi.org/10.1186/1471-2288-8-70}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      % PLACEHOLDER: DAG diagram showing Treatment -> Outcome with External factors
+      % \includegraphics[width=\linewidth]{images/dag_basic.png}
+      \vspace{2em}
+      \begin{tikzpicture}[
+        node distance=2cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1.2cm, font=\small, align=center}
+      ]
+        \node[var] (t) {Treatment};
+        \node[var, right=of t] (o) {Outcome};
+        \node[var, above=1cm of $(t)!0.5!(o)$] (e) {External\\factors};
+
+        \draw[->] (t) -- (o);
+        \draw[->] (e) -- (t);
+        \draw[->] (e) -- (o);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{DAGs Representing Confounding}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Common Cause Confounding}
+
+      \vspace{0.5em}
+      % PLACEHOLDER: DAG for smoking -> lung cancer, smoking -> carry lighter, etc.
+      % \includegraphics[width=0.8\linewidth]{images/dag_confounding.png}
+      \begin{tikzpicture}[
+        node distance=1.8cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1cm, font=\footnotesize, align=center}
+      ]
+        \node[var] (s) {Smoking};
+        \node[var, below left=1.2cm and 0.8cm of s] (lc) {Lung\\cancer};
+        \node[var, below right=1.2cm and 0.8cm of s] (cl) {Carry\\lighter};
+
+        \draw[->] (s) -- (lc);
+        \draw[->] (s) -- (cl);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      \fcolorbox{yellow!30}{yellow!30}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          Distorted association \textbf{when not} controlling for confounder
+        }%
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Collider}
+
+      \vspace{0.5em}
+      % PLACEHOLDER: Collider DAG with bad egg-salad, influenza -> fever
+      % \includegraphics[width=0.8\linewidth]{images/dag_collider.png}
+      \begin{tikzpicture}[
+        node distance=1.8cm,
+        >=Latex,
+        var/.style={circle, draw, minimum size=1cm, font=\footnotesize, align=center}
+      ]
+        \node[var] (f) {Fever};
+        \node[var, above left=1.2cm and 0.8cm of f] (e) {Bad\\egg-salad};
+        \node[var, above right=1.2cm and 0.8cm of f] (i) {Influenza};
+
+        \draw[->] (e) -- (f);
+        \draw[->] (i) -- (f);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \footnotesize
+      \fcolorbox{yellow!30}{yellow!30}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          Distorted association \textbf{when} controlling for collider
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Example}
+  \centering
+  \includegraphics[width=0.85\linewidth]{images/pneumonia_dag.png}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Pearl's do() Operator}
+  \small
+  \begin{itemize}
+    \item Judea Pearl introduced the \textbf{do-operator} to formalize causal interventions
+    \item $\text{do}(A=a)$ represents \emph{setting} or \emph{forcing} $A$ to value $a$
+    \item This is different from simply \emph{observing} $A=a$
+    \item The do-operator removes all incoming arrows to $A$ in the causal graph
+    \item It allows us to distinguish between seeing and doing
+  \end{itemize}
+
+  \vspace{0.5em}
+  \centering
+  \small
+  \emph{``Seeing and doing are fundamentally different.''} -- Judea Pearl
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{do(A)}
+  \centering
+  \Large
+  We say that $A$ and $Y$ are not confounded if and only if
+
+  \vspace{1em}
+  {\huge
+  $P(Y \mid \text{do}(A)) = P(Y \mid A)$
+  }
+
+  \vspace{2em}
+  % PLACEHOLDER: Diagrams and mathematical notation
+  % \includegraphics[width=0.7\linewidth]{images/do_operator.png}
+  \normalsize
+  \begin{tikzpicture}[
+    node distance=2cm,
+    >=Latex,
+    var/.style={circle, draw, minimum size=1cm}
+  ]
+    \node[var, fill=gray!30] (a) {$A$};
+    \node[var, right=of a] (y) {$Y$};
+
+    \draw[->] (a) -- (y);
+  \end{tikzpicture}
+\end{frame}
+
+
+% ========================================
+% SECTION: POTENTIAL OUTCOMES
+% ========================================
+\section{Potential Outcomes Framework}
+
+% ----------------------------------------
+\begin{frame}{The Fundamental Problem of Causal Inference}
+  \small
+  \begin{itemize}
+    \item To measure a causal effect, we need to compare outcomes under \emph{different treatments}
+    \item Ideally: observe the \textbf{same person} under treatment and control
+    \item Reality: we can only observe each person under \textbf{one condition}
+    \item This creates a \alert{missing data problem}
+  \end{itemize}
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{What We Observe}\\
+      \small
+      Compare $Y$ across different people
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \colorbox{accent!20}{\textbf{What We Want}}\\
+      \small
+      Compare $Y(1)$ and $Y(0)$ for the same person
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Observed Data}
+  \centering
+  \small
+  In reality, we observe each individual in only \textbf{one} treatment condition
+
+  \vspace{0.5em}
+  We compare outcomes $Y$ between \emph{different people}
+
+  \vspace{1em}
+  \includegraphics[width=0.35\linewidth]{images/obs_data.png}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Full Data (What We Wish We Had)}
+  \centering
+  \small
+  Ideally, we would observe \textbf{both} potential outcomes for each individual
+
+  \vspace{0.5em}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{images/full_data1.png}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{images/full_data2.png}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \footnotesize
+  This would allow us to compute $Y(1) - Y(0)$ for the \emph{same person}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Bringing the Frameworks Together}
+  \small
+  We've introduced two complementary frameworks for thinking about causality:
+
+  \vspace{1em}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Neyman-Rubin}
+      \begin{itemize}
+        \item Potential outcomes
+        \item Fundamental problem
+        \item Counterfactuals
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Pearl}
+      \begin{itemize}
+        \item DAGs
+        \item do-operator
+        \item Graphical rules
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\linewidth}{%
+      \centering
+      Now let's see how these concepts play out in practice:\\
+      \textbf{First:} RCTs (the "easy" case) \quad \textbf{Then:} Observational studies (the challenge)
+    }%
+  }
+\end{frame}
+
+% ========================================
+% SECTION: RANDOMIZED CLINICAL TRIALS
+% ========================================
+\section{Randomized Clinical Trials}
+
+% ----------------------------------------
+% Transition slide with dice background
+\begin{frame}[plain]
+  \vspace*{0.4\paperheight}
+  \begin{textblock*}{0.45\paperwidth}(0.05\paperwidth,0.4\paperheight)
+    {\Large Randomized Clinical Trials\\[0.3em] and Causal Effects}
+  \end{textblock*}
+  \begin{textblock*}{0.45\paperwidth}(0.52\paperwidth,0.25\paperheight)
+    \begin{tikzpicture}
+      % Invisible node to establish bounding box
+      \node[inner sep=0, opacity=0] (img) {\includegraphics[width=0.4\paperwidth,keepaspectratio]{images/dice.jpeg}};
+      \begin{scope}
+        \clip[rounded corners=12pt] (img.south west) rectangle (img.north east);
+        \node[inner sep=0, opacity=0.68] at (img.center) {\includegraphics[width=0.4\paperwidth,keepaspectratio]{images/dice.jpeg}};
+      \end{scope}
+    \end{tikzpicture}
+  \end{textblock*}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why RCTs Are the ``Gold Standard''}
+  \small
+  \begin{itemize}
+    \item Randomization balances \textbf{all} confounders (both observed and unobserved)
+    \item Creates exchangeable treatment groups by design
+    \item Allows straightforward causal inference without strong assumptions
+    \item Has become the dominant paradigm for causal attribution in medicine
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{But...} RCTs are often:
+  \begin{itemize}
+    \item Unethical or infeasible for many exposures of interest
+    \item Expensive and time-consuming
+    \item Limited in generalizability
+    \item Not possible for retrospective questions
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{When RCTs Aren't an Option}
+  \small
+  \textbf{Example: Acetaminophen use during pregnancy and autism risk}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item Observational studies suggest possible association between prenatal acetaminophen exposure and autism/ADHD in children
+    \item We cannot randomize pregnant women to take acetaminophen
+    \item Ethical constraints prevent experimental investigation
+    \item Must rely on observational data and causal methods
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\linewidth}{%
+      \centering
+      \textbf{Most public health questions cannot be answered with RCTs}\\
+      \small
+      We need rigorous methods for causal inference from observational data
+    }%
+  }
+\end{frame}
+
+% ========================================
+% SECTION: TAKE-HOME MESSAGES
+% ========================================
+\section{Key Takeaways}
+
+% ----------------------------------------
+\begin{frame}{Take-home}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.70\textwidth}
+      \small
+      \begin{itemize}
+        \item Randomizing (e.g., flipping a coin to assign an intervention group) balances both known covariates $X_i$ and unknown covariates $U_i$ in the two intervention groups.
+
+        \item Because group assignment was random, the \emph{expected outcomes} of the two groups are the same, the instant before they receive any treatment.
+
+        \item Therefore, the average effect of the \emph{actual} treatment in each group can be interpreted as the average causal effect for the whole group, \emph{if they would have gotten that treatment.}
+
+        \item So, an ideal randomized clinical trial yields an estimated average causal effect of treatment $(\bar{y}_T, \bar{y}_C)$ and measures of aspects of interest such as the causal effect difference $\bar{y}_T - \bar{y}_C$ or causal effect ratio $\bar{y}_T / \bar{y}_C$
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.28\textwidth}
+      \centering
+      % PLACEHOLDER: Keys to a home image
+      % \includegraphics[width=\linewidth]{images/keys_home.png}
+      \vspace{2em}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ========================================
+% SECTION: NON-RANDOMIZED STUDIES
+% ========================================
+\section{Beyond Randomization}
+
+% ----------------------------------------
+\begin{frame}[plain]
+  % PLACEHOLDER: Background image commented out for compilation
+  % {\usebackgroundtemplate{\includegraphics[width=\paperwidth,height=\paperheight,keepaspectratio]{images/background_observational.jpg}}%
+  \begin{textblock*}{\paperwidth}(0pt,0.4\paperheight)
+    \centering
+    {\Huge What about non-randomized studies?}
+  \end{textblock*}
+  % }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Focus of This Course}
+  \small
+  \textbf{Goal:} Learn rigorous methods to estimate causal effects from observational data
+
+  \vspace{1em}
+  \textbf{Key challenge:} Making treatment groups \emph{exchangeable} without randomization
+
+  \vspace{1em}
+  \textbf{Analytic methods we'll cover:}
+  \begin{itemize}
+    \item Regression adjustment for confounding
+    \item Inverse probability weighting (propensity scores)
+    \item Marginal structural models
+    \item G-computation estimator
+    \item \colorbox{yellow!30}{\textbf{Targeted maximum likelihood estimation (TMLE)}}
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.75\linewidth}{%
+      \centering
+      \textbf{This is the majority of the course:}\\
+      \small
+      Principled causal inference from real-world data
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[plain]
+  \centering
+  \vspace*{0.15\paperheight}
+
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.35\textwidth}
+      \centering
+      \begin{tikzpicture}
+        % Invisible node to establish bounding box
+        \node[inner sep=0, opacity=0] (img) {\includegraphics[width=0.8\linewidth]{images/yogi.jpg}};
+        \begin{scope}
+          \clip[rounded corners=12pt] (img.south west) rectangle (img.north east);
+          \node[inner sep=0, opacity=0.68] at (img.center) {\includegraphics[width=0.8\linewidth]{images/yogi.jpg}};
+        \end{scope}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \Large
+      \emph{``In theory there is no difference between theory and practice.\\[0.5em]
+      In practice there is.''}
+
+      \vspace{1em}
+      \raggedleft
+      \normalsize
+      (Yogi Berra)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ========================================
+% SECTION: READINGS
+% ========================================
+\section{Course Readings}
+
+% ----------------------------------------
+\begin{frame}{And for Readings}
+  \colorbox{yellow!30}{\emph{note -- not \textbf{due} next time, just start reading at your own pace}}
+
+  \vspace{1em}
+  \begin{itemize}
+    \item From Hernán and Robins: \colorbox{yellow!30}{\textbf{Ch 1-3}}
+    \item From van der Laan TL book: \colorbox{yellow!30}{\textbf{Forwards and Preface}}
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  % PLACEHOLDER: Two book covers
+  % \includegraphics[width=0.35\linewidth]{images/hernan_robins_cover.png}
+  % \hspace{0.05\linewidth}
+  % \includegraphics[width=0.35\linewidth]{images/vanderlaan_cover.png}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}[plain]
+  \centering
+  \vspace*{0.3\paperheight}
+
+  \begin{columns}[c,totalwidth=\textwidth]
+    \begin{column}{0.35\textwidth}
+      \centering
+      \includegraphics[width=0.7\linewidth]{images/R_logo.png}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \raggedright
+      {\Large Time-permitting:}\\[0.5em]
+      {\Huge \textbf{R Example}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ========================================
+% FINAL SLIDE
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions?}
+  \vfill
+  \small
+  Next: Session 1b -- Deeper Dive into Potential Outcomes
+\end{frame}
+
+% ========================================
+% APPENDIX (if needed)
+% ========================================
+\setcounter{savedframenumber}{\value{framenumber}}
+\appendix
+\setcounter{framenumber}{\value{savedframenumber}}
+\setbeamertemplate{footline}{\hfill\insertframenumber/\inserttotalframenumber\hspace{0.6em}}
+
+% Optional: Additional slides for Q&A or extra material
+
+\end{document}

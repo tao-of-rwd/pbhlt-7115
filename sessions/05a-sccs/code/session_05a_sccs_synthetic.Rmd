@@ -1,0 +1,227 @@
+---
+title: "Self-Controlled Case Series (SCCS) on 100% Synthetic Timelines"
+subtitle: "PBHLT 7115: Session 05a"
+author: "Andy Wilson"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 8.0, fig.height = 4.6)
+
+library(dplyr)
+library(tibble)
+library(ggplot2)
+library(SCCS)
+library(knitr)
+
+theme_set(theme_minimal(base_size = 12))
+set.seed(202705)
+```
+
+# Overview: Within-Person Self-Control on Purely Synthetic Data
+
+This notebook generates **100% synthetic case timelines directly in R** (zero patient-derived CSV files). Under a piecewise-constant Poisson intensity
+
+$$\lambda_i(t) = \phi_i U_i \exp\!\big(\beta_1 I\{t \in [v_i + 1, v_i + 7]\} + \beta_2 I\{t \in [v_i + 8, v_i + 28]\}\big),$$
+
+conditioning on each case's total event count ($N_i = 1$) cancels the arbitrary individual baseline rate $\phi_i U_i$ (even when $U_i$ is strongly correlated with vaccination timing or propensity!). Under the four SCCS assumptions (`A1`–`A4`) and time-varying confounder control, SCCS identifies the **causal Relative Incidence** ($\mathrm{RI} = \exp(\beta)$) while omitting baseline absolute risk.
+
+# Part 1: Simulate 700 Synthetic Cases with Concentrated Early Risk
+
+We simulate $N = 700$ cases observed across integer days $1, \dots, 365$:
+
+- Ground-truth relative incidence is **$\mathrm{RI}_{1\text{--}7} = 4.20$** during days $1$ to $7$ post-vaccination and **$\mathrm{RI}_{8\text{--}28} = 1.50$** during days $8$ to $28$ (days $29+$ and pre-vaccination days carry baseline multiplier $1.0$).
+- Notice how a single pooled $1$–$28$ day model estimates a duration-weighted average of those two windows ($\approx 2.18$).
+
+```{r simulate-synthetic-sccs}
+simulate_synthetic_sccs <- function(
+  n_cases = 700L,
+  obs_days = 365L,
+  ri_acute = 4.20,
+  ri_subacute = 1.50,
+  pre_deferral_mult = 1.00,
+  seed = 202705L
+) {
+  set.seed(as.integer(seed))
+  days <- seq_len(obs_days)
+  # Individual unobserved frailty U_i shifts vaccination day earlier for high-risk people,
+  # yet cancels completely inside each person's conditional multinomial event draw!
+  u_frailty <- rnorm(n_cases)
+  vax_center <- pmin(pmax(round(160 - 25 * u_frailty + rnorm(n_cases, 0, 35)), 35), 310)
+
+  event_day <- vapply(seq_len(n_cases), function(i) {
+    v <- vax_center[i]
+    w_pre <- days >= (v - 14L) & days <= (v - 1L)
+    w_acute <- days >= (v + 1L) & days <= (v + 7L)
+    w_sub <- days >= (v + 8L) & days <= (v + 28L)
+    weights <- ifelse(w_pre, pre_deferral_mult,
+      ifelse(w_acute, ri_acute,
+        ifelse(w_sub, ri_subacute, 1.0)
+      )
+    )
+    sample(days, size = 1L, prob = weights)
+  }, integer(1L))
+
+  tibble(
+    case_id = seq_len(n_cases),
+    obs_start = 1L,
+    obs_end = as.integer(obs_days),
+    vax_day = as.integer(vax_center),
+    risk_start = as.integer(vax_center + 1L),
+    risk_end_7 = as.integer(vax_center + 7L),
+    risk_end_28 = as.integer(vax_center + 28L),
+    event_day = as.integer(event_day),
+    days_from_vax = as.integer(event_day - vax_center)
+  )
+}
+
+sccs_dat <- simulate_synthetic_sccs()
+head(sccs_dat)
+```
+
+# Part 2: Timeline and Event-Clustering Diagnostics
+
+Always plot raw person-time timelines and event-minus-exposure histograms before fitting models.
+
+```{r timeline-and-hist, fig.width=8.2, fig.height=4.8}
+sample_80 <- sccs_dat %>%
+  slice(1:80) %>%
+  arrange(vax_day) %>%
+  mutate(row_order = factor(row_number()))
+
+ggplot(sample_80) +
+  geom_segment(aes(x = obs_start, xend = obs_end, y = row_order, yend = row_order), color = "#d6cdba", linewidth = 0.7) +
+  geom_segment(aes(x = risk_start, xend = risk_end_28, y = row_order, yend = row_order), color = "#0891b2", linewidth = 2.0, alpha = 0.75) +
+  geom_point(aes(x = event_day, y = row_order), color = "#950606", size = 1.7) +
+  labs(
+    title = "Synthetic SCCS Timelines (80 Sampled Cases of N = 700)",
+    subtitle = "Sand line = 365-day observation | Teal = 28-day post-vax window | Crimson dot = acute event",
+    x = "Observation Day (1 to 365)",
+    y = NULL
+  ) +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(), panel.grid.minor = element_blank())
+
+ggplot(sccs_dat, aes(x = days_from_vax)) +
+  annotate("rect", xmin = 1, xmax = 28, ymin = -Inf, ymax = Inf, fill = "#0891b2", alpha = 0.14) +
+  geom_histogram(binwidth = 7, fill = "#0891b2", color = "white", alpha = 0.85) +
+  geom_vline(xintercept = c(1, 7, 28), linetype = "dashed", color = "#950606") +
+  labs(
+    title = "Simulated Event Timing Relative to Vaccination Day",
+    subtitle = "Generating model: RI = 4.20 on days 1-7 and RI = 1.50 on days 8-28",
+    x = "Event Day Minus Vaccination Day",
+    y = "Simulated Case Count"
+  )
+```
+
+# Part 3: Fit `SCCS::standardsccs()` Across Split vs. Pooled Risk Windows
+
+```{r fit-standardsccs}
+sccs_df <- as.data.frame(sccs_dat)
+
+# 1. Correctly specified split windows: [vax+1, vax+7] and [vax+8, vax+28] via expogrp = c(1, 8)
+fit_split <- standardsccs(
+  event ~ vax_day,
+  indiv = case_id,
+  astart = obs_start,
+  aend = obs_end,
+  aevent = event_day,
+  adrug = vax_day,
+  aedrug = risk_end_28,
+  expogrp = c(1, 8),
+  data = sccs_df
+)
+
+# 2. Single pooled 28-day risk window [vax+1, vax+28]
+fit_pooled_28 <- standardsccs(
+  event ~ risk_start,
+  indiv = case_id,
+  astart = obs_start,
+  aend = obs_end,
+  aevent = event_day,
+  adrug = risk_start,
+  aedrug = risk_end_28,
+  data = sccs_df
+)
+
+# 3. Single acute 7-day window only (treating days 8-28 as baseline)
+fit_7only <- standardsccs(
+  event ~ risk_start,
+  indiv = case_id,
+  astart = obs_start,
+  aend = obs_end,
+  aevent = event_day,
+  adrug = risk_start,
+  aedrug = risk_end_7,
+  data = sccs_df
+)
+
+extract_ri <- function(fit_obj, row_idx, label, target_val) {
+  ci <- fit_obj$conf.int[row_idx, , drop = FALSE]
+  tibble(
+    Model_Window = label,
+    Oracle_Generating_RI = target_val,
+    Estimated_RI = ci[1, "exp(coef)"],
+    CI_Low_95 = ci[1, "lower .95"],
+    CI_High_95 = ci[1, "upper .95"]
+  )
+}
+
+window_tbl <- bind_rows(
+  extract_ri(fit_split, 1, "Split model: Days 1 to 7", 4.20),
+  extract_ri(fit_split, 2, "Split model: Days 8 to 28", 1.50),
+  extract_ri(fit_pooled_28, 1, "Pooled single window: Days 1 to 28", (7 * 4.20 + 21 * 1.50) / 28),
+  extract_ri(fit_7only, 1, "Single 7-day window (days 8-28 pooled into baseline)", 4.20)
+)
+
+kable(window_tbl, digits = 3, caption = "Simulated SCCS Estimates Across Risk-Window Specifications (N = 700 Cases)")
+```
+
+# Part 4: Diagnosing Pre-Exposure Deferral (`A3` Violation) & Washout Rescue
+
+Suppose patients who suffer an acute event postpone scheduled vaccination for two weeks (`pre_deferral_mult = 0.15` on days $-14$ to $-1$, violating Assumption `A3`). If those depleted pre-exposure days are left in the baseline reference denominator, baseline incidence looks artificially low and post-vaccination $\mathrm{RI}$ is biased upward. Carving out a $[-14, -1]$ pre-exposure washout period restores unbiased estimation!
+
+```{r deferral-washout-check}
+sccs_defer <- as.data.frame(simulate_synthetic_sccs(
+  n_cases = 700L,
+  ri_acute = 4.20,
+  ri_subacute = 1.00,
+  pre_deferral_mult = 0.15,
+  seed = 202799L
+))
+
+fit_naive_defer <- standardsccs(
+  event ~ risk_start,
+  indiv = case_id,
+  astart = obs_start,
+  aend = obs_end,
+  aevent = event_day,
+  adrug = risk_start,
+  aedrug = risk_end_7,
+  data = sccs_defer
+)
+
+# Pre-exposure washout [-14, 0] + acute [1, 7] via expogrp = c(-14, 1)
+fit_washout_rescue <- standardsccs(
+  event ~ vax_day,
+  indiv = case_id,
+  astart = obs_start,
+  aend = obs_end,
+  aevent = event_day,
+  adrug = vax_day,
+  aedrug = risk_end_7,
+  expogrp = c(-14, 1),
+  data = sccs_defer
+)
+
+bind_rows(
+  extract_ri(fit_naive_defer, 1, "Ignoring pre-vax deferral: Days 1-7 RI", 4.20),
+  extract_ri(fit_washout_rescue, 1, "Washout model: Pre-vax days -14 to -1 (depletion)", 0.15),
+  extract_ri(fit_washout_rescue, 2, "Washout model: Days 1-7 RI (rescued)", 4.20)
+) %>%
+  kable(digits = 3, caption = "Simulated Assumption A3 Check: Pre-Exposure Deferral Bias and Washout Period Rescue")
+```

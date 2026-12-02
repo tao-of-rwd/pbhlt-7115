@@ -1,0 +1,85 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, booktabs, hyperref, enumitem, xcolor, graphicx, fancyhdr}
+
+\pagestyle{fancy}
+\fancyhead[L]{\IfFileExists{../slides/images/U_Logo.png}{\includegraphics[height=0.35cm]{../slides/images/U_Logo.png}\hspace{0.2cm}}{}\small PBHLT 7115}
+\fancyhead[R]{\small Session 14b Study Guide}
+\fancyfoot[C]{\thepage}
+
+\definecolor{didpurple}{RGB}{120, 60, 150}
+\definecolor{itsblue}{RGB}{65, 105, 225}
+\definecolor{rddred}{RGB}{190, 0, 0}
+
+\title{Study Guide: Session 14b \\ \Large Difference-in-Differences, Event Studies, and Staggered Rollouts}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\section{The $2 \times 2$ Difference-in-Differences Estimand}
+
+Difference-in-Differences (DiD) targets the \textbf{Average Treatment Effect on the Treated ($\mathrm{ATT}$)} by comparing pre-to-post outcome changes in treated jurisdictions ($G = 1$) against untreated comparison jurisdictions ($G = 0$):
+\[
+\tau_{\mathrm{ATT}} = E[Y_{s,1}(1) - Y_{s,1}(0) \mid G_s = 1], \qquad
+\hat{\tau}_{\mathrm{DiD}} = (\bar{Y}_{T,\mathrm{post}} - \bar{Y}_{T,\mathrm{pre}}) - (\bar{Y}_{C,\mathrm{post}} - \bar{Y}_{C,\mathrm{pre}})
+\]
+Double differencing removes \textbf{time-invariant group differences} and \textbf{common secular time shocks}.
+
+\section{Interaction Regression and Two-Way Fixed Effects}
+
+\[
+Y_{st} = \alpha + \beta_1 \, \mathrm{Post}_t + \beta_2 \, \mathrm{Treated}_s + \beta_3 \, (\mathrm{Post}_t \times \mathrm{Treated}_s) + \varepsilon_{st}
+\]
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Coefficient} & \textbf{Interpretation} \\
+\midrule
+$\alpha$ & Untreated group mean in the pre-period ($\bar{Y}_{C,\mathrm{pre}}$) \\
+$\beta_1$ & Common pre-to-post shift in untreated units ($\Delta_C$) \\
+$\beta_2$ & Baseline pre-period gap between treated and untreated units \\
+$\beta_3$ & \textbf{$2 \times 2$ DiD ATT estimate} ($\Delta_T - \Delta_C$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In multi-period panels with simultaneous adoption, Two-Way Fixed Effects ($Y_{st} = \alpha_s + \gamma_t + \beta_3 D_{st} + \varepsilon_{st}$) absorbs unit and period intercepts. Cluster standard errors at the policy-assignment level (\texttt{cluster = \textasciitilde{}state}).
+
+\section{Step 4 Identifiability Assumptions and Event Studies}
+
+\begin{enumerate}[nosep]
+  \item \textbf{Parallel counterfactual trends:} Absent policy adoption, treated and untreated groups would follow equal average outcome changes on the modeled scale. Pre-treatment leads assess plausibility; post-treatment alignment remains untestable.
+  \item \textbf{No anticipation:} Units do not alter outcomes prior to policy enactment ($k < 0$).
+  \item \textbf{Stable composition and no spillovers:} Group populations do not sort across borders, and untreated jurisdictions are unaffected by treated jurisdictions' policy.
+\end{enumerate}
+
+A \textbf{dynamic event study} estimates relative-time effects $\delta_k$ around adoption year $G_s$ (with $k = -1$ normalized to $0$). Near-zero pre-policy leads ($k \le -2$) support parallel pre-trends; post-policy lags ($k \ge 0$) trace dynamic effect evolution.
+
+\section{Staggered Adoption and Goodman-Bacon (2021)}
+
+When jurisdictions adopt policy in \textbf{staggered cohorts} ($G_s \in \{2014, 2015, 2016, 2019\}$), static TWFE decomposes into a weighted average of all $2 \times 2$ comparisons, including \textbf{forbidden comparisons} that use \emph{already-treated early adopters} as controls for later adopters. When treatment effects grow over time, those forbidden $2 \times 2$ contrasts receive negative weights and bias $\hat{\beta}_{\mathrm{TWFE}}$. Use cohort-interaction estimators such as Sun and Abraham (\texttt{fixest::sunab}) or Callaway and Sant'Anna (\texttt{did::att\_gt}) so every cohort is compared strictly against never-treated or not-yet-treated controls.
+
+\section{R Workflow (\texttt{fixest})}
+
+\begin{verbatim}
+library(fixest)
+# 1. Clean single-cohort 2x2 TWFE with state-clustered SEs
+m_2x2 <- feols(pct_uninsured ~ post:expansion | state_fips + year,
+               data = aca_2014, cluster = ~state_fips)
+
+# 2. Dynamic event study (reference year k = -1)
+m_es  <- feols(pct_uninsured ~ i(rel_year, expansion, ref = -1) | state_fips + year,
+               data = aca_2014, cluster = ~state_fips)
+
+# 3. Staggered rollout: Sun & Abraham (never-treated coded as cohort = 10000)
+m_sa  <- feols(pct_uninsured ~ sunab(cohort_sa, year) | state_fips + year,
+               data = aca_all, cluster = ~state_fips)
+iplot(m_sa)
+summary(m_sa, agg = "att")
+\end{verbatim}
+
+\end{document}

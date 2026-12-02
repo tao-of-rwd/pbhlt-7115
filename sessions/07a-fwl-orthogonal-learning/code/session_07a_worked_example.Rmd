@@ -1,0 +1,319 @@
+---
+title: "Session 7a: Seven-Estimator Comparison from FWL to TMLE and DoubleML"
+subtitle: "A reproducible base-R structural causal model walkthrough"
+author: "PBHLT 7115: Causal Methods in Public Health"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    collapsed: false
+    toc_depth: 2
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+set.seed(12345)
+```
+
+## Overview {.tabset .tabset-fade .tabset-pills}
+
+> Adapted with appreciation from the PBHLT 7115 crash-course synthesis developed with Aimee Harrison, modernized for Spring 2027 with zero archived CRAN dependencies.
+
+This companion notebook applies **seven point-treatment estimation strategies** to a single explicit structural causal model (statin therapy and LDL cholesterol, with known oracle $\text{ATE} = -20.0$ mg/dL):
+
+1. **Unadjusted (Crude) Contrast**
+2. **Propensity Score Matching (`MatchIt`)**
+3. **Propensity Score Weighting (`WeightIt` + `survey` / Hajek IPW)**
+4. **Flexible G-Computation (`SuperLearner`)**
+5. **Frisch-Waugh-Lovell (`FWL`) Partialling Out**
+6. **Targeted Minimum Loss-Based Estimation (`TMLE`, manual + `tmle` package)**
+7. **Cross-Fitted Double/Debiased Machine Learning (`DoubleML` + `mlr3` / `ranger`)**
+
+```{r check-packages}
+has_ggdag    <- requireNamespace("ggdag", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
+has_matchit  <- requireNamespace("MatchIt", quietly = TRUE)
+has_weightit <- requireNamespace("WeightIt", quietly = TRUE) && requireNamespace("survey", quietly = TRUE)
+has_cobalt   <- requireNamespace("cobalt", quietly = TRUE)
+has_sl       <- requireNamespace("SuperLearner", quietly = TRUE)
+has_tmle     <- requireNamespace("tmle", quietly = TRUE)
+has_dml      <- requireNamespace("DoubleML", quietly = TRUE) &&
+                requireNamespace("mlr3", quietly = TRUE) &&
+                requireNamespace("mlr3learners", quietly = TRUE) &&
+                requireNamespace("ranger", quietly = TRUE)
+```
+
+---
+
+## 1. Explicit Base-R Structural Causal Model (Statin & Cholesterol)
+
+Patients with higher prior cholesterol and older age are substantially more likely to receive statin prescriptions (`statin = 1`) and also have higher follow-up cholesterol (`cholesterol`), creating strong confounding by indication. Replacing CRAN-archived `simcausal`, we write the structural equations directly in base R and store exogenous disturbances so `Y1` and `Y0` are exact:
+
+```{r simulate-statin-scm}
+simulate_statin_scm <- function(n = 3000L, seed = 12345L, true_ate = -20.0) {
+  set.seed(as.integer(seed))
+  age <- rnorm(n, mean = 50, sd = 10)
+  gender <- rbinom(n, size = 1, prob = 0.5)
+  priorchol <- rnorm(n, mean = 200 + 0.5 * age, sd = 30)
+  u_statin <- runif(n)
+  eps_chol <- rnorm(n, mean = 0, sd = 15)
+
+  ps_true <- plogis(-2.0 + 0.02 * priorchol + 0.01 * age - 0.5 * gender)
+  statin <- as.integer(u_statin < ps_true)
+
+  Y0 <- 180 + 0.8 * priorchol + 0.5 * age + 5.0 * gender + eps_chol
+  Y1 <- Y0 + true_ate
+  cholesterol <- ifelse(statin == 1L, Y1, Y0)
+
+  list(
+    observed = data.frame(
+      id = seq_len(n),
+      age = age,
+      gender = gender,
+      priorchol = priorchol,
+      statin = statin,
+      cholesterol = cholesterol
+    ),
+    Y0 = Y0,
+    Y1 = Y1,
+    True_ATE = mean(Y1 - Y0)
+  )
+}
+
+scm <- simulate_statin_scm(n = 3000L, seed = 12345L, true_ate = -20.0)
+ObsData <- scm$observed
+True_ATE <- scm$True_ATE
+cat(sprintf("Simulated cohort n = %d | Treated = %.1f%% | Exact Oracle ATE = %.2f mg/dL\n",
+            nrow(ObsData), 100 * mean(ObsData$statin), True_ATE))
+```
+
+```{r plot-dag, fig.width=6, fig.height=3.8}
+if (has_ggdag) {
+  statin_dag <- ggdag::dagify(
+    Y ~ A + W1 + W2 + W3,
+    A ~ W1 + W2 + W3,
+    W3 ~ W1,
+    labels = c(Y = "Cholesterol", A = "Statin", W1 = "Age", W2 = "Gender", W3 = "Prior Cholesterol"),
+    exposure = "A",
+    outcome = "Y"
+  )
+  ggdag::ggdag(statin_dag, text = TRUE, use_labels = "label") + ggdag::theme_dag()
+}
+```
+
+---
+
+## 2. Method 1: Crude (Unadjusted) Estimate
+
+```{r method-crude}
+naive_fit <- lm(cholesterol ~ statin, data = ObsData)
+est_crude <- unname(coef(naive_fit)["statin"])
+pct_bias_crude <- (est_crude - True_ATE) / abs(True_ATE) * 100
+cat(sprintf("Crude estimate: %+.3f mg/dL (Bias = %+.3f mg/dL, %.1f%% of |ATE|)\n",
+            est_crude, est_crude - True_ATE, pct_bias_crude))
+```
+
+Because patients with elevated `priorchol` are preferentially prescribed statins, the unadjusted estimate severely understates the cholesterol-lowering benefit!
+
+---
+
+## 3. Method 2: Propensity Score Matching (`MatchIt`, ATT)
+
+```{r method-matching}
+if (has_matchit) {
+  m_fit <- MatchIt::matchit(
+    statin ~ age + gender + priorchol,
+    data = ObsData,
+    method = "nearest",
+    ratio = 1,
+    caliper = 0.05
+  )
+  if (has_cobalt) print(cobalt::bal.tab(m_fit, m.threshold = 0.1))
+  md <- MatchIt::match.data(m_fit)
+  est_match <- unname(coef(lm(cholesterol ~ statin, data = md, weights = weights))["statin"])
+} else {
+  # Stratification fallback if MatchIt is absent
+  ps_q <- cut(fitted(glm(statin ~ age + gender + priorchol, data = ObsData, family = binomial())), 10)
+  est_match <- unname(coef(lm(cholesterol ~ statin + ps_q, data = ObsData))["statin"])
+}
+cat(sprintf("Propensity score matched estimate: %+.3f mg/dL\n", est_match))
+```
+
+---
+
+## 4. Method 3: Propensity Score Weighting (IPW)
+
+```{r method-ipw}
+ps_hat <- fitted(glm(statin ~ age + gender + priorchol, data = ObsData, family = binomial()))
+p_marg <- mean(ObsData$statin)
+ObsData$w_ns <- ifelse(ObsData$statin == 1, 1 / ps_hat, 1 / (1 - ps_hat))
+ObsData$w_st <- ifelse(ObsData$statin == 1, p_marg / ps_hat, (1 - p_marg) / (1 - ps_hat))
+
+if (has_weightit) {
+  w_st <- WeightIt::weightit(statin ~ age + gender + priorchol, data = ObsData,
+                             method = "ps", estimand = "ATE", stabilize = TRUE)
+  des_st <- survey::svydesign(ids = ~1, weights = ~w_st$weights, data = ObsData)
+  est_ipw <- unname(coef(survey::svyglm(cholesterol ~ statin, design = des_st))["statin"])
+} else {
+  est_ipw <- with(ObsData,
+    sum(w_st[statin == 1] * cholesterol[statin == 1]) / sum(w_st[statin == 1]) -
+    sum(w_st[statin == 0] * cholesterol[statin == 0]) / sum(w_st[statin == 0])
+  )
+}
+cat(sprintf("Stabilized IPW ATE estimate: %+.3f mg/dL\n", est_ipw))
+```
+
+---
+
+## 5. Method 4: G-Computation (`SuperLearner` / GLM)
+
+```{r method-gcomp}
+Obs <- ObsData[, c("statin", "cholesterol", "age", "gender", "priorchol")]
+Y <- Obs$cholesterol
+W_A <- Obs[, c("statin", "age", "gender", "priorchol")]
+
+if (has_sl) {
+  sl_libs <- c("SL.glm", "SL.mean")
+  if (requireNamespace("glmnet", quietly = TRUE)) sl_libs <- c(sl_libs, "SL.glmnet")
+  if (requireNamespace("ranger", quietly = TRUE)) sl_libs <- c(sl_libs, "SL.ranger")
+
+  set.seed(12345)
+  Q_sl <- SuperLearner::SuperLearner(Y = Y, X = W_A, SL.library = sl_libs)
+  Q_A <- as.vector(predict(Q_sl)$pred)
+  Q_1 <- as.vector(predict(Q_sl, newdata = transform(W_A, statin = 1))$pred)
+  Q_0 <- as.vector(predict(Q_sl, newdata = transform(W_A, statin = 0))$pred)
+} else {
+  q_glm <- lm(cholesterol ~ statin + age + gender + priorchol, data = Obs)
+  Q_A <- as.numeric(predict(q_glm, newdata = Obs))
+  Q_1 <- as.numeric(predict(q_glm, newdata = transform(Obs, statin = 1)))
+  Q_0 <- as.numeric(predict(q_glm, newdata = transform(Obs, statin = 0)))
+}
+est_gcomp <- mean(Q_1 - Q_0)
+cat(sprintf("G-computation ATE estimate: %+.3f mg/dL\n", est_gcomp))
+```
+
+---
+
+## 6. Method 5: Frisch-Waugh-Lovell (`FWL`) Partialling Out
+
+We verify algebraically that residualizing `statin` on $W$, residualizing `cholesterol` on $W$, and regressing $\tilde{Y}$ on $\tilde{A}$ matches multiple OLS to machine precision:
+
+```{r method-fwl}
+a_tilde <- resid(lm(statin ~ age + gender + priorchol, data = ObsData))
+y_tilde <- resid(lm(cholesterol ~ age + gender + priorchol, data = ObsData))
+
+est_fwl <- unname(coef(lm(y_tilde ~ -1 + a_tilde))["a_tilde"])
+est_ols <- unname(coef(lm(cholesterol ~ statin + age + gender + priorchol, data = ObsData))["statin"])
+
+cat(sprintf("FWL residual-on-residual slope: %+.6f | Full OLS slope: %+.6f\n", est_fwl, est_ols))
+```
+
+---
+
+## 7. Method 6: Targeted Minimum Loss-Based Estimation (`TMLE`)
+
+First we perform the targeting fluctuation step explicitly using the clever covariate $H(A, W) = \frac{A}{\hat{g}(W)} - \frac{1-A}{1-\hat{g}(W)}$ and compute the empirical influence-function standard error:
+
+```{r method-tmle-manual}
+A <- Obs$statin
+W <- Obs[, c("age", "gender", "priorchol")]
+
+if (has_sl) {
+  set.seed(12345)
+  g_sl <- SuperLearner::SuperLearner(Y = A, X = W, family = binomial(), SL.library = sl_libs)
+  g_w <- pmin(pmax(as.vector(predict(g_sl)$pred), 0.01), 0.99)
+} else {
+  g_w <- pmin(pmax(ps_hat, 0.01), 0.99)
+}
+
+H_1 <- 1 / g_w
+H_0 <- -1 / (1 - g_w)
+H_A <- ifelse(A == 1, H_1, H_0)
+
+eps_tmle <- unname(coef(lm(Y ~ -1 + offset(Q_A) + H_A))[1])
+Q_A_star <- Q_A + eps_tmle * H_A
+Q_1_star <- Q_1 + eps_tmle * H_1
+Q_0_star <- Q_0 + eps_tmle * H_0
+
+est_tmle_manual <- mean(Q_1_star - Q_0_star)
+infl_fn <- (Y - Q_A_star) * H_A + (Q_1_star - Q_0_star) - est_tmle_manual
+se_tmle_manual <- sqrt(var(infl_fn) / length(Y))
+
+cat(sprintf("Manual TMLE ATE: %+.3f mg/dL (EIF SE = %.3f, 95%% CI = [%.3f, %.3f], eps = %+.5f)\n",
+            est_tmle_manual, se_tmle_manual,
+            est_tmle_manual - 1.96 * se_tmle_manual,
+            est_tmle_manual + 1.96 * se_tmle_manual,
+            eps_tmle))
+```
+
+```{r method-tmle-pkg}
+if (has_tmle && has_sl) {
+  set.seed(12345)
+  tmle_pkg <- tmle::tmle(Y = Y, A = A, W = W, Q.SL.library = sl_libs, g.SL.library = sl_libs)
+  est_tmle <- tmle_pkg$estimates$ATE$psi
+  cat(sprintf("tmle::tmle() package ATE: %+.3f mg/dL\n", est_tmle))
+} else {
+  est_tmle <- est_tmle_manual
+}
+```
+
+---
+
+## 8. Method 7: Cross-Fitted Double Machine Learning (`DoubleML`)
+
+`DoubleML` replaces OLS in FWL with $K$-fold cross-fitted machine learning (`ranger` random forests; with a built-in base-R 5-fold cross-fitted orthogonal fallback if `DoubleML` is absent):
+
+```{r method-dml}
+if (has_dml) {
+  lgr::get_logger("mlr3")$set_threshold("warn")
+  dml_data <- DoubleML::DoubleMLData$new(Obs, y_col = "cholesterol", d_cols = "statin")
+  ml_l <- mlr3::lrn("regr.ranger", num.trees = 150, mtry = 2, max.depth = 5)
+  ml_m <- mlr3::lrn("regr.ranger", num.trees = 150, mtry = 2, max.depth = 5)
+
+  set.seed(12345)
+  dml_plr <- DoubleML::DoubleMLPLR$new(dml_data, ml_l = ml_l, ml_m = ml_m, n_folds = 5)
+  dml_plr$fit()
+  dml_plr$summary()
+  est_dml <- unname(dml_plr$coef[1])
+} else {
+  # 5-fold cross-fitted orthogonal FWL in base R
+  set.seed(12345)
+  folds <- sample(rep(1:5, length.out = nrow(Obs)))
+  a_oof <- numeric(nrow(Obs))
+  y_oof <- numeric(nrow(Obs))
+  for (k in 1:5) {
+    tr <- Obs[folds != k, ]
+    te <- Obs[folds == k, ]
+    a_oof[folds == k] <- te$statin - predict(glm(statin ~ poly(age, 2) + gender + poly(priorchol, 2),
+                                                 data = tr, family = binomial()), newdata = te, type = "response")
+    y_oof[folds == k] <- te$cholesterol - predict(lm(cholesterol ~ poly(age, 2) + gender + poly(priorchol, 2),
+                                                     data = tr), newdata = te)
+  }
+  est_dml <- sum(a_oof * y_oof) / sum(a_oof^2)
+}
+cat(sprintf("Cross-fitted DML estimate: %+.3f mg/dL\n", est_dml))
+```
+
+---
+
+## 9. Summary Comparison Across All Seven Estimators
+
+```{r summary-table-plot, fig.width=7.5, fig.height=4.2}
+summary_df <- data.frame(
+  Method = c("0. Oracle Truth", "1. Crude (Unadjusted)", "2. PS Matching (ATT)",
+             "3. Stabilized IPW", "4. G-Computation", "5. FWL Partialling Out",
+             "6. TMLE", "7. Cross-Fitted DML"),
+  Estimate = round(c(True_ATE, est_crude, est_match, est_ipw, est_gcomp, est_fwl, est_tmle, est_dml), 3),
+  Bias = round(c(0, c(est_crude, est_match, est_ipw, est_gcomp, est_fwl, est_tmle, est_dml) - True_ATE), 3)
+)
+print(summary_df, row.names = FALSE)
+
+ests_plot <- c(est_crude, est_match, est_ipw, est_gcomp, est_fwl, est_tmle, est_dml)
+plot(seq_along(ests_plot), ests_plot,
+     ylim = c(-25, -4), pch = 19, cex = 1.3, col = "#0891B2",
+     xaxt = "n", xlab = "Estimation Strategy", ylab = "Estimated Cholesterol Change (mg/dL)",
+     main = "Seven Point-Treatment Estimators vs. Known Base-R SCM Truth (-20.0)")
+axis(1, at = 1:7, labels = c("Crude", "PS-Match", "IPW", "G-Comp", "FWL", "TMLE", "DML"))
+abline(h = True_ATE, lty = 2, lwd = 2, col = "#950606")
+legend("topright", legend = "True Oracle ATE (-20.0)", lty = 2, lwd = 2, col = "#950606", bty = "n")
+```

@@ -1,0 +1,142 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titling}
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{promptgray}{RGB}{110, 110, 110}
+
+% Portable Header with Optional Logo
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\IfFileExists{../slides/images/U_Logo.png}{\includegraphics[height=0.35cm]{../slides/images/U_Logo.png}\hspace{0.2cm}}{}\small PBHLT 7115}
+\fancyhead[R]{\small IMRAD Causal Write-Up Template}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titlespacing*{\section}{0pt}{1.1em}{0.45em}
+
+\newcommand{\prompt}[1]{\textit{\textcolor{promptgray}{\small #1}}}
+\newcommand{\blank}[1][4cm]{\underline{\hspace{#1}}}
+
+\title{[Your Study Title Here]\\
+\large A Causal Analysis Briefing Aligned with the 8-Step Causal Roadmap}
+\author{[Your Name]}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{fancy}
+\vspace{-1em}
+
+% ============================================================
+% HOW TO USE THIS TEMPLATE
+% ============================================================
+% 1. Export Checkpoints CP1-CP6 from https://navigator.tao-rwd.com.
+% 2. Replace bracketed placeholders and remove gray \prompt{} hints.
+% 3. Target length: 2 pages total. Label simulated vs. empirical numbers.
+% 4. See ../code/anemia_demo.Rmd for a complete worked example in base R.
+% ============================================================
+
+\section*{Introduction (Roadmap Steps 1--2)}
+
+\prompt{Two to three sentences. State the clinical or policy stakes, define the target population, intervention, comparator, outcome, follow-up window, and time zero (Step 1), and close with a plain-language statement of the causal contrast.}
+
+\vspace{0.4em}
+\textbf{Causal question:} Among \blank[3.5cm], how does \blank[3.2cm] compared with \blank[3.2cm] affect \blank[3.2cm]?
+
+\section*{Methods (Roadmap Steps 3--7)}
+
+\textbf{Observed Data \& Unit of Analysis (Step 3).} \prompt{State data provenance (DOI or simulation generator such as base-R structural equations or Credence), unit of analysis (i.i.d.\ patient, case-only interval, stay-day trajectory, or state-year panel), sample size, and time-zero alignment.}
+
+\vspace{0.4em}
+\textbf{Causal Model / DAG (Step 2).} \prompt{Show your DAG below (\texttt{dagitty} export or TikZ). Distinguish measured confounders $W$, key unmeasured threats $U$, mediators, and colliders or recording sinks.}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  var/.style={circle, draw, thick, minimum size=0.9cm, font=\footnotesize\bfseries},
+  edge/.style={-{Stealth[length=2mm]}, thick},
+  causal/.style={-{Stealth[length=2mm]}, very thick, uteahred}
+]
+\node[var, fill=confoundergray!20] (c1) at (0,1.4) {$W_1$};
+\node[var, fill=confoundergray!20] (c2) at (3,1.4) {$W_2$};
+\node[var, fill=exposureblue!20] (a) at (0,-0.9) {$A$};
+\node[var, fill=outcomegreen!20] (y) at (3,-0.9) {$Y$};
+\draw[edge] (c1) -- (a);
+\draw[edge] (c1) to[bend left=10] (y);
+\draw[edge] (c2) -- (a);
+\draw[edge] (c2) -- (y);
+\draw[causal] (a) -- (y);
+\end{tikzpicture}
+\caption{\prompt{Describe the assumed causal graph, adjustment set $W$, and primary unmeasured threat $U$.}}
+\label{fig:dag}
+\end{figure}
+
+\textbf{Identifiability \& Causal Gap (Step 4).} \prompt{State exchangeability, positivity/overlap, consistency, and interference assumptions, along with your explicit identifiability verdict and primary causal-gap threat.}
+
+\vspace{0.4em}
+Adjustment set / design conditioning: $W = \{\blank[2.2cm],\ \blank[2.2cm],\ \blank[2.2cm]\}$.
+
+\vspace{0.4em}
+\textbf{Estimand, Estimator \& Sensitivity Plan (Steps 5--7).} \prompt{Write the observed-data estimand $\psi(P_0)$, justify your estimator (\texttt{IPTW}, \texttt{G-comp}, \texttt{TMLE}, \texttt{DML}, \texttt{IV}, \texttt{SCCS}, \texttt{LTMLE}, \texttt{LMTP}, \texttt{CAPRE}, \texttt{rdrobust}, \texttt{sunab}, \texttt{DDD}), note overlap/balance/pre-trend diagnostics, and specify your Step 7 sensitivity or falsification check.}
+
+\section*{Results (Roadmap Step 8)}
+
+\prompt{Compare the unadjusted association against your adjusted causal estimate(s) with 95\% confidence intervals. Clearly label whether estimates come from simulated or empirical data, and report diagnostic and Step 7 sensitivity metrics.}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Analysis / Estimator} & \textbf{Point Estimate} & \textbf{95\% CI} & \textbf{Notes / Diagnostics} \\
+\midrule
+Unadjusted baseline & \blank[1.6cm] & \blank[2.2cm] & Confounded / pre-adjustment \\
+\blank[2.8cm] (Primary) & \blank[1.6cm] & \blank[2.2cm] & \blank[3.2cm] \\
+Sensitivity / Triangulation & \blank[1.6cm] & \blank[2.2cm] & \blank[3.2cm] \\
+\bottomrule
+\end{tabular}
+\caption{\prompt{Summary of unadjusted, primary causal, and sensitivity estimates.}}
+\label{tab:results}
+\end{table}
+
+\section*{Discussion (Roadmap Step 8)}
+
+\textbf{Strength-Matched Interpretation.} \prompt{State what the adjusted estimate means substantively, calibrated to your Step 4 identifiability verdict.}
+
+\vspace{0.4em}
+\textbf{Causal-Gap Limitations \& Alternative Designs.} \prompt{Name three concrete limitations and state how an alternative feasible design would triangulate your findings.}
+
+\begin{enumerate}
+  \setlength{\itemsep}{0pt}
+  \item \blank[11cm]
+  \item \blank[11cm]
+  \item \blank[11cm]
+\end{enumerate}
+
+\section*{References & Data Attribution}
+
+\prompt{Cite data provenance (including DOIs where applicable) and primary methodological references.}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \blank[12cm]
+  \item \blank[12cm]
+\end{itemize}
+
+\end{document}

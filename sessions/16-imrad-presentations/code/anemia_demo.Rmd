@@ -1,0 +1,196 @@
+---
+title: "IMRAD Worked Demo: Anemia and Coronary Heart Disease"
+subtitle: "PBHLT 7115 · Causal Methods in Public Health (Session 16)"
+author: "Andy Wilson · University of Utah"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 7.5, fig.height = 4.2)
+library(tidyverse)
+library(sandwich)
+library(lmtest)
+set.seed(12345)
+```
+
+# Introduction (Roadmap Steps 1–2)
+
+**Causal question (Step 1):** Among older adults aged 40 to 85 without baseline coronary heart disease, how much does baseline anemia ($A = 1$) vs. absence of anemia ($A = 0$) alter incident coronary heart disease ($Y = 1$) risk over follow-up?
+
+**Clinical stakes:** Anemia is prevalent in older adults and frequently co-occurs with chronic kidney disease (CKD). Raw clinical comparisons show elevated cardiovascular events among patients with anemia, raising the question of whether anemia exerts a direct physiological effect or reflects shared upstream risk factors.
+
+**Laboratory approach:** Following our Week 2 simulation workflow, we write a transparent **base-R structural causal model** (`sim_anemia_chd()`, zero archived external simulation dependencies) so we can compute the exact interventional oracle truth under $\mathrm{do}(A = 1)$ and $\mathrm{do}(A = 0)$ and benchmark how well stabilized IPTW and standardized G-computation recover it.
+
+---
+
+# Methods (Roadmap Steps 2–7)
+
+## Step 2: Structural Causal Model and DAG
+
+Our data-generating process encodes the following causal graph:
+
+- **Age** ($W_1$) affects **CKD**, **Anemia**, and **CHD**
+- **Sex** ($W_2$) affects **CKD**, **Anemia**, and **CHD**
+- **CKD** ($W_3$, chronic kidney disease) affects **Anemia** and **CHD**
+- **Anemia** ($A$) increases **CHD** ($Y$) with structural conditional log-odds shift $0.40$
+
+```{r scm-generator}
+sim_anemia_chd <- function(n, intervene_anemia = NULL) {
+  Age <- rnorm(n, mean = 60, sd = 10)
+  Sex <- rbinom(n, size = 1, prob = 0.5)
+  CKD <- rbinom(n, size = 1, prob = plogis(-3.0 + 0.03 * Age + 0.5 * Sex))
+
+  if (is.null(intervene_anemia)) {
+    Anemia <- rbinom(n, size = 1, prob = plogis(-1.5 + 0.015 * Age + 0.8 * CKD + 0.4 * Sex))
+  } else {
+    Anemia <- rep(as.integer(intervene_anemia), n)
+  }
+
+  p_chd <- plogis(-3.5 + 0.03 * Age + 0.3 * Sex + 0.6 * CKD + 0.4 * Anemia)
+  CHD   <- rbinom(n, size = 1, prob = p_chd)
+
+  tibble(Age = Age, Sex = Sex, CKD = CKD, Anemia = Anemia, CHD = CHD, p_chd = p_chd)
+}
+```
+
+## Oracle Interventional Truth (`do(Anemia = 1)` vs. `do(Anemia = 0)`)
+
+By intervening directly on `Anemia` across $500{,}000$ synthetic individuals while keeping the joint distribution of `(Age, Sex, CKD)` intact, we evaluate the exact marginal causal risk difference and marginal causal odds ratio:
+
+```{r oracle-truth}
+set.seed(2027)
+pop_a1 <- sim_anemia_chd(n = 500000, intervene_anemia = 1)
+pop_a0 <- sim_anemia_chd(n = 500000, intervene_anemia = 0)
+
+r1_true <- mean(pop_a1$p_chd)
+r0_true <- mean(pop_a0$p_chd)
+
+true_rd <- r1_true - r0_true
+true_or <- (r1_true / (1 - r1_true)) / (r0_true / (1 - r0_true))
+
+cat(sprintf("Simulated Oracle Risk under do(Anemia=1): %.4f\n", r1_true))
+cat(sprintf("Simulated Oracle Risk under do(Anemia=0): %.4f\n", r0_true))
+cat(sprintf("Simulated Oracle Marginal RD:             %+.4f\n", true_rd))
+cat(sprintf("Simulated Oracle Marginal OR:             %.3f\n", true_or))
+```
+
+Notice non-collapsibility of the odds ratio: integrating over `(Age, Sex, CKD)` yields a marginal causal OR slightly closer to 1.0 than $\exp(0.40) = 1.492$.
+
+## Step 3 & Step 4: Observed Sample and Identifiability
+
+We draw an observed cohort of $N = 2{,}000$ adults. Conditioning on $W = \{\text{Age, Sex, CKD}\}$ blocks all backdoor paths between `Anemia` and `CHD`.
+
+```{r simulate-sample}
+set.seed(12345)
+dat <- sim_anemia_chd(n = 2000) |> select(-p_chd)
+
+table(Anemia = dat$Anemia, CHD = dat$CHD)
+```
+
+## Steps 5–7: Estimators and Sensitivity Specification
+
+We compare:
+1. **Unadjusted logistic regression** (confounded baseline association)
+2. **Stabilized IPTW** with propensity overlap check and sandwich-robust confidence intervals
+3. **Standardized G-computation** (averaging predicted counterfactual risks over $W$)
+4. **Step 7 Sensitivity Check:** VanderWeele's E-value on the adjusted odds ratio (`evalue_or()`)
+
+---
+
+# Results (Roadmap Step 8)
+
+## 1. Crude Unadjusted Odds Ratio
+
+```{r crude}
+crude_fit <- glm(CHD ~ Anemia, family = binomial(link = "logit"), data = dat)
+crude_se  <- sqrt(diag(vcovHC(crude_fit, type = "HC0")))["Anemia"]
+crude_est <- unname(coef(crude_fit)["Anemia"])
+crude_or  <- exp(c(OR = crude_est, LCL = crude_est - 1.96 * crude_se, UCL = crude_est + 1.96 * crude_se))
+round(crude_or, 3)
+```
+
+## 2. Propensity Overlap and Stabilized IPTW
+
+```{r iptw}
+ps_fit <- glm(Anemia ~ Age + Sex + CKD, family = binomial(), data = dat)
+dat$ps <- predict(ps_fit, type = "response")
+
+ggplot(dat, aes(x = ps, fill = factor(Anemia, labels = c("No Anemia", "Anemia")))) +
+  geom_density(alpha = 0.45) +
+  scale_fill_manual(values = c("#4682B4", "#BE0000")) +
+  labs(title = "Step 4 Positivity Check: Propensity Score Overlap (Simulated N = 2,000)",
+       x = "Estimated P(Anemia = 1 | Age, Sex, CKD)", y = "Density", fill = NULL) +
+  theme_minimal(base_size = 12)
+
+p_a <- mean(dat$Anemia)
+dat$sw <- ifelse(dat$Anemia == 1, p_a / dat$ps, (1 - p_a) / (1 - dat$ps))
+summary(dat$sw)
+
+iptw_fit <- glm(CHD ~ Anemia, family = quasibinomial(link = "logit"), data = dat, weights = sw)
+iptw_se  <- sqrt(diag(vcovHC(iptw_fit, type = "HC0")))["Anemia"]
+iptw_est <- unname(coef(iptw_fit)["Anemia"])
+iptw_or  <- exp(c(OR = iptw_est, LCL = iptw_est - 1.96 * iptw_se, UCL = iptw_est + 1.96 * iptw_se))
+round(iptw_or, 3)
+```
+
+## 3. Triangulation via Standardized G-Computation
+
+```{r gcomp}
+q_fit <- glm(CHD ~ Anemia + Age + Sex + CKD, family = binomial(), data = dat)
+r1_hat <- mean(predict(q_fit, newdata = mutate(dat, Anemia = 1), type = "response"))
+r0_hat <- mean(predict(q_fit, newdata = mutate(dat, Anemia = 0), type = "response"))
+gcomp_or <- (r1_hat / (1 - r1_hat)) / (r0_hat / (1 - r0_hat))
+```
+
+## 4. Summary Table and Step 7 E-Value
+
+```{r summary-table}
+evalue_from_rr <- function(rr) {
+  rr_star <- ifelse(rr < 1, 1 / rr, rr)
+  rr_star + sqrt(rr_star * (rr_star - 1))
+}
+
+# Approximate E-value on sqrt(OR) scale for common (>15%) outcome prevalence
+e_val_point <- evalue_from_rr(sqrt(iptw_or["OR"]))
+
+summary_tbl <- tibble(
+  Analysis = c(
+    "Simulated Oracle Truth (500k do() draws)",
+    "Unadjusted Crude Association",
+    "Stabilized IPTW (sandwich 95% CI)",
+    "Standardized G-Computation"
+  ),
+  Marginal_OR = c(true_or, crude_or["OR"], iptw_or["OR"], gcomp_or),
+  CI_95 = c(
+    "Oracle benchmark",
+    sprintf("[%.2f, %.2f]", crude_or["LCL"], crude_or["UCL"]),
+    sprintf("[%.2f, %.2f]", iptw_or["LCL"], iptw_or["UCL"]),
+    "Point triangulation"
+  )
+)
+
+knitr::kable(summary_tbl, digits = 3, caption = "Simulated Anemia-to-CHD Estimates (N = 2,000, seed = 12345)")
+cat(sprintf("Approximate Step 7 E-value for IPTW point estimate (sqrt-OR scale): %.2f\n", e_val_point))
+```
+
+---
+
+# Discussion (Roadmap Step 8)
+
+1. **Interpretation:** Older age, male sex, and CKD increase both anemia prevalence and CHD incidence, inflating the unadjusted odds ratio upward. Reweighting via stabilized IPTW and standardizing via G-computation yield virtually identical adjusted estimates aligned with the simulated oracle truth.
+2. **Causal-Gap Accounting for Empirical Cohorts:** In real electronic health records where oracle truth is unseen, chronic inflammation, nutritional deficiency, or occult bleeding could remain unmeasured ($U$), and subclinical heart disease could induce reverse causation. Reporting the Step 7 E-value quantifies the minimum confounder-exposure and confounder-outcome strength required to explain away the observed association.
+3. **Alternative Design Contrast:** With longitudinal EHR hemoglobin trajectories, emulating a dynamic threshold intervention (`LMTP` or `LTMLE`) aligned at an outpatient index visit would prevent prevalent-exposure bias and adjust for time-varying renal function.
+
+---
+
+# References
+
+- Hernán MA, Robins JM. *Causal Inference: What If*. Boca Raton: Chapman & Hall/CRC; 2020.
+- Petersen ML, van der Laan MJ. Causal models and learning from data: integrating causal modeling and statistical estimation. *Epidemiology*. 2014;25(3):418-426.
+- VanderWeele TJ, Ding P. Sensitivity analysis in observational research: introducing the E-value. *Annals of Internal Medicine*. 2017;167(4):268-274.

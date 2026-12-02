@@ -1,0 +1,157 @@
+---
+title: "Session 14b: Difference-in-Differences, Event Studies, and Staggered Rollouts in R"
+subtitle: "PBHLT 7115: Causal Methods in Public Health"
+author: "Andy Wilson · University of Utah"
+date: "Spring 2027"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: cosmo
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 9, fig.height = 5.5)
+library(tidyverse)
+library(fixest)
+```
+
+# Part 1: ACA Medicaid Expansion ($2 \times 2$ Panel)
+
+Beginning in 2014, the Affordable Care Act enabled states to expand Medicaid eligibility. We load state-by-year adult uninsured percentages from the U.S. Census Small Area Health Insurance Estimates (`aca_medicaid_did.csv`, 2010 to 2019) and first isolate the clean $2 \times 2$ comparison between **2014 expanders** and **never-expansion states**.
+
+```{r load-data}
+aca <- read_csv("aca_medicaid_did.csv", show_col_types = FALSE)
+
+aca_simple <- aca %>%
+  filter(is.na(expansion_year) | expansion_year == 2014) %>%
+  mutate(
+    post = ifelse(year >= 2014, 1, 0),
+    expansion = ifelse(expanded, 1, 0),
+    group = ifelse(expanded, "Expansion (2014)", "Never Expanded")
+  )
+
+cat("States in 2x2 sample:", n_distinct(aca_simple$state_name), "\n")
+cat("  Expanded in 2014:", n_distinct(aca_simple$state_name[aca_simple$expansion == 1]), "\n")
+cat("  Never expanded:  ", n_distinct(aca_simple$state_name[aca_simple$expansion == 0]), "\n")
+```
+
+## Visual Trajectory Check
+
+```{r visual-did, fig.height=5}
+annual_means <- aca_simple %>%
+  group_by(group, year) %>%
+  summarize(mean_uninsured = mean(pct_uninsured), .groups = "drop")
+
+ggplot(annual_means, aes(x = year, y = mean_uninsured, color = group)) +
+  geom_line(linewidth = 1.2) +
+  geom_point(size = 3) +
+  geom_vline(xintercept = 2013.5, linetype = "dashed",
+             color = "goldenrod", linewidth = 1) +
+  annotate("text", x = 2013.7, y = max(annual_means$mean_uninsured) * 0.96,
+           label = "2014 Expansion", fontface = "bold",
+           color = "#9a7008", hjust = 0, size = 3.6) +
+  scale_color_manual(values = c("Expansion (2014)" = "#1E64B4",
+                                "Never Expanded" = "#BE3C3C")) +
+  labs(title = "Adult Uninsured Rate: 2014 Expansion vs. Never-Expanded States",
+       subtitle = "Empirical U.S. Census SAHIE state panel, 2010 to 2019",
+       x = "Year", y = "Uninsured (%)", color = NULL) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "bottom")
+```
+
+## Hand-Computed $2 \times 2$ ATT Table
+
+```{r did-by-hand}
+cells <- aca_simple %>%
+  mutate(period = ifelse(post == 1, "Post (2014-2019)", "Pre (2010-2013)")) %>%
+  group_by(group, period) %>%
+  summarize(mean_uninsured = mean(pct_uninsured), .groups = "drop") %>%
+  pivot_wider(names_from = period, values_from = mean_uninsured)
+
+cells %>% knitr::kable(digits = 2, caption = "Empirical 2x2 Difference-in-Differences Table (Census SAHIE)")
+
+Y_T_post <- cells$`Post (2014-2019)`[cells$group == "Expansion (2014)"]
+Y_T_pre  <- cells$`Pre (2010-2013)`[cells$group == "Expansion (2014)"]
+Y_C_post <- cells$`Post (2014-2019)`[cells$group == "Never Expanded"]
+Y_C_pre  <- cells$`Pre (2010-2013)`[cells$group == "Never Expanded"]
+
+did_hand <- (Y_T_post - Y_T_pre) - (Y_C_post - Y_C_pre)
+cat("Hand-computed 2x2 DiD:", round(did_hand, 3), "percentage points\n")
+```
+
+## OLS Interaction vs. Two-Way Fixed Effects
+
+$$Y_{st} = \alpha + \beta_1 \, \mathrm{Post}_t + \beta_2 \, \mathrm{Expansion}_s + \beta_3 \, (\mathrm{Post}_t \times \mathrm{Expansion}_s) + \varepsilon_{st}$$
+
+```{r did-regression}
+did_ols  <- lm(pct_uninsured ~ post * expansion, data = aca_simple)
+did_twfe <- feols(pct_uninsured ~ post:expansion | state_fips + year,
+                  data = aca_simple, cluster = ~state_fips)
+
+tibble(
+  Estimator = c("2x2 Cell Means", "Pooled OLS (unclustered)", "TWFE (state-clustered)"),
+  ATT_Estimate = c(did_hand, coef(did_ols)["post:expansion"], coef(did_twfe)["post:expansion"]),
+  Std_Error = c(NA_real_, summary(did_ols)$coefficients["post:expansion", "Std. Error"], se(did_twfe)["post:expansion"])
+) %>%
+  knitr::kable(digits = 3, caption = "Identical point estimates; clustering accounts for within-state serial correlation")
+```
+
+---
+
+# Part 2: Dynamic Event Study (`fixest::i`)
+
+Estimating year-by-year relative coefficients ($\delta_k$ relative to $2013$, $k = -1$) lets us inspect pre-2014 parallel trends alongside post-2014 effect dynamics:
+
+```{r event-study, fig.height=5}
+aca_simple <- aca_simple %>%
+  mutate(rel_year = year - 2014)
+
+es_2014 <- feols(pct_uninsured ~ i(rel_year, expansion, ref = -1) | state_fips + year,
+                 data = aca_simple, cluster = ~state_fips)
+
+iplot(es_2014,
+      main = "Event Study: 2014 Medicaid Expansion and Adult Uninsured Rate",
+      xlab = "Years Relative to 2014 Expansion (ref = -1)",
+      ylab = "Estimated Difference vs. 2013 (percentage points)")
+abline(h = 0, lty = 2, col = "gray50")
+```
+
+---
+
+# Part 3: Full Staggered Panel & Sun-Abraham (`fixest::sunab`)
+
+Now include the **late-expanding states** (adopting in 2015, 2016, and 2019). Static TWFE mixes clean comparisons against never-treated states with forbidden comparisons against already-treated 2014 states (Goodman-Bacon, 2021). Coding never-treated states with a far-future cohort (`10000`) lets `fixest::sunab()` estimate cohort-clean dynamic ATTs:
+
+```{r staggered-sunab, fig.height=5}
+aca_staggered <- aca %>%
+  mutate(
+    treated_now = ifelse(!is.na(expansion_year) & year >= expansion_year, 1, 0),
+    cohort_sa = ifelse(is.na(expansion_year), 10000, expansion_year)
+  )
+
+twfe_staggered <- feols(pct_uninsured ~ treated_now | state_fips + year,
+                        data = aca_staggered, cluster = ~state_fips)
+
+sunab_staggered <- feols(pct_uninsured ~ sunab(cohort_sa, year) | state_fips + year,
+                         data = aca_staggered, cluster = ~state_fips)
+
+summary(twfe_staggered)
+summary(sunab_staggered, agg = "att")
+
+iplot(sunab_staggered,
+      main = "Sun & Abraham Interaction-Weighted Event Study (All 50 States + DC)",
+      xlab = "Years Relative to State Medicaid Expansion (ref = -1)",
+      ylab = "Cohort-Weighted ATT (percentage points)")
+abline(h = 0, lty = 2, col = "gray50")
+```
+
+---
+
+# References
+
+1. U.S. Census Bureau, Small Area Health Insurance Estimates (SAHIE), 2010 to 2019.
+2. Goodman-Bacon A. Difference-in-differences with variation in treatment timing. *Journal of Econometrics*. 2021;225(2):254-277.
+3. Sun L, Abraham S. Estimating dynamic treatment effects in event studies with heterogeneous treatment effects. *Journal of Econometrics*. 2021;225(2):175-199.

@@ -1,0 +1,889 @@
+% PBHLT 7115 Clinical Arc, C1: Crude Effects and the Causal Roadmap, on a Real ICU Question
+% 32 frames, ~75 minutes. Build (from this folder):
+%   BIBINPUTS=../../shared: latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build L1_slides.tex
+% Real-data numbers are transcribed from the repositioning report and
+% results/longitudinal/repositioning/tmle_estimates.csv; simulated numbers come
+% from figures/full/numbers_L1.tex through the \Lone... macros.
+\documentclass[aspectratio=169]{beamer}
+\input{../../clinical-arc-shared/pbhlt_beamer_preamble.tex}
+\loadnumbers{../../clinical-arc-shared/numbers_defaults_L1.tex}{../figures/full/numbers_L1.tex}
+
+\title{Clinical Arc I: Crude Effects and the Causal Roadmap\\ on ICU Repositioning}
+\subtitle{Session 11b (C1): Does repositioning protect against pressure injury?}
+
+\begin{document}
+
+% ============================================================
+% FRAME 1: TITLE
+% ============================================================
+\pbhlttitleframe
+
+% ============================================================
+% PART 1: THE QUESTION AND THE PATIENTS (Frames 2-5)
+% ============================================================
+\section{The Question and the Patients}
+
+% ============================================================
+% FRAME 2: WHERE WE'VE BEEN
+% ============================================================
+\begin{frame}{Where We've Been, and What Is New Today}
+
+\begin{center}
+\begin{tikzpicture}[
+  week/.style={draw, rounded corners, minimum width=1.6cm, minimum height=0.75cm, align=center, font=\scriptsize},
+  arrow/.style={-{Stealth[length=2mm]}, thick, confoundergray}
+]
+\node[week, fill=exposureblue!30, thick] (w3a) at (0,0) {\textbf{3a}\\Roadmap};
+\node[week, fill=confoundergray!15] (w5b) at (2.4,0) {4a\\IPW};
+\node[week, fill=confoundergray!15] (w6a) at (4.8,0) {6a\\G-comp};
+\node[week, fill=confoundergray!15] (w6b) at (7.2,0) {6b\\TMLE};
+\node[week, fill=confoundergray!15] (w8a) at (9.6,0) {8a/11a\\LTMLE/CCW};
+\node[week, fill=accentorange!25, thick] (c1) at (12.2,0) {\textbf{11b}\\today};
+\draw[arrow] (w3a) -- (w5b);
+\draw[arrow] (w5b) -- (w6a);
+\draw[arrow] (w6a) -- (w6b);
+\draw[arrow] (w6b) -- (w8a);
+\draw[arrow] (w8a) -- (c1);
+\draw[decorate, decoration={brace, amplitude=5pt}, thick, confoundergray] (1.4, -0.7) -- (10.6, -0.7);
+\node[confoundergray, font=\scriptsize] at (6, -1.2) {estimators, on synthetic examples};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.4em}
+
+\textbf{Applied review of 3a}: the causal roadmap and the target trial, walked step by step on one real ICU question \citep{petersen2014roadmap,hernan2016targettrial}.
+
+\vspace{0.4em}
+
+\textbf{One new idea}: \colorbox{highlightyellow}{measurement as a node in the DAG}. The database records nursing documentation; the question is about care delivered.
+
+\vspace{0.4em}
+
+{\small C2 picks up the estimators (6b, 8a) on the same question; C3 asks who responds.}
+
+\end{frame}
+
+% ============================================================
+% FRAME 3: TRANSITION
+% ============================================================
+\transition{Does turning protect?}{Repositioning is the most canonical nursing intervention against pressure injury.\\ The ICU record charts it every two hours. What can that record tell us?}
+
+% ============================================================
+% FRAME 4: TWO STYLIZED PATIENTS
+% ============================================================
+\begin{frame}{Two Stylized Patients (composites in prose, not patient records)}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Hector} (a composite)
+{\small
+\begin{itemize}
+  \item seventies, ventilated from day one, Braden in the high-risk range
+  \item turned and charted on the two-hour drumbeat, a pressure-reducing device from the first day
+  \item labs drawn many times a day: a heavily documented patient
+  \item a stage 2 pressure injury is documented in the first week
+\end{itemize}
+}
+
+\column{0.48\textwidth}
+\textbf{Lisa} (a composite)
+{\small
+\begin{itemize}
+  \item forties, awake on a stepdown unit, Braden in the mild range
+  \item turns herself; the Turn item says so
+  \item a handful of chartings, a long overnight gap, few labs
+  \item leaves the ICU within days, injury-free
+\end{itemize}
+}
+\end{columns}
+
+\vspace{0.5em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{\small Compare them naively and you conclude that turning and padding cause pressure injuries. That absurdity is the whole methodological problem in miniature.}}
+\end{frame}
+
+% ============================================================
+% FRAME 5: THE ARC'S THESIS
+% ============================================================
+\begin{frame}{Intensity of Care Is a Readout of Risk Before It Is a Treatment}
+
+\begin{center}
+{\large \textit{Every analysis in this arc is a way of taking Hector-versus-Lisa seriously.}}
+\end{center}
+
+\vspace{0.5em}
+
+\begin{columns}[T]
+\column{0.31\textwidth}
+\textbf{C1 (today)}\\[0.2em]
+{\small 8-step Roadmap, Steps 1--5 (\url{https://navigator.tao-rwd.com}). What a crude contrast describes.}
+
+\column{0.31\textwidth}
+\textbf{C2}\\[0.2em]
+{\small Step 6 + CP5 (Session 12a). Point TMLE, longitudinal LTMLE, and LMTP day by day.}
+
+\column{0.31\textwidth}
+\textbf{C3}\\[0.2em]
+{\small Steps 5, 6, 8 (Session 12b). VTE, causal forests, RATE, and TE-VIM, setting up Week 13 CAPRE.}
+\end{columns}
+
+\vspace{0.8em}
+
+\textbf{Key message of C1}: \colorbox{highlightyellow}{A crude effect is a fact about who got the care, rather than what the care did.}
+
+\end{frame}
+
+% ============================================================
+% PART 2: ROADMAP STEPS 1-5 ON TURNING (Frames 6-14)
+% ============================================================
+\section{Roadmap Steps 1--5, on Turning}
+
+% ============================================================
+% FRAME 6: STEP 1, THE QUESTION
+% ============================================================
+\begin{frame}{Step 1: The Question, Stated So It Can Fail}
+
+\textbf{Population}: adult first ICU stays, injury-free and still observed at hour 48 (a landmark cohort).
+
+\vspace{0.3em}
+
+\textbf{Exposure}: regular repositioning during hours 0--48.
+
+\vspace{0.3em}
+
+\textbf{Outcome}: hospital-acquired pressure injury (HAPrI) by hour 384 (day 16).
+
+\vspace{0.3em}
+
+\textbf{Contrast}: risk of injury had everyone been turned regularly, versus had nobody been.
+
+\vspace{0.8em}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Why a landmark at hour 48?}
+{\small Exposure is summarised over a window that is complete before follow-up starts; a stay that ends inside the window cannot be ``exposed'' by surviving it \citep{suissa2008immortal}.}
+
+\column{0.48\textwidth}
+\textbf{Why ``regular''?}
+{\small Nurses do not turn or not turn; they turn on a schedule or lapse from it. Three codings of ``regular'' appear on frame 13.}
+\end{columns}
+
+\vspace{0.5em}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 7: TARGET TRIAL FORM
+% ============================================================
+\begin{frame}{Step 1, in Target-Trial Form}
+
+\begin{center}
+{\scriptsize
+\begin{tabular}{p{3.2cm}p{9.2cm}}
+\toprule
+\textbf{Element} & \textbf{The turning trial we would run} \\
+\midrule
+Eligibility & adult first ICU stay, injury-free and observed at hour 48 \\
+Strategies & turn at least every 2--3 h for hours 0--48, versus usual care with lapses \\
+\textcolor{uteahred}{\textbf{Assignment}} & randomised at admission; \textcolor{uteahred}{\textbf{in the data: observed only as charting}} \\
+Follow-up & hour 48 to hour 384, discharge, or death \\
+Outcome & first documented HAPrI \\
+Causal contrast & intention-to-turn, and per-protocol \\
+\textcolor{uteahred}{\textbf{Analysis plan (and adherence monitoring)}} & adjusted comparison of injury risk; adherence monitored by observation. \textcolor{uteahred}{\textbf{In the data: the chart is the only witness}} \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.4em}
+
+{\small Seven elements \citep{hernan2016targettrial}; the red rows are the ones the record cannot fill. Assignment and adherence are both known to us only through what a nurse wrote down.}
+
+\end{frame}
+
+% ============================================================
+% FRAME 8: STEP 2, THE DAG (REAL)  *** CRITICAL ***
+% ============================================================
+\begin{frame}{Step 2: The Causal Model}
+
+\begin{columns}[T]
+\column{0.62\textwidth}
+\begin{center}
+\includegraphics[width=\textwidth]{fig_repo_dag}
+\end{center}
+
+\column{0.36\textwidth}
+{\small
+\textbf{Read it left to right.}
+\begin{itemize}
+  \item severity $\to$ perceived risk $\to$ turning $\to$ pressure $\to$ injury
+  \item severity $\to$ tissue tolerance $\to$ injury
+  \item teal arrows: the \textbf{measurement step}; what we see is the charted record
+  \item dashed boxes are latent; solid boxes are in MIMIC-IV \citep{johnson2023mimiciv}
+\end{itemize}
+}
+\end{columns}
+
+\vspace{0.3em}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 9: TWO CONFOUNDING PATHS AND ONE MEASUREMENT STEP (TikZ)
+% ============================================================
+\begin{frame}{Two Confounding Paths and One Measurement Step}
+
+\begin{center}
+\begin{tikzpicture}[
+  var/.style={rectangle, draw, thick, rounded corners, minimum width=2.1cm, minimum height=0.8cm, align=center, font=\scriptsize},
+  latent/.style={var, dashed, draw=confoundergray, text=confoundergray},
+  arrow/.style={-{Stealth[length=2.5mm]}, thick},
+  conf/.style={-{Stealth[length=2.5mm]}, very thick, uteahred},
+  meas/.style={-{Stealth[length=2.5mm]}, very thick, exposureblue}
+]
+\node[latent] (U) at (0,1.5) {Severity $U$};
+\node[var, fill=confoundergray!20] (W) at (0,-0.6) {Braden $W$};
+\node[latent] (T) at (3.6,0.5) {Turning delivered $T$};
+\node[latent] (P) at (7.2,0.5) {Pressure};
+\node[var, fill=outcomegreen!30] (Y) at (10.8,0.5) {Injury $Y$};
+\node[var, fill=exposureblue!30] (A) at (3.6,-1.7) {Charted $A$};
+\node[latent] (C) at (0,-2.3) {Charting practice};
+
+\draw[conf] (U) -- (W);
+\draw[conf] (W) -- (T);
+\draw[conf] (U) to[bend left=18] (Y);
+\draw[conf] (U) -- (T);
+\draw[arrow] (T) -- (P);
+\draw[arrow] (P) -- (Y);
+\draw[meas] (T) -- (A);
+\draw[meas, dashed] (U) to[bend right=35] (A);
+\draw[meas] (C) -- (A);
+
+\node[uteahred, font=\scriptsize, align=left, anchor=west] at (4.85,-1.55) {\textbf{Path 1}: $A \leftarrow T \leftarrow W \leftarrow U \rightarrow Y$ (indication)\\ \quad and $A \leftarrow T \leftarrow U \rightarrow Y$ (indication beyond $W$)\\ \textbf{Path 2}: $A \leftarrow U \rightarrow Y$ (documentation tracks acuity)};
+\node[exposureblue, font=\scriptsize, anchor=west] at (4.85,-2.55) {\textbf{Blue}: the measurement step, $T \to A$};
+\end{tikzpicture}
+\end{center}
+
+\vspace{-0.2em}\colorbox{highlightyellow}{\parbox{0.95\textwidth}{\small\textbf{Severity enters the record twice}: it raises the true turning need, and it raises documentation intensity. ``More repositioning'' is first of all a label for ``sicker patient.''}}
+
+\end{frame}
+
+% ============================================================
+% FRAME 10: CHARTING IS NOT TURNING
+% ============================================================
+\begin{frame}{Charting Is Not Turning}
+\textbf{The data carry} $A$, a summary of the charted record. \textbf{The question is about} $T$, turning delivered.
+\[
+P(A = 1 \mid T = 1) = \text{sensitivity}, \qquad P(A = 1 \mid T = 0) = 1 - \text{specificity}
+\]
+\begin{columns}[T]
+\column{0.48\textwidth}
+{\small \textbf{Non-differential} (sensitivity and specificity depend on nothing else): a binary contrast on $A$ is pulled toward the null relative to the contrast on $T$.}
+
+\column{0.48\textwidth}
+{\small \textbf{Differential} (the chart is more complete for sicker patients: the dashed arrow $U \to A$): bias in either direction, and it does not vanish with sample size.}
+\end{columns}
+
+\vspace{0.4em}
+
+{\small Draw the measurement as its own node and the choice is forced: adjustment can close the back-door paths into $A$, but it cannot turn $A$ into $T$ \citep{piccininni2020dags}.}
+
+\vspace{0.3em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{The ICU does not record whether anyone was turned. It records that a nurse wrote ``Left Side'' at 14:00.}}
+\end{frame}
+
+% ============================================================
+% FRAME 12: STEP 3, THE DATA
+% ============================================================
+\begin{frame}{Step 3: Consider the Observed Data}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{MIMIC-IV} \citep{johnson2023mimiciv}
+{\scriptsize
+\begin{itemize}
+  \item repositioning is 17 flowsheet items (Position, Turn, Pressure Reducing Device, beds): 12.0 million rows
+  \item landmark cohort: \textbf{31{,}224} stays injury-free at hour 48; \textbf{1{,}562} injuries over \textbf{97{,}904} patient-days
+  \item \textbf{36} hours-0--48 covariates: Braden subscales \citep{bergstrom1987braden}, labs with measured flags, hemodynamics, ventilation, fluids, comorbidity, measurement counts, Turns-by-Self
+\end{itemize}
+}
+
+\column{0.48\textwidth}
+\textbf{The q2h drumbeat}
+{\scriptsize
+\begin{itemize}
+  \item position documented on 99.8\% of eligible stays
+  \item median interval 2.0 h; 94\% within 4 h; peaks at 08:00 and 20:00
+  \item first 48 h: 18.5 Position chartings per stay on average; median longest gap 4.7 h
+  \item the regularity figure is in the study guide
+\end{itemize}
+}
+\end{columns}
+
+\vspace{0.3em}
+
+{\small $O = (W, A, Y)$ per landmark stay: $W$ the 36 covariates, $A$ a charting summary, $Y$ injury by hour 384.}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 13: THREE CODINGS OF ONE EXPOSURE
+% ============================================================
+\begin{frame}{Three Codings of One Exposure}
+\begin{center}
+{\scriptsize
+\begin{tabular}{llrr}
+\toprule
+\textbf{Coding (hours 0--48)} & \textbf{Reads as} & $n$ & $n$ \textbf{exposed} \\
+\midrule
+no gap over 6 h (vs a gap over 6 h) & ``never lapsed badly'' (primary) & 31{,}224 & 21{,}339 \\
+every gap 3 h or less (vs not) & ``strict q2--3h'' & 31{,}224 & 3{,}931 \\
+most vs fewest chartings (tertiles) & ``intensity'' (middle excluded) & 21{,}582 & 12{,}823 \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.4em}
+
+\begin{itemize}
+  \item 32\% of stays gap past 6 h; 13\% never gap past 3 h: the strict coding is rare, and rare \emph{for a reason}.
+  \item Each coding is a different summary of the same record, so each is a different $A$ and a different $\psi_A$.
+  \item None of them is $T$.
+\end{itemize}
+
+\vspace{0.3em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 14: STEP 4, IDENTIFIABILITY  *** CRITICAL ***
+% ============================================================
+\begin{frame}{Step 4: Assess Identifiability, Assumption by Assumption}
+\vspace{0.1em}
+{\scriptsize
+\begin{tabular}{p{2.3cm}p{3.6cm}p{6.4cm}}
+\toprule
+\textbf{Assumption (for $T$)} & \textbf{Formally} & \textbf{On turning} \\
+\midrule
+Exchangeability & $Y(t) \perp\!\!\!\perp T \mid W$ & $W$ must carry everything a nurse saw that moved both the turning and the risk; 36 covariates is the report's attempt. \\[0.1em]
+Positivity & $0 < P(T{=}1 \mid W) < 1$ & strict turning is rare among the mildly ill; C2 preview: propensities of the charted $A$ reach 0.003. \\[0.1em]
+Consistency & $T = t \Rightarrow Y = Y(t)$ & holds for the act. Replace $T$ by the charted $A$ and it breaks: $A = a$ says nothing about turning delivered (frame 10). \\
+\bottomrule
+\end{tabular}
+}
+
+\vspace{0.2em}
+
+{\small Under all three, $\psi_T = E_W\!\left[E(Y \mid T{=}1, W) - E(Y \mid T{=}0, W)\right]$: the g-formula \citep{robins1986,greenland1986identifiability,hernan2020whatif}. The record holds $A$, not $T$: the same functional on $A$ is $\psi_A$, an adjusted association, and $\psi_A \ne \psi_T$.}
+
+\vspace{0.2em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{\scriptsize Identification is a statement about $\psi_T$ from $(W, T, Y)$. With $(W, A, Y)$ the roadmap stops at $\psi_A$; it can tell us exactly where it stops \citep{pearl2009causality}.}}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 11: STEP 5, THE STATISTICAL ESTIMAND
+% ============================================================
+\begin{frame}{Step 5: Define the Statistical Estimand vs.\ the Causal Target}
+\textbf{What we want} (turning delivered, potential outcomes \citep{rubin1974,robins1986}):
+\[
+\psi_T = E\!\left[Y(T{=}1)\right] - E\!\left[Y(T{=}0)\right]
+\]
+\textbf{What a perfect adjustment on the charted $A$ recovers} (the g-formula functional on $A$; an adjusted association, because the chart entry has no causal path to $Y$):
+\[
+\psi_A = E_W\!\left[\,E(Y \mid A{=}1, W) - E(Y \mid A{=}0, W)\,\right]
+\]
+\textbf{What a crude table gives}:
+\[
+\text{RD}_{\text{crude}} = P(Y{=}1 \mid A{=}1) - P(Y{=}1 \mid A{=}0)
+\]
+
+\vspace{0.1em}
+
+{\small
+\begin{tabular}{ll}
+$\text{RD}_{\text{crude}} \ne \psi_A$ & confounding (paths 1 and 2): \textbf{adjustment} addresses this (C2) \\[0.2em]
+$\psi_A \ne \psi_T$ & the measurement step: \textbf{no adjustment} addresses this \\
+\end{tabular}
+}
+
+\vspace{0.2em}
+
+{\small Scale: risk difference per 100 patients, positive $=$ more injuries in the exposed. The report also prints a risk ratio.}
+\end{frame}
+
+% ============================================================
+% PART 3: CRUDE EFFECTS (Frames 15-22)
+% ============================================================
+\section{Crude Effects: Who Gets Turned, and the Showdown}
+
+% ============================================================
+% FRAME 15: TRANSITION
+% ============================================================
+\transition{Who gets turned?}{Before any contrast, look at the allocation.}
+
+% ============================================================
+% FRAME 16: THE CONFOUNDING ENGINE  *** CRITICAL ***
+% ============================================================
+\begin{frame}{The Confounding Engine}
+
+\begin{center}
+\includegraphics[width=0.84\textwidth]{fig_repo_intensity_by_braden}
+\end{center}
+
+\vspace{-0.2em}
+
+{\small Within first-day Braden groups: \textbf{49\%} of high-risk stays sit in the most-charted tertile against \textbf{28\%} of mild-risk stays; a longest gap over 6 h occurs in \textbf{44\%} of mild-risk but \textbf{24\%} of high-risk stays; ``Turns by Self'' is charted for \textbf{81\%} of mild-risk versus \textbf{19\%} of high-risk patients.}
+
+\vspace{0.2em}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 17: THE DEVICE EXAMPLE
+% ============================================================
+\begin{frame}{The Device Example}
+
+A named prophylactic device (Mepilex, wedges, boots, pads) appears on \textbf{47\%} of high-risk versus \textbf{33\%} of mild-risk stays.
+
+\vspace{0.5em}
+
+Within every Braden group, device-charted patients have roughly \textbf{twice} the injury rate. High risk: \textbf{27.6 vs 13.9} injuries per 1{,}000 patient-days.
+
+\vspace{0.8em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{Nobody believes the Mepilex causes the injury. The Mepilex finds the patients the nurses were right to worry about.}}
+
+\vspace{0.8em}
+
+{\small This is confounding by indication in its purest form: the indication is a clinical judgment, it is well calibrated, and it is only partly written down. Any contrast on a marker of care inherits it.}
+
+\vspace{0.3em}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 18: THE CRUDE RISK DIFFERENCES
+% ============================================================
+\begin{frame}{The Crude Risk Differences}
+\begin{center}
+{\scriptsize
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Exposure (hours 0--48)} & \textbf{risk, exposed} & \textbf{risk, unexposed} & \textbf{crude RD} & \textbf{adjusted} \\
+\midrule
+no gap over 6 h (vs a gap over 6 h) & 5.6\% & 3.8\% & $+1.75$ & \textcolor{confoundergray}{C2} \\
+every gap 3 h or less (vs not) & 7.4\% & 4.7\% & $+2.72$ & \textcolor{confoundergray}{C2} \\
+most vs fewest chartings (tertiles) & 6.3\% & 3.4\% & $+2.86$ & \textcolor{confoundergray}{C2} \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+{\small RD per 100 patients, HAPrI by hour 384; positive $=$ more documented repositioning, more injuries. Transcribed from the committed estimates table; the adjusted column stays hidden until C2.}
+
+\vspace{0.4em}
+
+\begin{itemize}
+  \item Crudely, the intensively repositioned do \emph{worse} under every coding.
+  \item Frames 16 and 17 predicted this before any outcome was tabulated.
+  \item What is this a fact about? \colorbox{highlightyellow}{Who got the care.}
+\end{itemize}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 19: THE SHOWDOWN  *** CRITICAL ***
+% ============================================================
+\begin{frame}{The Showdown: Measurement Runs Hot, Repositioning Runs Flat}
+
+\begin{center}
+\includegraphics[width=0.96\textwidth]{fig_repo_showdown}
+\end{center}
+
+{\small Same landmark cohort, stratified by first-day Braden group. Injury-rate ratio, most- vs fewest-documented tertile, hours 0--48, once for lab draws and once for position chartings. Lab draws: \textbf{3.7$\times$} (mild), \textbf{2.6$\times$} (moderate), \textbf{2.1$\times$} (high). Position chartings: \textbf{1.4$\times$}, \textbf{1.1$\times$}, \textbf{0.9$\times$}.}
+
+\vspace{0.2em}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 20: READING THE SHOWDOWN
+% ============================================================
+\begin{frame}{Reading the Showdown}
+\vspace{0.1em}
+{\small
+\begin{itemize}
+  \item Both are forms of documentation intensity; both track acuity. Inside the \emph{same} nursing-risk stratum, the phlebotomy signal carries several times more injury information than the turning signal.
+  \item \colorbox{highlightyellow}{Measurement density is the hot wire in this dataset.} The 2024 AJCC prediction model found the same thing from the other direction: its top predictors are measurement counts \citep{alderden2024ajcc,alderden2018ml}.
+  \item Repositioning charting, for all its 1.8 million hours-0--48 rows, is nearly uninformative about who gets hurt. How often the chart is \emph{touched} for labs says more about who gets injured than how often position is charted.
+\end{itemize}
+}
+
+\vspace{0.3em}
+
+{\small The report's own summary of the mood: what we found will shock Team Whirlybird to her very core :)}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 21: CODE, A SIMULATED ICU WHERE TURNING HELPS
+% ============================================================
+\begin{frame}[fragile]{A Simulated ICU Where Turning Helps}
+\vspace{-0.3em}
+\begin{columns}[T]
+\column{0.49\textwidth}
+{\tiny
+\begin{verbatim}
+sim <- sim_icu(n = 5000, seed = 7115,
+               effect_mode = "immobile_only",
+               sens = 0.85, spec = 0.95)
+pt <- to_point(sim)   # A charted, T delivered (oracle), Y
+# crude 2x2 on the charted exposure A
+r <- prop.table(table(pt$A, pt$Y), 1)
+rd_crude <- 100 * (r[2, 2] - r[1, 2])
+# Mantel-Haenszel RISK ratio by severity tertile
+# (RR_MH = sum a_k n0k/n_k over sum b_k n1k/n_k; the
+#  script's mh(); not mantelhaen.test's odds ratio)
+sev <- cut(pt$braden0, quantile(pt$braden0, 0:3 / 3),
+           include.lowest = TRUE)
+num <- den <- 0
+for (k in split(seq_len(nrow(pt)), sev)) {
+  x <- pt[k, ]; nk <- nrow(x)
+  n1 <- sum(x$A); n0 <- nk - n1
+  num <- num + sum(x$Y[x$A == 1]) * n0 / nk
+  den <- den + sum(x$Y[x$A == 0]) * n1 / nk
+}
+rr_mh <- num / den
+\end{verbatim}
+}
+
+\column{0.49\textwidth}
+{\tiny
+\begin{verbatim}
+ADJ <- c(W_COLS, paste0(L_COLS, "_1"))  # W + day-1 record
+# g-computation by hand: glm(Y ~ A + W), standardise
+q  <- glm(reformulate(c("A", ADJ), "Y"), binomial, pt)
+d1 <- d0 <- pt; d1$A <- 1L; d0$A <- 0L
+rd_g <- 100 * mean(predict(q, d1, type = "response") -
+                   predict(q, d0, type = "response"))
+# stabilised IPW (Hajek)
+gh <- fitted(glm(reformulate(ADJ, "A"), binomial, pt))
+pa <- mean(pt$A)
+sw <- ifelse(pt$A == 1, pa / gh, (1 - pa) / (1 - gh))
+m  <- function(v) weighted.mean(pt$Y[pt$A == v],
+                                sw[pt$A == v])
+rd_ipw <- 100 * (m(1) - m(0))
+\end{verbatim}
+}
+{\scriptsize
+$\hat{\psi}_{\text{IPW}} = \frac{\sum_i sw_i A_i Y_i}{\sum_i sw_i A_i} - \frac{\sum_i sw_i (1{-}A_i) Y_i}{\sum_i sw_i (1{-}A_i)}$ (H\'ajek),\\
+$sw_i = P(A{=}A_i) \,/\, \hat g(A_i \mid W_i)$ (stabilised weight)
+}
+\end{columns}
+
+\vspace{0.2em}
+
+{\scriptsize Mirrors \texttt{L1\_crude\_roadmap.R}. \simtruth{RD of turning delivered $T$ is \LoneTruthRDT\ per 100; the oracle adjusted association for the charted $A$ is \LoneTruthRDA\ per 100 (stay-level Monte Carlo of the attenuation identity).}}
+\end{frame}
+
+% ============================================================
+% FRAME 22: NAIVE VS TRUTH
+% ============================================================
+\begin{frame}{Simulated Truth Versus the Chart}
+\begin{center}
+\includegraphics[height=0.26\textheight]{fig_L1_naive_vs_truth}\hspace{0.4em}
+\includegraphics[height=0.26\textheight]{fig_L1_who_gets_charted}\hspace{0.4em}
+\includegraphics[height=0.26\textheight]{fig_L1_intensity_gradient}
+\end{center}
+
+\vspace{-0.5em}
+
+\begin{center}
+{\tiny\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llll}
+\toprule
+\textbf{Estimator} & \textbf{RD per 100} & \textbf{Estimator} & \textbf{RD per 100} \\
+\midrule
+crude, charted $A$ & \simest{\LoneCrudeRDA} & g-computation, $A$ & \simest{\LoneGcompRD\ \LoneGcompCI} \\
+crude, delivered $T$ & \simest{\LoneCrudeRDT} & stabilised IPW, $A$ & \simest{\LoneIPWRD\ \LoneIPWCI} \\
+MH risk ratio of $A$, severity tertiles & \simest{\LoneMHRR} & largest stabilised weight & \simest{\LoneWeightMax} \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{-0.2em}
+
+{\scriptsize \simtruth{the simulation knows turning helps (turning delivered changes risk by \LoneTruthRDT\ per 100); the chart still says it hurts (crude RD on $A$ above).} Left: every estimator against the oracle (solid: $T$; dashed: the adjusted association for $A$). The simulated engine (middle) and the simulated showdown (right) reproduce the real pattern by construction: turning follows perceived risk, and so does documentation.}
+\end{frame}
+
+% ============================================================
+% PART 4: WHAT A CRUDE EFFECT CAN AND CANNOT SAY (Frames 23-29)
+% ============================================================
+\section{What a Crude Effect Can and Cannot Say}
+
+% ============================================================
+% FRAME 23: TRANSITION
+% ============================================================
+\transition{What can a crude effect say?}{More than nothing, less than you were told.}
+
+% ============================================================
+% FRAME 24: CAN AND CANNOT
+% ============================================================
+\begin{frame}{What It Can Say, and What It Cannot}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{It can say}
+{\small
+\begin{itemize}
+  \item the \textbf{direction of indication}: who the unit decided needed the care
+  \item that the judgment is \textbf{calibrated}: Braden, devices, and lapses all line up with later injury
+  \item that \textbf{documentation is prognostic}: a chart touched often belongs to a patient at risk
+  \item the \textbf{sign of the bias} an adjustment must remove, and roughly how much there is to remove
+\end{itemize}
+}
+
+\column{0.48\textwidth}
+\textbf{It cannot say}
+{\small
+\begin{itemize}
+  \item whether turning changes anyone's risk, in either direction
+  \item which patients, if any, benefit (C3)
+  \item whether a q2h policy would do better than observed care (C2)
+  \item anything about turning \emph{delivered}, because the exposure is the record
+\end{itemize}
+}
+\end{columns}
+
+\vspace{0.5em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{A crude effect is a fact about who got the care, rather than what the care did.}}
+\end{frame}
+
+% ============================================================
+% FRAME 25: MEASUREMENT AS SIGNAL VS MEASUREMENT AS TREATMENT
+% ============================================================
+\begin{frame}{Measurement as Signal, Measurement as Treatment}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{As signal}
+{\small
+\begin{itemize}
+  \item lab-draw counts, charting counts, device flags: all readouts of acuity and of attention
+  \item superb \textbf{predictors}; the prediction model is built on them \citep{alderden2024ajcc}
+  \item the right use: triage, early warning, resource planning
+\end{itemize}
+}
+
+\column{0.48\textwidth}
+\textbf{As treatment}
+{\small
+\begin{itemize}
+  \item ``more charting'' is not an intervention anyone can assign
+  \item the intervention is turning; its charted shadow is the exposure we have
+  \item the right use: a causal question needs a node for the act and a node for the record, and an honest arrow between them
+\end{itemize}
+}
+\end{columns}
+
+\vspace{0.7em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{The same column of the database can be an excellent predictor and a useless exposure. Which it is depends on the question, not on the column.}}
+
+\end{frame}
+
+% ============================================================
+% FRAME 26: STEP 7 PREVIEW, NEGATIVE CONTROLS
+% ============================================================
+\begin{frame}{Step 7 Preview: Sensitivity Analysis and Negative Controls}
+\vspace{0.1em}
+{\small
+\textbf{Idea} \citep{lipsitch2010negativecontrols}: pick an outcome the exposure \emph{cannot} cause but that shares its confounding. If the ``effect'' on it is not null, the confounding is still there.
+
+\vspace{0.4em}
+
+\textbf{On turning}: next-day death. A charted turn cannot cause or prevent tomorrow's death, but severity drives both the chart and the death. The report's heterogeneity supplement runs exactly this control day by day: an adequately charted day is followed by about one eighth the next-day mortality, which charting cannot cause. That is confounding by indication, measured in full (C3 returns to it).
+
+\vspace{0.4em}
+
+\textbf{In the simulation} the confounding is tunable: \simest{the g-computation RD moves from \LoneGcompRD\ to \LoneUconfRD\ per 100 when the unmeasured severity $U$ also drives $A$ and $Y$;} C3 runs the death control at both strengths.
+}
+
+\vspace{0.2em}
+
+\colorbox{highlightyellow}{\parbox{0.95\textwidth}{\small A negative control does not fix confounding. It tells you whether you are allowed to believe you fixed it.}}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 27: STEP 8, INTERPRETATION
+% ============================================================
+\begin{frame}{Step 8: Interpretation, Written Before the Estimate}
+\textbf{The roadmap asks for the interpretation in advance.} For the crude contrasts on frame 18:
+
+\vspace{0.3em}
+
+\begin{enumerate}
+  \item The exposure is nursing documentation, not turning delivered.
+  \item Positive crude RDs under every coding are what confounding by indication predicts; frames 16 and 17 show the engine.
+  \item Nobody should read these numbers as turning hurting patients, and nobody can read them as turning protecting patients either.
+  \item \colorbox{highlightyellow}{The record audits the process, rather than the protection.}
+\end{enumerate}
+
+\vspace{0.4em}
+
+{\small Writing this down before C2 is the discipline: when adjustment removes most of the excess and leaves the estimate on the null, the sentence above is still the sentence. Adjustment can change the number; it cannot change what the number is about.}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 28: IN-CLASS EXERCISE
+% ============================================================
+\begin{frame}{In-Class Exercise (8 minutes, pairs)}
+
+\textbf{The exposure}: a prophylactic device (Mepilex, wedges, boots, pads) charted in hours 0--48.
+
+\vspace{0.4em}
+
+\textbf{Task}: fill in the seven target-trial elements for ``prophylactic device versus none.'' Then \textbf{circle the element the ICU record cannot fill}, and say in one sentence why.
+
+\vspace{0.6em}
+
+\begin{columns}[T]
+\column{0.48\textwidth}
+{\small
+\begin{enumerate}
+  \item Eligibility
+  \item Strategies
+  \item Assignment
+  \item Follow-up
+\end{enumerate}
+}
+\column{0.48\textwidth}
+{\small
+\begin{enumerate}
+  \setcounter{enumi}{4}
+  \item Outcome
+  \item Causal contrast
+  \item Analysis plan (and adherence monitoring)
+\end{enumerate}
+}
+\end{columns}
+
+\vspace{0.6em}
+
+{\small Hint: ``device charted'' is a nurse's decision plus a nurse's note. Which of those is the exposure, and which of the seven elements has to pretend otherwise?}
+
+\end{frame}
+
+% ============================================================
+% FRAME 29: COMPARISON TABLE
+% ============================================================
+\begin{frame}{Crude, Adjusted, Causal: Three Different Sentences}
+\begin{center}
+{\scriptsize
+\begin{tabular}{p{1.8cm}p{3.7cm}p{3.5cm}p{2.9cm}}
+\toprule
+ & \textbf{Crude} & \textbf{Adjusted} & \textbf{Causal} \\
+\midrule
+Quantity & $P(Y{=}1{\mid}A{=}1) - P(Y{=}1{\mid}A{=}0)$ & $E_W[\,E(Y{\mid}A{=}1,W) - E(Y{\mid}A{=}0,W)\,]$ & $E[Y(T{=}1)] - E[Y(T{=}0)]$ \\[0.3em]
+A fact about & who got the care & who got the care, given $W$ & what the care did \\[0.3em]
+Needs & a 2$\times$2 table & exchangeability, positivity, a model (C2) & all of that, and consistency for $T$ \\[0.3em]
+On turning & positive under every coding & C2 & out of reach of this record \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\vspace{0.4em}
+
+{\small The adjusted column is where TMLE (6b), LTMLE and LMTP (8a) live; C2 fills it. The causal column needs a different measurement, not a different estimator.}
+
+\vspace{0.1em}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% PART 5: CLOSE (Frames 30-32)
+% ============================================================
+\section{Takeaways}
+
+% ============================================================
+% FRAME 30: FIVE TAKEAWAYS
+% ============================================================
+\begin{frame}{Five Takeaways}
+
+\begin{textblock*}{1.5cm}(0.88\paperwidth,0.04\paperheight)
+  \IfFileExists{../../clinical-arc-shared/images/fireworks.png}{\includegraphics[width=1.3cm]{fireworks.png}}{}
+\end{textblock*}
+
+{\footnotesize
+\begin{enumerate}
+  \item \textbf{State the question so it can fail}: population, exposure window, outcome horizon, contrast. A landmark cohort keeps the exposure complete before follow-up starts.
+  \item \textbf{Draw the measurement as a node.} The record is $A$; the act is $T$. Adjustment closes paths into $A$; it never converts $A$ into $T$.
+  \item \textbf{Look at the allocation before the outcome.} Severity enters the record twice: it raises the turning need and the documentation intensity.
+  \item \textbf{Measurement density is the hot wire.} Lab draws carry several times the injury signal of position chartings inside the same Braden stratum.
+  \item \textbf{Write the interpretation before the estimate.} The record audits the process, rather than the protection.
+\end{enumerate}
+}
+\vspace{-0.4em}
+\begin{center}
+{\small \textit{``A crude effect is a fact about who got the care, rather than what the care did.''}}
+\end{center}
+\realcaveat
+
+\end{frame}
+
+% ============================================================
+% FRAME 31: NEXT
+% ============================================================
+\begin{frame}{Next: the Same Question, Three More Times}
+\vspace{0.1em}
+{\small
+\textbf{Session 12a (C2)}: Step 6 + Checkpoint 5. Point-treatment TMLE (6b) removes most of the crude excess and lands near the null; LTMLE and LMTP (8a) evaluate day-by-day turning policies with cumulative ESS audits.
+
+\vspace{0.4em}
+
+\textbf{Session 12b (C3)}: Who responds? VTE, causal forests, honest RATE, and TE-VIM, built from the EIF (7a) and SuperLearner (6a), bridging directly to Week 13 (XAI and CAPRE causal recourse).
+
+\vspace{0.4em}
+
+\textbf{Callback to 11a}: Clone-censor-weight and LTMLE handle time-zero grace windows; C2 extends longitudinal targeting to daily ICU shifts.
+
+\vspace{0.4em}
+
+\textbf{Before C2}: study guide exercises 1--4; run \texttt{L1\_crude\_roadmap.R smoke} and read the printed truths. \simest{the crude RD on the chart is \LoneCrudeRDA\ per 100.} \simtruth{the RD of turning delivered is \LoneTruthRDT.} Carry both numbers into C2.
+}
+\realcaveat
+\end{frame}
+
+% ============================================================
+% FRAME 32: REFERENCES
+% ============================================================
+\begin{frame}[allowframebreaks]{References}
+\tiny
+\bibliographystyle{plainnat}
+\bibliography{lectures}
+\end{frame}
+
+\end{document}

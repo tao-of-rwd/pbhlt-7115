@@ -1,0 +1,112 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+
+\definecolor{queryred}{HTML}{950606}
+\definecolor{datateal}{HTML}{0891B2}
+\definecolor{modelgreen}{HTML}{008F5D}
+\definecolor{softblue}{HTML}{EEF5FB}
+\definecolor{muted}{HTML}{6B6258}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=queryred,
+  urlcolor=datateal,
+  pdftitle={PBHLT 7115 Homework 9: Quantifying the Causal Gap (Session 9b)}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.5em}
+\setlist[enumerate]{topsep=4pt,itemsep=5pt,leftmargin=1.6em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{muted}{PBHLT 7115: Homework 9 (Quantifying the Causal Gap)}}
+\fancyhead[R]{\small\textcolor{muted}{Includes Checkpoint 4 (\texttt{CP4})}}
+\fancyfoot[C]{\small\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\psicausal}{\psi^{\mathrm{causal}}}
+\newcommand{\psistat}{\psi^{\mathrm{stat}}}
+\newcommand{\psihat}{\hat{\psi}}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Homework 9: Quantifying the Causal Gap}\\[0.35em]
+  {\normalsize PBHLT 7115: Causal Methods in Public Health (Spring 2027)}\\[0.2em]
+  {\small Companion Interactive Explorer: \texttt{viz/sensitivity\_interactive.html} \quad|\quad Slides: \texttt{slides/session\_09b\_slides.pdf}}
+\end{center}
+
+\vspace{0.3em}
+\noindent\fcolorbox{datateal}{softblue}{\parbox{0.97\textwidth}{%
+\textbf{Core Principle:} Excellent statistical estimation is distinct from credible causal interpretation. Open \texttt{viz/\allowbreak sensitivity\_\allowbreak interactive.html} in your browser alongside the Session 9b slides to distinguish three objects:
+\[
+  \psicausal \quad (\text{causal estimand}), \qquad \psistat \quad (\text{statistical estimand}), \qquad \psihat \quad (\text{sample estimate}).
+\]
+}}
+
+\section*{Part 1: Separating the Three Layers}
+
+\begin{enumerate}[label=\textbf{1.\arabic*.}]
+  \item Define \textbf{causal estimand ($\psicausal$)} in one or two sentences:
+  \vspace{1.6cm}
+  \item Define \textbf{statistical estimand ($\psistat$)} in one or two sentences:
+  \vspace{1.6cm}
+  \item Define \textbf{sample estimate ($\psihat$)} in one or two sentences:
+  \vspace{1.6cm}
+  \item Complete the statement below in one or two sentences using the error decomposition $\psihat - \psicausal = (\psihat - \psistat) + (\psistat - \psicausal)$:\\[0.3em]
+  \emph{A narrow 95\% confidence interval can still mislead a policy decision when \dots}
+  \vspace{1.8cm}
+\end{enumerate}
+
+\newpage
+
+\section*{Part 2: The Six-Patient Potential-Outcomes Audit}
+
+Inspect the \textbf{6 Patients, One Drug, One Hidden Confounder} panel in \texttt{viz/\allowbreak sensitivity\_\allowbreak interactive.html} (or Frame 7 of \texttt{session\_\allowbreak 09b\_\allowbreak slides.pdf}).
+
+\begin{enumerate}[label=\textbf{2.\arabic*.}]
+  \item What is the exact value of the \textbf{causal estimand ($\psicausal$)} across the six patients when both potential outcomes $(Y^0, Y^1)$ are visible?
+  \vspace{1.2cm}
+  \item What is the value of the \textbf{statistical estimand ($\psistat$)} standardized across measured severity $W$ when hidden $U$ is unobserved?
+  \vspace{1.2cm}
+  \item Compare the unadjusted sample difference with the $W$-adjusted G-computation / TMLE estimate ($\psihat$). How much \textbf{statistical error} ($\psihat - \psistat$) remains after adjusting for $W$, and how much \textbf{identification error} ($\psistat - \psicausal$) remains? Explain why in two sentences.
+  \vspace{2.0cm}
+\end{enumerate}
+
+\section*{Part 3: Matching Sensitivity Frameworks to Threats}
+
+State in plain English the specific robustness question answered by each framework:
+
+\begin{enumerate}[label=\textbf{3.\arabic*.}]
+  \item \textbf{Rosenbaum's $\Gamma$ (\texttt{sensitivitymw}):}
+  \vspace{1.2cm}
+  \item \textbf{VanderWeele \& Ding's E-value (and why we also report the CI-limit E-value):}
+  \vspace{1.4cm}
+  \item \textbf{Cinelli \& Hazlett's Robustness Value $RV_q$ (\texttt{sensemakr}):}
+  \vspace{1.2cm}
+  \item \textbf{D\'{\i}az \& van der Laan's Causal Gap / G-Value:} Why is this framing broader than single-confounder formulas?
+  \vspace{1.5cm}
+\end{enumerate}
+
+\section*{Part 4: Critiquing Overconfidence \& Logging Checkpoint 4 (\texttt{CP4})}
+
+\begin{enumerate}[label=\textbf{4.\arabic*.}]
+  \item Respond in three to four sentences to a colleague who writes: \emph{``Because we used cross-fitted TMLE with a rich SuperLearner library and $n = 250{,}000$, our estimate is doubly robust and sensitivity analysis is unnecessary.''}
+  \vspace{2.4cm}
+  \item \textbf{Checkpoint 4 (\texttt{CP4}) Sign-Off:} Update Steps 4 and 7 of your 8-Step Living Study Record (in \href{https://navigator.tao-rwd.com}{Causal Navigator} or \texttt{causal\_\allowbreak roadmap\_\allowbreak study\_\allowbreak record.md}). Below, state in two sentences: (a) your named primary causal-gap threat $U$, and (b) your prespecified quantitative sensitivity tool and decision-reversal threshold.
+  \vspace{2.2cm}
+\end{enumerate}
+
+\end{document}

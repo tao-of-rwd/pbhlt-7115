@@ -1,0 +1,113 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+
+\definecolor{qdmq}{HTML}{950606}
+\definecolor{qdmd}{HTML}{0891B2}
+\definecolor{qdmm}{HTML}{008F5D}
+\definecolor{accent}{HTML}{E07020}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{PBHLT 7115 $\cdot$ Session 05a Study Guide}
+\rhead{Self-Controlled Case Series (SCCS)}
+\cfoot{\thepage}
+
+\newtcolorbox{sccsbox}[1]{
+  colback=orange!5!white,
+  colframe=accent,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\title{\textbf{Session 05a Study Guide}\\[0.35em]
+\large Self-Controlled Case Series (SCCS): Conditional Likelihood, Assumptions, and R Modeling}
+\author{PBHLT 7115: Causal Methods in Public Health $\cdot$ University of Utah\\
+{\small Adapted from Farrington, Whitaker, and Ghebremichael-Weldeselassie (2018), Whitaker et al.\ (2006), and Petersen et al.\ (2016)}}
+\date{Spring 2027}
+
+\begin{document}
+
+\maketitle
+
+\section{Motivation: Eliminating Time-Invariant Confounding by Design}
+
+Cohort and propensity-score methods compare treated individuals against untreated individuals and require measuring every baseline confounder $W$ on open backdoor paths. In vaccine and drug safety surveillance, frail or chronically ill patients often differ systematically in unrecorded ways ($U_i$) from unexposed peers.
+
+The \textbf{Self-Controlled Case Series (SCCS)} design (Farrington, 1995) changes the unit of analysis (Roadmap Step 3) from between-person arms to \textbf{within-person person-time intervals among cases}. Every case serves as their own control across exposed risk windows and unexposed baseline windows.
+
+\begin{sccsbox}{What SCCS Identifies vs.\ What It Omits (Roadmap Steps 4 \& 5)}
+Under its four structural assumptions (\textbf{A1--A4}) and proper adjustment for time-varying confounders (such as age or calendar season), SCCS identifies a \textbf{causal Relative Incidence ($\mathrm{RI} = \exp(\beta)$)}: the ratio of an individual's counterfactual incidence rate during the specified post-exposure risk window relative to baseline observation time. Because non-cases are uninformative and drop out of the conditional likelihood, \textbf{SCCS omits baseline absolute risk and population excess event counts} unless combined with external denominator rates.
+\end{sccsbox}
+
+\section{Data Structure and Piecewise-Constant Conditional Poisson Likelihood}
+
+For each sampled case $i = 1, \dots, N_{\text{cases}}$, SCCS requires integer timeline boundaries (e.g., age in days or calendar days from study start):
+\begin{enumerate}[nosep]
+  \item Observation start ($a_{\text{start}, i}$) and observation end ($a_{\text{end}, i}$), including post-event follow-up time.
+  \item Event day(s) ($a_{\text{event}, i}$).
+  \item Exposure risk window start ($a_{\text{drug}, i}$) and end ($a_{\text{edrug}, i}$).
+\end{enumerate}
+
+Partition case $i$'s observation window $[a_{\text{start}, i}, a_{\text{end}, i}]$ into intervals indexed by age/calendar stratum $j$ and exposure status $k$, with interval duration $e_{ijk}$ and event count $y_{ijk}$. In the underlying cohort Poisson process, case $i$'s incidence rate on $(j, k)$ is:
+\[
+  \lambda_{ijk} = \phi_i U_i \exp(\alpha_j + \beta_k), \qquad \alpha_0 = \beta_0 = 0,
+\]
+where $\phi_i U_i > 0$ captures all fixed multiplicative baseline characteristics and unmeasured individual frailty, $\alpha_j$ captures time-varying age or seasonal effects, and $\beta_k$ is the log relative incidence of exposure level $k$.
+
+Conditioning on individual $i$'s total event count $n_i = \sum_{j,k} y_{ijk} \ge 1$ yields a multinomial likelihood over person-time cells:
+\[
+  L_c(\alpha, \beta) = \prod_{i=1}^{N_{\text{cases}}} \prod_{j,k}
+  \left(
+    \frac{e_{ijk} \exp(\alpha_j + \beta_k)}{\sum_{r,s} e_{irs} \exp(\alpha_r + \beta_s)}
+  \right)^{y_{ijk}}.
+\]
+Notice three immediate algebraic consequences:
+\begin{enumerate}[nosep]
+  \item \textbf{Non-cases ($n_i = 0$) contribute $1$ to $L_c$:} Sampling cases alone yields the exact same conditional maximum likelihood estimator as observing the entire cohort.
+  \item \textbf{Cancellation of $\phi_i U_i$:} Every time-invariant multiplicative factor cancels identically between numerator and denominator.
+  \item \textbf{Time-varying confounders ($\alpha_j$) do NOT cancel:} Age, seasonal viral waves, or rollout calendar periods that shift both exposure probability and background incidence must be modeled explicitly via time splits.
+\end{enumerate}
+
+\section{The Four Structural SCCS Assumptions}
+
+\begin{description}[leftmargin=1.8em, style=nextline]
+  \item[A1. Rare non-recurrent events or independent Poisson recurrences:] Recurrent events within an individual arise from a non-homogeneous Poisson process (conditional on frailty $U_i$), or first events are sufficiently rare in the source population. If a first episode biologically alters susceptibility to subsequent episodes, restrict to first events under the rare-disease approximation.
+  \item[A2. Event-independent observation period:] Experiencing the event must not censor or shorten observation ($a_{\text{end}, i}$). Outcomes with substantial acute case fatality (such as sudden cardiac arrest or fatal stroke) violate standard A2 and require Farrington's event-dependent observation extension (\texttt{SCCS::eventdepenobs()}).
+  \item[A3. Event-independent subsequent exposure:] Experiencing the outcome must not alter the probability or timing of future exposure. When an adverse event contraindicates a second vaccine dose, or when prodromal illness delays vaccination (the ``healthy vaccinee'' dip right before vaccination), standard A3 fails; remedies include pre-exposure washout windows or the \texttt{SCCS::eventdepenexp()} extension.
+  \item[A4. Exposure-independent event ascertainment:] Clinicians and surveillance systems must not preferentially test or code events simply because a patient was recently exposed.
+\end{description}
+
+\section{Fitting SCCS Models in R (\texttt{SCCS} Package)}
+
+All time variables supplied to \texttt{SCCS::standardsccs()} must be \textbf{integers}. Classic textbook illustration (MMR vaccination and idiopathic thrombocytopenic purpura in \texttt{SCCS::itpdat}):
+
+\begin{verbatim}
+library(SCCS)
+data(itpdat)
+
+# Fit 42-day post-MMR risk window adjusted for integer age strata
+itp_fit <- standardsccs(
+  event ~ mmr + age,
+  indiv  = case,
+  astart = sta,
+  aend   = end,
+  aevent = itp,
+  adrug  = mmr,
+  aedrug = mmr + 42,
+  agegrp = c(427, 488, 549, 610, 671),
+  data   = itpdat
+)
+summary(itp_fit)
+\end{verbatim}
+
+In Session 05a's companion notebook (\texttt{code/session\_05a\_sccs\_synthetic.Rmd}), we generate a 100\% synthetic post-vaccination case cohort directly in R, verify that \texttt{standardsccs()} and explicit conditional Poisson optimization agree to machine precision, and test sensitivity to risk-window misspecification and pre-exposure deferral.
+
+\end{document}

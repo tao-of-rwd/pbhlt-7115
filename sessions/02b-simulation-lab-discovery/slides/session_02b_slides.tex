@@ -1,0 +1,319 @@
+% Session 2b: Credence Semi-Synthetic Lab and Limits of Causal Discovery
+% PBHLT 7115: Causal Methods in Public Health
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc}
+
+\title[Simulation \& Discovery]{Public Health 7115\\Causal Methods in Public Health}
+\subtitle{Session 2b: Credence Semi-Synthetic Lab \& Limits of Causal Discovery}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 2, Session 2b}
+
+\definecolor{accent}{HTML}{0891B2}
+\definecolor{queryred}{HTML}{950606}
+\definecolor{modelgreen}{HTML}{008F5D}
+\definecolor{warmorange}{HTML}{E07020}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+  \begin{textblock*}{3cm}(0.85\paperwidth,0.05\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2.2cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+\begin{frame}{Today's Session}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.32\textwidth}
+      \textbf{Part 1: Base-R SCMs}
+      \begin{itemize}
+        \item Transparent structural equations in base R
+        \item Shared exogenous noise and \texttt{do(A = a)}
+        \item Total vs.\ direct effects
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{Part 2: Credence Lab}
+      \begin{itemize}
+        \item Realism half (Tabular VAE) + Truth half (SCM)
+        \item Analyst \texttt{observed.csv} vs.\ sealed \texttt{oracle\_truth.csv}
+        \item Measured ($\lambda$) vs.\ hidden ($\rho$) confounding
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{Part 3: Discovery Limits}
+      \begin{itemize}
+        \item Markov equivalence classes
+        \item PC, GES/BIC score, and NOTEARS
+        \item Why latent $U$ defeats structure search
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.9em}
+  \centering
+  \fcolorbox{modelgreen}{modelgreen!8}{%
+    \parbox{0.88\linewidth}{%
+      \centering
+      \textbf{Key message:} Simulation is your laboratory: test estimators and discovery algorithms where ground truth is known.
+    }%
+  }
+\end{frame}
+
+\section{Part 1: Explicit Structural Causal Models in Base R}
+
+\begin{frame}{Why Simulation Is Our Laboratory}
+  \Large
+  \centering
+  ``If we were nature, how would we generate this cohort?''
+
+  \vspace{1.2em}
+  \normalsize
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{In empirical cohorts:}
+      \begin{itemize}
+        \item Only one potential outcome $Y_i = Y_i^{A_i}$ is ever observed
+        \item True average treatment effect $\psi^*$ is unknown
+        \item Unmeasured confounders $U$ leave no column in the table
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{In structural simulation:}
+      \begin{itemize}
+        \item We set the exact causal contrast $\tau(W)$ in advance
+        \item We generate both $Y_i^1$ and $Y_i^0$ on shared exogenous draws
+        \item We dial confounding ($\lambda$) and hidden bias ($\rho$) explicitly
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{From \texttt{simcausal} to Transparent Base-R Structural Equations}
+  \small
+  \begin{itemize}
+    \item Earlier course editions used \texttt{simcausal} (Sofrygin et al., 2017), now archived on CRAN.
+    \item Plain base-R functions in \texttt{course/shared-sim/base\_r\_scm.R} run everywhere with zero archive dependencies and let you inspect every equation directly:
+  \end{itemize}
+
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+      \footnotesize
+      \texttt{u\_A <- runif(n); eps\_Y <- rnorm(n, 0, 6.5)}\\
+      \texttt{A <- as.integer(u\_A < plogis(lambda * m(W)))}\\
+      \texttt{M <- 12 - 3.0 * A + 1.8 * W + eps\_M}\\
+      \texttt{Y <- 60 + 5.0 * A - 1.5 * M - 4.2 * W + eps\_Y}\\[0.5em]
+      \textbf{Explicit \texttt{do(A = a)} intervention:}\\
+      Sever incoming arrows into \texttt{A}, fix \texttt{A <- a}, and replay \texttt{M} and \texttt{Y} with identical \texttt{eps\_M, eps\_Y}.
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.85, >=Stealth]
+        \node[draw, circle, fill=accent!15, minimum size=0.8cm] (W) at (1.5,1.4) {$W$};
+        \node[draw, circle, fill=modelgreen!20, minimum size=0.8cm] (A) at (0,0) {$A$};
+        \node[draw, circle, fill=warmorange!20, minimum size=0.8cm] (M) at (1.5,-0.9) {$M$};
+        \node[draw, circle, fill=queryred!15, minimum size=0.8cm] (Y) at (3.0,0) {$Y$};
+        \draw[->, thick] (W) -- (A);
+        \draw[->, thick] (W) -- (Y);
+        \draw[->, thick, modelgreen!80!black] (A) -- (Y) node[midway, above] {\scriptsize $+5.0$};
+        \draw[->, thick, warmorange!80!black] (A) -- (M);
+        \draw[->, thick, warmorange!80!black] (M) -- (Y);
+      \end{tikzpicture}
+      \\[0.3em]
+      {\scriptsize Direct $+5.0$ + indirect $+4.5 = +9.5$ total ATE}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Part 2: Semi-Synthetic Benchmarks with Credence}
+
+\begin{frame}{Closing the Realism Gap: The Two Halves of Credence}
+  \small
+  Hand-crafted Gaussian covariates can oversimplify skewed clinical records. \textbf{Credence} (Parikh et al., ICML 2022; \texttt{causally-credible}) separates two distinct jobs:
+
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \fcolorbox{accent}{accent!8}{%
+        \parbox{0.92\linewidth}{%
+          \textbf{1. Realism Half (\texttt{CredenceTabularVAE})}\\[0.3em]
+          Fits a minibatch Tabular Variational Autoencoder on clinical covariates ($W$: age, COPD, prior pneumonia, frailty, comorbidities) \emph{without seeing outcomes}.\\[0.3em]
+          Verified out-of-sample via covariate SMD ($<0.08$), KS distance, and 5-fold real-vs.-synthetic AUROC ($\approx 0.53$).
+        }%
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \fcolorbox{queryred}{queryred!8}{%
+        \parbox{0.92\linewidth}{%
+          \textbf{2. Truth Half (Explicit Structural DGP)}\\[0.3em]
+          Seeds known propensity ($\lambda = 1.35$), unmeasured acuity ($\rho$), and treatment effect ($\tau_0 = +5.0$ recovery points; $-6.0$ pp hospitalization risk).\\[0.3em]
+          Reveals $Y = Y^A$ in \texttt{observed.csv} while sealing $(Y^0, Y^1, \text{ITE}, p_{\text{true}}, U)$ in \texttt{oracle\_truth.csv}.
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What Happens Across Measured vs.\ Hidden Confounding?}
+  \small
+  Simulated benchmark results on the $n = 2{,}000$ Credence pneumonia cohort (\texttt{seed = 20270215}):
+
+  \vspace{0.5em}
+  \centering
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Analysis on 30-Day Recovery Score} & \textbf{$\rho = 0.00$ (Measured Only)} & \textbf{$\rho = 0.45$ (Hidden $U$)} & \textbf{Oracle ATE} \\
+    \midrule
+    1. Naive unadjusted ($\bar{Y}_{A=1} - \bar{Y}_{A=0}$) & $-1.45$ & $-2.24$ & $+4.98$ \\
+    2. Covariate-adjusted G-computation ($W$ only) & $+5.12$ & $+4.11$ & $+4.98$ \\
+    3. Oracle-augmented check ($W + U$ revealed) & $+5.12$ & $+5.09$ & $+4.98$ \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.8em}
+  \begin{itemize}
+    \item \textbf{Naive comparison flips the sign:} Confounding by indication makes a $+4.98$-point benefit look like harm ($-1.45$ and $-2.24$).
+    \item \textbf{Adjusting for $W$ closes the measured backdoor path:} When $\rho = 0$, adjustment recovers the oracle target; when $\rho = 0.45$, a structural \textbf{causal gap} ($\approx -0.87$) persists because $U$ is unobserved.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\LARGE Can an algorithm discover the DAG directly from data?}
+  \\[0.8em]
+  {\color{gray}\large Testing structure-learning algorithms where we hold the blueprint}
+  \vfill
+\end{frame}
+
+\section{Part 3: Markov Equivalence and Limits of Causal Discovery}
+
+\begin{frame}{Markov Equivalence: Same Data, Opposite Causal Stories}
+  \small
+  Three three-node DAGs encode the \textbf{exact same conditional independence} ($X \perp\!\!\!\perp Y \mid Z$):
+
+  \vspace{0.6em}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{1. Forward Chain}\\[0.4em]
+      $X \to Z \to Y$\\[0.4em]
+      {\footnotesize $Z$ is a \textbf{mediator}.\\Do \emph{not} adjust for $Z$.}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{2. Reverse Chain}\\[0.4em]
+      $X \gets Z \gets Y$\\[0.4em]
+      {\footnotesize $Y$ causes $X$ via $Z$.\\Causal effect of $X$ on $Y$ is $0$.}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{3. Confounding Fork}\\[0.4em]
+      $X \gets Z \to Y$\\[0.4em]
+      {\footnotesize $Z$ is a \textbf{confounder}.\\You \emph{must} adjust for $Z$.}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.9em}
+  \fcolorbox{queryred}{queryred!8}{%
+    \parbox{0.9\linewidth}{%
+      \centering
+      \textbf{The identification dilemma:} Observational independencies alone cannot tell whether $Z$ is a confounder (must adjust) or a mediator (must not adjust). Only immorality colliders ($X \to Z \gets Y$) have a unique v-structure signature ($X \perp\!\!\!\perp Y$ marginally, $X \not\perp\!\!\!\perp Y \mid Z$).
+    }%
+  }
+\end{frame}
+
+\begin{frame}{Three Families of Causal Discovery Algorithms}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \textbf{Constraint-Based (PC)}\\[0.3em]
+      \begin{itemize}
+        \item Tests partial correlations / conditional independence
+        \item Learns skeleton + v-structures (CPDAG)
+        \item Leaves Markov-equivalent edges undirected
+        \item Breaks under finite-sample test errors or latent $U$
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{Score-Based (GES / NOTEARS)}\\[0.3em]
+      \begin{itemize}
+        \item Optimizes penalized likelihood (BIC) or smooth acyclicity trace
+        \item Sensitive to variable scaling (``varsortability'')
+        \item Picks arbitrary directions inside equivalence classes
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \textbf{Functional (LiNGAM)}\\[0.3em]
+      \begin{itemize}
+        \item Exploits linear non-Gaussian noise asymmetries
+        \item Fails when relationships are nonlinear or errors are near-Gaussian
+        \item Still assumes \textbf{causal sufficiency} (no latent $U$!)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.7em}
+  \centering
+  \fcolorbox{warmorange}{warmorange!10}{%
+    \parbox{0.88\linewidth}{%
+      \centering
+      \textbf{Unmeasured confounding ($U$):} When an unrecorded factor drives both $A$ and $Y$, PC, GES, and NOTEARS hallucinate direct edges ($A \to Y$ or $Y \to A$) because $U$ is absent from the dataset.
+    }%
+  }
+\end{frame}
+
+\begin{frame}{Interactive Lab: Causal Discovery \& Markov Equivalence Sandbox}
+  \small
+  Open \texttt{viz/causal-discovery-visualization.html} directly in any browser (zero setup required):
+
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item \textbf{Triplet \& Equivalence Explorer:} Toggle forks, chains, and colliders; inspect the Markov equivalence class (CPDAG) and watch when arrow orientation is unidentifiable without temporal/domain knowledge.
+    \item \textbf{Latent Confounder Stress-Test:} Inject unmeasured confounding $U$ ($\rho > 0$) into a simulated cohort where true $A \to Y$ effect is zero or protective, and watch constraint- and score-based discovery orient false causal edges.
+    \item \textbf{Domain Knowledge Rescue:} Apply temporal tier constraints (baseline $W$ precedes $A$; $A$ precedes $Y$) and DAGitty backdoor reasoning to recover valid adjustment sets.
+  \end{enumerate}
+
+  \vspace{0.6em}
+  \centering
+  \textbf{``The causes aren't in the data.''} (Judea Pearl)
+\end{frame}
+
+\begin{frame}{Session 2b Takeaways \& Looking Ahead to Week 3}
+  \begin{enumerate}
+    \item \textbf{Base-R SCMs + Credence} give you transparent structural equations paired with realistic clinical covariates and sealed oracle potential outcomes.
+    \item \textbf{Measured vs.\ unmeasured confounding:} Covariate adjustment closes observed backdoor paths, while unmeasured $U$ leaves a structural causal gap that no sample size alone erases.
+    \item \textbf{Discovery supplements, never replaces, domain knowledge:} Markov equivalence and causal-sufficiency violations require substantive temporal and clinical reasoning.
+  \end{enumerate}
+
+  \vspace{0.6em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.9\linewidth}{%
+      \centering
+      \small
+      \textbf{Next in Week 3:} Target Trial Emulation and the \textbf{8-Step Causal Roadmap} at \url{https://navigator.tao-rwd.com} (including \textbf{Checkpoint 1} in Session 3b).
+    }%
+  }
+\end{frame}
+
+\end{document}

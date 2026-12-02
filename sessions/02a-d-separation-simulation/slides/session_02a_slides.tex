@@ -1,0 +1,900 @@
+% Session 2a: DAGs, d-Separation, and Simulation
+% Causal Methods in Public Health
+% HANDOUT VERSION - all content visible at once
+\documentclass[aspectratio=169]{beamer}
+\usepackage{pgfpages}
+
+% Theme and packages
+\usetheme{metropolis}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, mathtools, bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usefonttheme{professionalfonts}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,arrows}
+
+\title[DAGs \& Simulation]{Causal Methods in Public Health}
+\subtitle{Session 2a: DAGs, d-Separation, and Simulation}
+\author{Andy Wilson}
+\institute{University of Utah}
+\date{Spring 2027\\Week 2, Session 2a}
+
+\definecolor{accent}{HTML}{4A9EFF}
+\definecolor{warning}{HTML}{E74C3C}
+\definecolor{success}{HTML}{27AE60}
+\definecolor{utah}{HTML}{CC0000}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{background canvas}{bg=white}
+\metroset{progressbar=frametitle,block=fill}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+
+\begin{document}
+
+% ========================================
+% TITLE SLIDE
+% ========================================
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.08\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=2cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ========================================
+% SESSION OVERVIEW
+% ========================================
+\begin{frame}{Today's Session}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Part 1: DAGs \& d-Separation}
+      \begin{itemize}
+        \item Quick DAG review
+        \item d-Separation: when are variables independent?
+        \item The three fundamental structures
+        \item Conditioning: blocking vs.\ opening paths
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Part 2: Simulation}
+      \begin{itemize}
+        \item The simulation mindset
+        \item DAG $\to$ Data generating process
+        \item The pneumonia vaccine paradox
+        \item Base-R structural causal models
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      \textbf{Key insight:} d-Separation tells us which associations are spurious.\\
+      Simulation lets us verify.
+    }%
+  }
+\end{frame}
+
+% ========================================
+% PART 1: DAGs AND d-SEPARATION
+% ========================================
+\section{Part 1: DAGs and d-Separation}
+
+% ----------------------------------------
+\begin{frame}{Quick DAG Review}
+  \textbf{Directed Acyclic Graphs (DAGs)} encode our causal assumptions:
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item \textbf{Nodes} = Variables
+        \item \textbf{Arrows} = Direct causal effects
+        \item \textbf{No cycles} = Causes precede effects
+        \item \textbf{Missing arrows} = No direct effect
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.9]
+        \node[draw, circle, fill=accent!20, minimum size=0.9cm] (L) at (1.5,1.5) {$L$};
+        \node[draw, circle, fill=success!20, minimum size=0.9cm] (A) at (0,0) {$A$};
+        \node[draw, circle, fill=warning!20, minimum size=0.9cm] (Y) at (3,0) {$Y$};
+        \draw[->, thick] (L) -- (A);
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick, blue] (A) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.3em}
+      {\small $L$ confounds $A \to Y$}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \textbf{Today's question:} When does the DAG tell us two variables\\
+      are statistically independent?
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{d-Separation: The Key Idea}
+  \Large
+  \centering
+  \textbf{d-Separation} tells us when two variables are\\
+  \emph{conditionally independent} given the DAG
+
+  \vspace{1.5em}
+  \normalsize
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{d-Separated}\\[0.3em]
+      $X \perp\!\!\!\perp Y \mid Z$\\[0.3em]
+      {\small No information flows\\between $X$ and $Y$ given $Z$}
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      vs.
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{d-Connected}\\[0.3em]
+      $X \not\!\perp\!\!\!\perp Y \mid Z$\\[0.3em]
+      {\small Information can flow\\between $X$ and $Y$ given $Z$}
+    \end{column}
+  \end{columns}
+
+  \vspace{1.5em}
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      \small
+      d-Separation is purely graphical: we can read off independence\\
+      from the DAG without looking at any data!
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Three Fundamental Structures}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{Chain (Mediator)}
+
+      \vspace{0.5em}
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=accent!20] (X) at (0,0) {$X$};
+        \node[draw, circle, fill=gray!20] (M) at (1.5,0) {$M$};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {$Y$};
+        \draw[->, thick] (X) -- (M);
+        \draw[->, thick] (M) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \textcolor{success}{Unconditional:}\\
+      $X$ and $Y$ associated
+
+      \vspace{0.3em}
+      \textcolor{warning}{Condition on $M$:}\\
+      $X \perp\!\!\!\perp Y \mid M$\\
+      {\footnotesize (blocks the path)}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{Fork (Confounder)}
+
+      \vspace{0.5em}
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=gray!20] (L) at (1.5,0.8) {$L$};
+        \node[draw, circle, fill=accent!20] (X) at (0,0) {$X$};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {$Y$};
+        \draw[->, thick] (L) -- (X);
+        \draw[->, thick] (L) -- (Y);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \textcolor{success}{Unconditional:}\\
+      $X$ and $Y$ associated
+
+      \vspace{0.3em}
+      \textcolor{warning}{Condition on $L$:}\\
+      $X \perp\!\!\!\perp Y \mid L$\\
+      {\footnotesize (blocks the path)}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \textbf{Collider}
+
+      \vspace{0.5em}
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=accent!20] (X) at (0,0.8) {$X$};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0.8) {$Y$};
+        \node[draw, circle, fill=gray!20] (C) at (1.5,0) {$C$};
+        \draw[->, thick] (X) -- (C);
+        \draw[->, thick] (Y) -- (C);
+      \end{tikzpicture}
+
+      \vspace{0.5em}
+      \textcolor{success}{Unconditional:}\\
+      $X \perp\!\!\!\perp Y$
+
+      \vspace{0.3em}
+      \textcolor{warning}{Condition on $C$:}\\
+      $X$ and $Y$ associated!\\
+      {\footnotesize (opens the path)}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \centering
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.75\textwidth}{%
+      \centering
+      \textbf{The collider is special:} Conditioning \emph{opens} rather than blocks!
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Collider Trap}
+  \centering
+  \textbf{Example: Talent, Beauty, and Hollywood}
+
+  \vspace{0.3em}
+  \begin{tikzpicture}[scale=0.9]
+    \node[draw, circle, fill=accent!20, inner sep=3pt] (T) at (0,1.5) {Talent};
+    \node[draw, circle, fill=warning!20, inner sep=3pt] (B) at (3.5,1.5) {Beauty};
+    \node[draw, circle, fill=gray!30, inner sep=3pt] (H) at (1.75,0) {Hollywood};
+    \draw[->, thick] (T) -- (H);
+    \draw[->, thick] (B) -- (H);
+  \end{tikzpicture}
+
+  \vspace{0.3em}
+  \begin{itemize}
+    \item In the general population: Talent $\perp\!\!\!\perp$ Beauty
+    \item \textbf{Among Hollywood actors} (condition on collider):\\
+          Beautiful actors appear \emph{less} talented (and vice versa)
+  \end{itemize}
+
+  \vspace{0.3em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      \small
+      \textbf{Selection bias} is often a collider problem!\\
+      Conditioning on ``being selected'' opens spurious paths.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{d-Separation Rules Summary}
+  \textbf{A path between $X$ and $Y$ is \emph{blocked} if:}
+
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item There is a \textbf{chain} $X \to M \to Y$ and you condition on $M$
+    \item There is a \textbf{fork} $X \leftarrow L \to Y$ and you condition on $L$
+    \item There is a \textbf{collider} $X \to C \leftarrow Y$ and you \emph{don't} condition on $C$\\
+    {\small (or any descendant of $C$)}
+  \end{enumerate}
+
+  \vspace{1em}
+  \textbf{$X$ and $Y$ are d-separated given $Z$ if:}\\
+  \emph{Every} path between them is blocked by $Z$
+
+  \vspace{1em}
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.9\textwidth}{%
+      \centering
+      \textbf{Practical implication:} Adjust for confounders (forks),\\
+      don't adjust for colliders or mediators (unless that's your goal)
+    }%
+  }
+\end{frame}
+
+% ========================================
+% PART 2: SIMULATION AS A TOOL
+% ========================================
+\section{Part 2: Simulation as a Thinking Tool}
+
+% ----------------------------------------
+\begin{frame}{Why Simulate Causal Data?}
+  \textbf{In the real world:}
+  \begin{itemize}
+    \item We never know the true causal effect
+    \item We can't see counterfactuals
+    \item We don't know all the confounders
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{In simulation:}
+  \begin{itemize}
+    \item We \emph{define} the true causal effect
+    \item We \emph{generate} both potential outcomes
+    \item We \emph{control} exactly what confounds what
+  \end{itemize}
+
+  \vspace{1em}
+  \fcolorbox{success}{success!10}{%
+    \parbox{0.8\textwidth}{%
+      \centering
+      Simulation lets us \textbf{see the truth} so we can evaluate\\
+      whether our methods recover it
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The Simulation Mindset}
+  \Large
+  \centering
+  ``If I were \textbf{nature}, how would I generate this data?''
+
+  \vspace{1.5em}
+  \normalsize
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \textbf{Step 1: Draw the DAG}\\[0.5em]
+      What causes what?
+      \vspace{0.5em}
+
+      \centering
+      \begin{tikzpicture}[scale=0.8]
+        \node[draw, circle, fill=accent!20] (L) at (1.5,1.2) {$W$};
+        \node[draw, circle, fill=success!20] (A) at (0,0) {$A$};
+        \node[draw, circle, fill=warning!20] (Y) at (3,0) {$Y$};
+        \draw[->, thick] (L) -- (A);
+        \draw[->, thick] (L) -- (Y);
+        \draw[->, thick, blue] (A) -- (Y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{Step 2: Write the DGP}\\[0.5em]
+      Equations for each node
+      \vspace{0.5em}
+
+      \begin{align*}
+        W &\sim \text{distribution} \\
+        A &\sim f(W) \\
+        Y &\sim g(A, W)
+      \end{align*}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{From DAG to Data Generating Process}
+  \small
+  \textbf{The DAG tells us the structure:}
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.35\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.9]
+        \node[draw, circle, fill=accent!20, minimum size=1cm] (age) at (0,2) {Age};
+        \node[draw, circle, fill=accent!20, minimum size=1cm] (prior) at (2.5,2) {Prior};
+        \node[draw, circle, fill=success!20, minimum size=1cm] (A) at (0,0) {$A$};
+        \node[draw, circle, fill=warning!20, minimum size=1cm] (Y) at (2.5,0) {$Y$};
+
+        \draw[->, thick] (age) -- (A);
+        \draw[->, thick] (age) -- (Y);
+        \draw[->, thick] (prior) -- (A);
+        \draw[->, thick] (prior) -- (Y);
+        \draw[->, thick, blue] (A) -- (Y);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \textbf{The DGP makes it concrete:}
+      \begin{align*}
+        \text{Age} &\sim \mathcal{N}(65, 15) \\
+        \text{Prior} &\sim \text{Bern}(\text{logit}^{-1}(-2 + 0.03 \cdot \text{Age})) \\
+        A &\sim \text{Bern}(\text{logit}^{-1}(-2.5 + 0.025 \cdot \text{Age} \\
+          &\qquad\qquad\quad + 0.8 \cdot \text{Prior})) \\
+        Y &\sim \text{Bern}(\text{logit}^{-1}(-2.5 \textcolor{blue}{- 0.3 \cdot A} \\
+          &\qquad\qquad\quad + 0.025 \cdot \text{Age} + 1.5 \cdot \text{Prior}))
+      \end{align*}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \centering
+  The \textcolor{blue}{$-0.3$} is the \textbf{true causal effect} we're trying to recover
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{The DGP in Broader Statistics}
+  \centering
+  \textbf{The classical statistical paradigm:}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}[
+    box/.style={draw, rounded corners, fill=accent!10, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small},
+    arrow/.style={->, thick, >=stealth}
+  ]
+    \node[box, fill=success!20] (dgp) at (0,0) {True DGP\\{\footnotesize (Nature)}};
+    \node[box] (data) at (3.8,0) {Observed Data\\{\footnotesize (Sample)}};
+    \node[box, fill=warning!20] (params) at (7.6,0) {Estimated\\Parameters};
+
+    \draw[arrow] (dgp) -- (data) node[midway, above] {\footnotesize generates};
+    \draw[arrow] (data) -- (params) node[midway, above] {\footnotesize estimate};
+    \draw[arrow, dashed, gray] (params) to[bend right=25] node[midway, below] {\footnotesize \textcolor{gray}{infer back}} (dgp);
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Traditional statistics:}\\
+      Estimate \emph{all} the parameters\\
+      {\small (means, variances, covariances...)}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Targeted learning:}\\
+      Focus on \emph{one specific} parameter\\
+      {\small (e.g., the ATE: $E[Y(1)] - E[Y(0)]$)}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      \textbf{Key insight:} We don't need to perfectly model the entire DGP:\\
+      just the parts relevant to our causal question.
+    }%
+  }
+\end{frame}
+
+\begin{frame}{The Goal: Reverse Engineering the Factory}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \includegraphics[width=0.95\textwidth]{images/schem.png}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+      \textbf{1. The Forward Path (Simulation)}
+      \begin{itemize}\setlength{\itemsep}{0pt}
+        \item We build the \textbf{Factory} (DGP)
+        \item We set the \textcolor{success}{\textbf{Green $\beta$}} (Truth)
+        \item We generate the Data
+        \item \emph{``Can we reconstruct the factory?''}
+      \end{itemize}
+
+      \vspace{0.5em}
+      \textbf{2. The Backward Path (Estimation)}
+      \begin{itemize}\setlength{\itemsep}{0pt}
+        \item We only see the \textbf{Data}
+        \item We define an estimator (the formula)
+        \item We calculate \textcolor{accent}{\textbf{Blue $\hat{\beta}$}}
+        \item \emph{``The Detective Work''}
+      \end{itemize}
+
+      \vspace{0.5em}
+      \fcolorbox{utah}{white}{%
+        \parbox{0.9\linewidth}{%
+          \centering \small
+          \textbf{The Golden Rule:} Does $\hat{\beta} \to \beta$?
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+
+
+% ----------------------------------------
+\section{The Pneumonia Vaccine Paradox}
+
+% ----------------------------------------
+\begin{frame}{A Paradox in Observational Data}
+  \textbf{Imagine this simple analysis:}
+  \begin{enumerate}
+    \item Find patients who received pneumonia vaccine
+    \item Find patients who did not
+    \item Compare hospitalization rates
+  \end{enumerate}
+
+  \vspace{1em}
+  \textbf{What do we expect?}
+  \begin{itemize}
+    \item Vaccines should be protective
+    \item Vaccinated group should have \emph{lower} hospitalization
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \Large
+  \textcolor{warning}{But often: vaccinated patients have \emph{worse} outcomes!}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{What's Going On?}
+  \small
+  \centering
+  \textbf{Confounding by Indication}
+
+  \vspace{0.5em}
+  \begin{tikzpicture}[scale=1.0]
+    \node[draw, circle, fill=accent!20, minimum size=1cm] (W) at (1.5,1.5) {Frailty};
+    \node[draw, circle, fill=success!20, minimum size=1cm] (A) at (0,0) {Vaccine};
+    \node[draw, circle, fill=warning!20, minimum size=1cm] (Y) at (3,0) {Hosp};
+
+    \draw[->, thick, red] (W) -- (A) node[midway, left, font=\small] {+};
+    \draw[->, thick, red] (W) -- (Y) node[midway, right, font=\small] {+};
+    \draw[->, thick, blue] (A) -- (Y) node[midway, below, font=\small] {$-$};
+  \end{tikzpicture}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item Frail/older patients are more likely to be vaccinated
+    \item Frail/older patients are more likely to be hospitalized
+    \item The vaccine \emph{actually reduces} hospitalization risk
+    \item But the confounding \emph{masks} this protective effect
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Simulation Reveals the Truth}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{What we built into the simulation:}
+      \begin{itemize}
+        \item True effect: $-3\%$ (protective)
+        \item Older patients vaccinated more
+        \item Prior pneumonia $\to$ both
+      \end{itemize}
+
+      \vspace{1em}
+      \textbf{What naive analysis shows:}
+      \begin{itemize}
+        \item Vaccinated: 15\% hospitalized
+        \item Unvaccinated: 13.7\% hospitalized
+        \item Naive estimate: \textcolor{warning}{$+1.3\%$}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{The Reversal}
+
+      \vspace{0.5em}
+      \begin{tabular}{lr}
+        \toprule
+        & Estimate \\
+        \midrule
+        True effect & $-3.0\%$ \\
+        Naive & $+1.3\%$ \\
+        \midrule
+        \textcolor{warning}{Bias} & $+143\%$ \\
+        \bottomrule
+      \end{tabular}
+
+      \vspace{1em}
+      \fcolorbox{warning}{warning!10}{%
+        \parbox{0.9\linewidth}{%
+          \centering
+          \small
+          Naive analysis gets the\\
+          \textbf{wrong sign}!
+        }%
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why Simulation Matters for Learning}
+  \begin{enumerate}
+    \item \textbf{We know the truth}\\
+    {\small Can evaluate whether methods work}
+
+    \vspace{0.5em}
+    \item \textbf{We control the confounding}\\
+    {\small Can turn it on/off, make it stronger/weaker}
+
+    \vspace{0.5em}
+    \item \textbf{We see counterfactuals}\\
+    {\small Generate $Y(1)$ and $Y(0)$ for everyone}
+
+    \vspace{0.5em}
+    \item \textbf{We build intuition}\\
+    {\small Understand \emph{why} methods fail or succeed}
+  \end{enumerate}
+
+  \vspace{1em}
+  \centering
+  \textcolor{accent}{\textbf{Simulation is a lab for causal inference}}
+\end{frame}
+
+
+
+% ========================================
+% BRIEF PREVIEW: ESTIMATION
+% ========================================
+\section{Preview: Estimation Methods}
+
+% ----------------------------------------
+\begin{frame}{Preview: Methods That Recover the Truth}
+  \centering
+  \begin{tabular}{lrl}
+    \toprule
+    \textbf{Method} & \textbf{Estimate} & \\
+    \midrule
+    True effect & $-3.0\%$ & \textcolor{gray}{(what we're after)} \\
+    Naive comparison & $+1.3\%$ & \textcolor{warning}{Wrong sign!} \\
+    Regression adjustment & $-2.5\%$ & \textcolor{accent}{Better} \\
+    G-computation & $-2.8\%$ & \textcolor{success}{Close} \\
+    TMLE & $-2.9\%$ & \textcolor{success}{+ valid CI} \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Key insight:}\\
+      Methods that respect the DAG\\
+      can recover the true effect
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Coming soon:}\\
+      G-computation, IPW, TMLE\\
+      {\small (Weeks 4--6)}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \centering
+  {\small For now: simulation helps us \emph{see} this works before we learn \emph{how}}
+\end{frame}
+
+% ========================================
+% TEASER: CAUSAL DISCOVERY (SKEPTICAL)
+% ========================================
+\section{Teaser: The Dark Arts of Causal Discovery}
+
+% ----------------------------------------
+\begin{frame}{Can We Learn the DAG from Data?}
+  \Large
+  \centering
+  What if we could \emph{discover} causal structure\\
+  directly from observational data?
+
+  \vspace{1.5em}
+  \normalsize
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{The Promise}\\[0.3em]
+      Algorithms like PC, NOTEARS\\
+      detect conditional independencies\\
+      and infer DAG structure
+    \end{column}
+    \begin{column}{0.1\textwidth}
+      \centering
+      $\to$
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \textbf{The Reality}\\[0.3em]
+      \textcolor{warning}{``The causes are not in the data''}\\
+      (Judea Pearl)
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \fcolorbox{warning}{warning!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \small
+      We'll explore this in Session 2b. Spoiler: I mostly disagree with it.
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Why I'm Skeptical (Preview)}
+  \small
+  \textbf{Three fundamental problems:}
+
+  \vspace{0.5em}
+  \begin{enumerate}
+    \item \textbf{You cannot discover what you did not measure}\\
+    {\footnotesize Unmeasured confounders are invisible to any algorithm}
+
+    \vspace{0.5em}
+    \item \textbf{Different algorithms, different DAGs}\\
+    {\footnotesize Run PC vs.\ NOTEARS vs.\ LiNGAM: often $<$20\% agreement}
+
+    \vspace{0.5em}
+    \item \textbf{False confidence}\\
+    {\footnotesize Algorithms produce DAGs that \emph{look} definitive but aren't}
+  \end{enumerate}
+
+  \vspace{1em}
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.85\textwidth}{%
+      \centering
+      \textbf{Week 3:} We'll explore causal discovery tools,\\
+      see these problems firsthand, and discuss when (if ever) they're useful
+    }%
+  }
+\end{frame}
+
+% ========================================
+% TRANSITION TO LAB
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vspace*{0.3\paperheight}
+
+  {\Huge Hands-On Lab}
+
+  \vspace{1em}
+  {\large Base-R Structural Causal Model Lab}
+
+  \vspace{2em}
+  \textbf{Explore:} How confounding affects estimates\\
+  \textbf{See:} How different methods recover the truth
+\end{frame}
+
+% ========================================
+% PART 2: LAB
+% ========================================
+\section{Part 2: Lab}
+
+% ----------------------------------------
+\begin{frame}{Lab Overview: Base-R d-Separation Notebook}
+  \textbf{Four tabs to explore:}
+  \begin{enumerate}
+    \item \textbf{DAG Builder}: Define your causal structure (dagitty code)
+    \item \textbf{Simulation}: Set coefficients, sample size, generate data
+    \item \textbf{Estimation}: Run Crude, G-comp, IPW, TMLE estimators
+    \item \textbf{Summary}: Compare results, export data
+  \end{enumerate}
+
+  \vspace{1em}
+  \textbf{Key questions to answer:}
+  \begin{itemize}
+    \item Why does the Crude estimate fail?
+    \item Which variables should we adjust for?
+    \item How close can each method get to the true ACE?
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Lab: Things to Try}
+  \begin{enumerate}
+    \item \textbf{Tab 1: Explore the default DAG}\\
+    {\small Notice A (exposure), Y (outcome), and confounders}
+
+    \vspace{0.5em}
+    \item \textbf{Tab 2: Check the coefficient matrix}\\
+    {\small See how effect sizes are set; try ``Strong (1.0)'' preset}
+
+    \vspace{0.5em}
+    \item \textbf{Tab 2: Simulate and note the true ACE}\\
+    {\small This is computed via do(A), the ground truth}
+
+    \vspace{0.5em}
+    \item \textbf{Tab 3: Run estimation with different adjustments}\\
+    {\small Compare Crude vs.\ G-comp vs.\ IPW vs.\ TMLE}
+
+    \vspace{0.5em}
+    \item \textbf{Experiment: Change coefficients and re-run}\\
+    {\small What happens with stronger confounding?}
+  \end{enumerate}
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{What to Look For}
+  \textbf{In Tab 3 (Estimation), observe:}
+
+  \vspace{0.5em}
+  \begin{itemize}
+    \item \textbf{Forest plot comparison}\\
+    {\small Which methods get closest to the true ACE (dashed line)?}
+
+    \vspace{0.3em}
+    \item \textbf{Confidence intervals}\\
+    {\small Do they contain the true value?}
+
+    \vspace{0.3em}
+    \item \textbf{Estimate comparison}\\
+    {\small Which method gets closest to truth?}
+
+    \vspace{0.3em}
+    \item \textbf{Confidence intervals}\\
+    {\small Do they contain the true value?}
+  \end{itemize}
+
+  \vspace{1em}
+  \centering
+  \textcolor{accent}{\textbf{Goal:}} Build intuition for what's happening ``under the hood''
+\end{frame}
+
+% ========================================
+% WRAP UP
+% ========================================
+\section{Wrap Up}
+
+% ----------------------------------------
+\begin{frame}{Today's Key Takeaways}
+  \begin{enumerate}
+    \item \textbf{d-Separation tells us which associations are causal}\\
+    {\small Chains, forks block when conditioned; colliders open}
+
+    \vspace{0.5em}
+    \item \textbf{Simulation lets us verify our understanding}\\
+    {\small Generate data where we know the truth}
+
+    \vspace{0.5em}
+    \item \textbf{Confounding can reverse effect signs}\\
+    {\small The pneumonia paradox is real and common}
+
+    \vspace{0.5em}
+    \item \textbf{Methods that respect the DAG can recover truth}\\
+    {\small Adjustment, G-comp, IPW, TMLE (coming soon!)}
+  \end{enumerate}
+
+  \vspace{0.5em}
+  \centering
+  \fcolorbox{accent}{accent!10}{%
+    \parbox{0.75\textwidth}{%
+      \centering
+      \small
+      \textbf{Key message:} d-Separation + Simulation = Understanding
+    }%
+  }
+\end{frame}
+
+% ----------------------------------------
+\begin{frame}{Coming Up}
+  \textbf{Session 2b:} Hands-on Simulation Workshop
+  \begin{itemize}
+    \item Pair explicit base-R SCMs with Credence semi-synthetic cohorts
+    \item Explore the interactive Causal Discovery \& Markov Equivalence sandbox
+    \item Generate data, see confounding, verify adjustment works
+    \item Solidify your understanding of DAGs and d-separation
+  \end{itemize}
+
+  \vspace{1em}
+  \textbf{Week 3:} Target Trial Emulation \& The 8-Step Roadmap
+  \begin{itemize}
+    \item Causal discovery algorithms (and why I'm skeptical)
+    \item Different schools of thought (Rubin vs.\ Pearl)
+    \item The full causal inference roadmap
+  \end{itemize}
+\end{frame}
+
+% ========================================
+% FINAL SLIDE
+% ========================================
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large Questions?}
+  \vfill
+  \small
+  Next: Session 2b: Credence Simulation Lab \& Causal Discovery Limits
+\end{frame}
+
+\end{document}

@@ -1,0 +1,886 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, shapes.misc, decorations.pathreplacing, decorations.markings, calc, patterns, fit, backgrounds}
+\usepackage{xcolor}
+\usepackage[absolute,overlay]{textpos}
+\usepackage{hyperref}
+
+% Colors
+\definecolor{uteahred}{RGB}{190, 0, 0}
+\definecolor{exposureblue}{RGB}{70, 130, 180}
+\definecolor{outcomegreen}{RGB}{34, 139, 34}
+\definecolor{confoundergray}{RGB}{128, 128, 128}
+\definecolor{highlightyellow}{RGB}{255, 255, 200}
+\definecolor{accentorange}{RGB}{210, 105, 30}
+\definecolor{ccwpurple}{RGB}{120, 60, 150}
+\definecolor{dangerred}{RGB}{163, 45, 45}
+
+% Remove slide numbers
+\setbeamertemplate{footline}{}
+
+% Reusable TikZ styles for Hernan et al. DAGs
+\tikzset{
+  dagvar/.style={ellipse, draw=#1, fill=#1!12, thick, minimum width=1.6cm, minimum height=0.75cm, font=\small\bfseries, text=#1},
+  dagvarwide/.style={ellipse, draw=#1, fill=#1!12, thick, minimum width=1.8cm, minimum height=0.8cm, font=\small\bfseries, text=#1},
+  condvar/.style={rectangle, draw=#1, fill=#1!12, thick, minimum width=1.7cm, minimum height=0.75cm, font=\small\bfseries, text=#1, double, double distance=1.5pt, rounded corners=2pt},
+  stepbox/.style={rectangle, draw=#1, fill=#1!10, thick, rounded corners=3pt, minimum width=1.8cm, minimum height=0.85cm, font=\sffamily\scriptsize, text=#1, align=center, inner sep=3pt},
+  summbox/.style={rectangle, draw=#1, fill=#1!10, thick, rounded corners=3pt, minimum width=2.2cm, minimum height=0.8cm, font=\scriptsize, text=#1, align=center, inner sep=2pt},
+  dagarr/.style={-{Stealth[length=4pt,width=3pt]}, semithick, color=confoundergray!70},
+  causalarr/.style={-{Stealth[length=4pt,width=3pt]}, thick, color=exposureblue}
+}
+
+% Title information
+\title{From Target Trials to Targeted Learning}
+\subtitle{TTE, CCW, and Why LTMLE Subsumes Both\footnote{under shared identification ;)}}
+\author{PBHLT 7115: Causal Methods in Public Health}
+\date{Spring 2027}
+\institute{University of Utah}
+
+\begin{document}
+
+% ============================================================
+% FRAME 1: TITLE
+% ============================================================
+
+\begin{frame}[plain,noframenumbering]
+  \vspace*{-0.6cm}
+  \titlepage
+  \begin{textblock*}{2.5cm}(0.85\paperwidth,0.06\paperheight)
+    \IfFileExists{images/U_Logo.png}{\includegraphics[width=1.8cm]{images/U_Logo.png}}{}
+  \end{textblock*}
+\end{frame}
+
+% ============================================================
+% PART 1: REVIEW OF LTMLE/LMTP
+% ============================================================
+
+\section{Review: LTMLE and LMTP}
+
+\begin{frame}{Where We Left Off (Session 8a)}
+
+\vspace{0.5em}
+
+\begin{columns}
+\column{0.45\textwidth}
+\begin{block}{\texttt{ltmle}: Longitudinal, w/ time-varying confounding}
+\begin{itemize}
+  \item Backward iteration of Q-models
+  \item Targeting step at each time point
+  \item Double robustness
+  \item Pass in treatment regimens, e.g., \texttt{abar = c(1,1)} for $Y^{1,1}$
+\end{itemize}
+\end{block}
+
+\column{0.45\textwidth}
+\begin{block}{\texttt{lmtp}: General Longitudinal Policies}
+\begin{itemize}
+  \item Same backward iteration
+  \item \texttt{shift} function for policies
+  \item Handles dynamic treatments and policies ($Y^d$)
+  \item Modified treatment policies
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.5em}
+
+Both implement the \textbf{longitudinal G-formula} via iterated conditional expectations.
+
+\end{frame}
+
+\begin{frame}{The Core Idea: Work Backwards}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.8cm,
+  var/.style={circle, draw, thick, minimum size=0.9cm, font=\small},
+  Qbox/.style={rectangle, draw, thick, rounded corners, minimum width=1.6cm, minimum height=0.7cm, font=\small, fill=outcomegreen!15},
+  arrow/.style={-{Stealth[length=3mm]}, thick},
+  backarrow/.style={-{Stealth[length=4mm]}, very thick, uteahred, dashed}
+]
+
+% Timeline
+\node[var, fill=confoundergray!20] (L1) at (0,0) {$L_1$};
+\node[var, fill=exposureblue!30] (A1) at (2,0) {$A_1$};
+\node[var, fill=confoundergray!20] (L2) at (4,0) {$L_2$};
+\node[var, fill=exposureblue!30] (A2) at (6,0) {$A_2$};
+\node[var, fill=outcomegreen!30] (Y) at (8,0) {$Y$};
+
+\draw[arrow] (L1) -- (A1);
+\draw[arrow, uteahred] (A1) -- (L2);
+\draw[arrow] (L2) -- (A2);
+\draw[arrow] (A2) -- (Y);
+
+% Q boxes below
+\node[Qbox] (Q2) at (6,-2) {$\bar{Q}_2 = E[Y \mid L_2, A_2]$};
+\node[Qbox] (Q1) at (2,-2) {$\bar{Q}_1 = E[\bar{Q}_2^* \mid L_1, A_1]$};
+\node[Qbox] (psi) at (-1.5,-2) {$\hat{\psi} = \overline{\bar{Q}}_1^*$};
+
+% Backward arrows
+\draw[backarrow] (Y) -- (Q2);
+\draw[backarrow] (Q2) -- (Q1);
+\draw[backarrow] (Q1) -- (psi);
+
+\node[uteahred, font=\scriptsize] at (8.3,-1) {Step 1};
+\node[uteahred, font=\scriptsize] at (4,-1.4) {Step 2};
+\node[uteahred, font=\scriptsize] at (0.2,-1.4) {Step 3};
+
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3em}
+
+At each step: regress, \textbf{target} (fluctuate), then pass the updated $\bar{Q}_t^*$ backward.
+
+\vspace{0.3em}
+
+{\small This is Session 6b point-treatment TMLE, \textbf{iterated} through time.}
+
+\end{frame}
+
+\begin{frame}{Three Types of Treatment Strategies (Recap)}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Type} & \textbf{Rule} & \textbf{Example} \\
+\midrule
+\textbf{Static} & $A_t = a$ & ``Always treat'' \\[0.5em]
+\textbf{Dynamic} & $A_t = d(L_t)$ & ``Treat if $L_t < 0$'' \\[0.5em]
+\textbf{MTP} & $A_t = f(A_t^{\text{nat}}, L_t)$ & ``Reduce dose 10\%'' \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{What LTMLE Estimates}
+
+\textbf{The causal contrast}:
+\[
+\psi = E[Y^{\bar{a}_1}] - E[Y^{\bar{a}_0}]
+\]
+
+where $\bar{a}_1$ and $\bar{a}_0$ are two treatment strategies compared head-to-head.
+
+\vspace{0.5em}
+
+\textbf{Identified by the longitudinal G-formula} under:
+\begin{enumerate}
+  \item \textbf{Consistency}: $\bar{A} = \bar{a} \Rightarrow Y = Y^{\bar{a}}$
+  \item \textbf{Sequential exchangeability}: $Y^{\bar{a}} \perp\!\!\!\perp A_t \mid \bar{L}_t, \bar{A}_{t-1}$
+  \item \textbf{Positivity}: $P(A_t = a_t \mid \bar{L}_t, \bar{A}_{t-1}) > 0$
+\end{enumerate}
+
+\vspace{0.5em}
+
+LTMLE provides a \textbf{doubly robust, efficient} estimator of this identified quantity.
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What if we approached the same problem\\from the clinician's perspective?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} ``What RCT would you want to run?''}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{A Confession Before We Begin}
+
+\begin{columns}
+\column{0.13\textwidth}
+\vspace{-0.5em}
+\begin{center}
+\IfFileExists{images/fireworks.png}{\includegraphics[width=1.6cm]{images/fireworks.png}}{}
+\end{center}
+
+\column{0.82\textwidth}
+{\large\textbf{Andy's candid take:}}
+
+\vspace{0.3em}
+
+I have reservations about treating Target Trial Emulation as a standalone framework.
+
+\vspace{0.3em}
+
+\begin{itemize}
+  \item TTE focuses heavily on mimicking a \textbf{conditionally randomized trial}, while leaving identification, estimation efficiency, and sensitivity analysis underspecified.
+\end{itemize}
+
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Reconciling Target Trials and the Causal Roadmap}
+
+Dang \& Balzer (\textit{Epidemiology} 2023) offer a clean synthesis:
+
+\vspace{0.3em}
+
+\begin{center}
+\IfFileExists{images/start with target trial.png}{\includegraphics[width=0.68\textwidth]{images/start with target trial.png}}{}
+\end{center}
+
+\vspace{0.2em}
+
+\textbf{Start} with the target trial protocol to clarify the causal question, then \textbf{follow the 8-step Causal Roadmap} for identification, estimation, sensitivity analysis, and interpretation.
+
+\vspace{0.4em}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\centering
+The target trial protocol anchors \textbf{Step 1} (Define Causal Question).\\
+The Causal Roadmap governs \textbf{Steps 2--8} (\url{https://navigator.tao-rwd.com}).
+}}
+
+\end{frame}
+
+% ============================================================
+% PART 2: TARGET TRIAL EMULATION
+% ============================================================
+
+\section{Target Trial Emulation}
+
+\begin{frame}{Target Trial Emulation: The Core Discipline}
+
+\textbf{Hern\'an \& Robins (2016)}: Every observational analysis implicitly emulates some trial. Make the protocol \textbf{explicit}.
+
+\vspace{0.8em}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={rectangle, draw, thick, rounded corners, minimum width=3.5cm, minimum height=1.2cm, align=center, font=\small}
+]
+\node[box, fill=exposureblue!15] (trial) at (0,0) {\textbf{Target Trial}\\The RCT you wish\\you could run};
+\node[box, fill=outcomegreen!15] (emulate) at (9,0) {\textbf{Emulation}\\Map each protocol\\element to obs.\ data};
+
+\draw[-{Stealth[length=4mm]}, very thick, exposureblue] (trial) -- (emulate);
+\node[exposureblue, font=\scriptsize] at (4.5, 0.5) {Specify, then emulate};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+
+Specifying a target trial \textbf{before} touching the data prevents avoidable time-zero errors.
+
+\end{frame}
+
+\begin{frame}{Seven Protocol Elements}
+
+\begin{center}
+{\small
+\begin{tabular}{clll}
+\toprule
+& \textbf{Element} & \textbf{Target Trial} & \textbf{Emulation} \\
+\midrule
+1 & Eligibility & Inclusion/exclusion criteria & Same, applied to database \\
+2 & Treatment strategies & Arms of the trial & Defined by obs.\ treatment \\
+3 & Assignment & Randomization & Conditional on baseline $L_0$ \\
+4 & Follow-up start & Randomization date & Eligibility date (time zero) \\
+5 & Outcome & Primary endpoint & Same, from records \\
+6 & Causal contrast & ITT or per-protocol & Usually per-protocol \\
+7 & {\color{exposureblue}\textbf{Analysis plan}} & Cox, KM, etc. & IPW, CCW, LTMLE, LMTP \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Example: Surgery for Lung Cancer}
+
+\textbf{Question}: Does surgery within 6 months improve 1-year survival in Stage I--II lung cancer?
+
+\vspace{0.5em}
+
+\begin{center}
+{\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Element} & \textbf{Target Trial} & \textbf{Emulation} \\
+\midrule
+Eligibility & Stage I--II, age $\geq 65$ & Same, from cancer registry \\
+Strategies & Surgery $\leq$6 mo vs.\ none & Observed surgery timing \\
+Assignment & Randomize at diagnosis & Adjust for baseline $L_0$ \\
+Follow-up & From randomization & From diagnosis date ($t_0$) \\
+Outcome & 1-year all-cause mortality & Same \\
+Contrast & Per-protocol & Per-protocol \\
+Analysis & Survival contrast & \textbf{CCW vs.\ LTMLE} \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{What goes wrong when treatment occurs\\after time zero?}}
+
+\vspace{0.5cm}
+{\color{confoundergray} The trap has a famous name: \emph{immortal time bias}.}
+\end{center}
+\vfill
+\end{frame}
+
+% ============================================================
+% PART 3: IMMORTAL TIME BIAS
+% ============================================================
+
+\section{Immortal Time Bias}
+
+\begin{frame}{The Na\"ive Analysis}
+
+\textbf{Typical mistake}: Compare patients who eventually received surgery against those who never did.
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  \draw[->, thick] (0,0) -- (9,0) node[right] {\small Time};
+  \node[font=\scriptsize] at (0,-0.4) {Diagnosis};
+
+  % Patient A (surgery)
+  \draw[very thick, exposureblue] (0,3) -- (3,3);
+  \node[diamond, fill=exposureblue, inner sep=2pt] at (3,3) {};
+  \draw[very thick, exposureblue] (3,3) -- (7.5,3);
+  \node[font=\small] at (-1.2,3) {Patient A};
+  \node[exposureblue, font=\scriptsize] at (3,3.5) {Surgery};
+
+  % Patient B (no surgery, early death)
+  \draw[very thick, uteahred] (0,1.8) -- (1.5,1.8);
+  \node[cross out, draw=uteahred, thick, inner sep=2.5pt] at (1.5,1.8) {};
+  \node[font=\small] at (-1.2,1.8) {Patient B};
+  \node[uteahred, font=\scriptsize] at (1.5,2.3) {Death};
+
+  % Classification
+  \node[exposureblue, font=\small\bfseries] at (8.5,3) {``Surgery''};
+  \node[uteahred, font=\small\bfseries] at (8.5,1.8) {``No surgery''};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3em}
+
+Patient B \textit{never had the opportunity} to receive month-3 surgery. Classifying them by future surgery status compares incompatible survivor pools.
+
+\end{frame}
+
+\begin{frame}{Why This Is Biased}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  \draw[->, thick] (0,0) -- (9,0) node[right] {\small Time};
+  \node[font=\scriptsize] at (0,-0.4) {Diagnosis};
+
+  % Surgery patient
+  \draw[very thick, exposureblue] (0,3) -- (3,3);
+  \node[diamond, fill=exposureblue, inner sep=2pt] at (3,3) {};
+  \draw[very thick, exposureblue] (3,3) -- (7,3);
+  \node[font=\small] at (-1.2,3) {Patient A};
+
+  % Immortal time bracket
+  \draw[decorate, decoration={brace, amplitude=6pt, mirror}, very thick, accentorange]
+    (0,2.4) -- (3,2.4);
+  \node[accentorange, font=\small\bfseries] at (1.5,1.8) {``Immortal time''};
+
+  % Explanation
+  \node[font=\scriptsize, align=left] at (5.5,1.8) {Patient A \textbf{cannot die}\\during this window\\(by definition: they\\survived to get surgery)};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+
+\textbf{The mechanism}: Person-time from diagnosis to surgery represents \textbf{guaranteed survival} for the surgical group. Attributing that risk-free person-time to treatment inflates apparent protection.
+
+\end{frame}
+
+\begin{frame}{How Bad Can It Get?}
+
+\textbf{Immortal time bias can manufacture large protective effects from null treatments.}
+
+\vspace{0.5em}
+
+Published observational claims later traced to immortal time bias:
+\begin{itemize}
+  \item Statin initiation and sharply reduced cancer mortality
+  \item Metformin use and lower cancer incidence
+  \item Post-discharge beta-blocker prescriptions and COPD survival
+\end{itemize}
+
+\vspace{0.5em}
+
+\begin{alertblock}{Direction of Bias}
+Immortal time bias \textbf{always favors the treated group} when surviving to initiate treatment is credited as treated person-time.
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}{Structural Source 1: Selection Bias (Panel A)}
+
+{\small\textbf{Hern\'an et al.\ (2024)}: Treatment $A_0$ is assigned at time 0, and the analyst restricts to patients who \textbf{survived to time 3} ($Y_3 = 0$).}
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tikzpicture}[x=1.1cm, y=1.1cm]
+  \node[dagvar=exposureblue] (A0) at (0,1) {$A_0$};
+  \node[condvar=uteahred] (Y3) at (3,1) {$Y_3\!=\!0$};
+  \node[dagvar=outcomegreen] (Y12) at (6,1) {$Y_{12}$};
+  \node[dagvar=confoundergray, minimum width=1.2cm, minimum height=0.6cm] (U) at (4.5,2.5) {$U$};
+
+  \draw[dagarr] (A0) -- (Y3);
+  \draw[dagarr] (Y3) -- (Y12);
+  \draw[dagarr] (U) -- (Y3);
+  \draw[dagarr] (U) -- (Y12);
+  \draw[dagarr, bend right=25] (A0) to (Y12);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2em}
+
+Conditioning on $Y_3 = 0$ opens the collider path: $A_0 \to Y_3 \leftarrow U \to Y_{12}$.
+
+\vspace{0.3em}
+
+{\small\color{exposureblue} Treated survivors at month 3 differ systematically in latent frailty $U$ from untreated survivors at month 3.}
+
+\end{frame}
+
+\begin{frame}{Structural Source 2: Misclassification Bias (Panel B)}
+
+{\small $Z^*$ is a \textbf{reconstructed strategy label}: a deterministic function of post-baseline treatment $A_{0\text{-}2}$ and intermediate survival $Y_{1\text{-}2}$.}
+
+\vspace{0.3em}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm, y=0.95cm]
+  \node[dagvar=exposureblue] (A02) at (0,1) {$A_{0\text{-}2}$};
+  \node[dagvar=ccwpurple] (Y12a) at (3,1) {$Y_{1\text{-}2}$};
+  \node[dagvar=outcomegreen] (Y12b) at (6,1) {$Y_{12}$};
+  \node[dagvar=confoundergray, minimum width=1.2cm, minimum height=0.6cm] (U2) at (4.5,2.3) {$U$};
+  \node[condvar=uteahred] (Zstar) at (1.5,-0.6) {$Z^*$};
+
+  \draw[dagarr] (A02) -- (Y12a);
+  \draw[dagarr] (Y12a) -- (Y12b);
+  \draw[dagarr] (U2) -- (Y12a);
+  \draw[dagarr] (U2) -- (Y12b);
+  \draw[dagarr, bend right=20] (A02) to (Y12b);
+  \draw[dagarr] (A02) -- (Zstar);
+  \draw[dagarr] (Y12a) -- (Zstar);
+
+  \node[font=\scriptsize\itshape, text=confoundergray] at (1.5,-1.3) {$Z^* = f(A_{0\text{-}2},\; Y_{1\text{-}2})$ \quad deterministic};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.2em}
+
+{\small $Z^*$ is a \textbf{collider} on $A_{0\text{-}2} \to Z^* \leftarrow Y_{1\text{-}2}$; stratifying on $Z^*$ opens a non-causal path through $U$.}
+
+\end{frame}
+
+\begin{frame}{Selection and Misclassification Generate the Bias}
+
+\colorbox{highlightyellow}{\parbox{0.9\textwidth}{\centering
+Immortal time is a symptom; \textbf{post-baseline selection or strategy misclassification} is the structural cause.
+}}
+
+\vspace{0.8em}
+
+\begin{columns}
+\column{0.45\textwidth}
+\textbf{Panel A} (Selection)\\
+{\small Requiring post-assignment survival ($Y_3 = 0$) to enter the analytic cohort opens a collider path through latent frailty $U$.}
+
+\column{0.45\textwidth}
+\textbf{Panel B} (Misclassification)\\
+{\small Defining exposure by what patients \textit{eventually did} constructs a collider $Z^*$ driven by both treatment and survival.}
+\end{columns}
+
+\end{frame}
+
+% ============================================================
+% PART 4: CLONE-CENSOR-WEIGHT (CCW)
+% ============================================================
+
+\section{Clone-Censor-Weight (CCW)}
+
+\begin{frame}{CCW Operationalizes TTE in Observational Data}
+
+\begin{center}
+\begin{tikzpicture}[x=0.75cm, y=0.75cm]
+  \node[stepbox=exposureblue] (clone) at (0,2.5) {\textbf{1.\ Clone}\\{\tiny Copy each person}};
+  \node[stepbox=ccwpurple] (assign) at (3,2.5) {\textbf{2.\ Assign}\\{\tiny One clone per arm}};
+  \node[stepbox=uteahred] (censor) at (6,2.5) {\textbf{3.\ Censor}\\{\tiny On deviation}};
+  \node[stepbox=accentorange] (weight) at (9,2.5) {\textbf{4.\ Weight}\\{\tiny IPCW for bias}};
+
+  \draw[dagarr] (clone) -- (assign);
+  \draw[dagarr] (assign) -- (censor);
+  \draw[dagarr] (censor) -- (weight);
+
+  \draw[confoundergray!40, semithick] (0,0) -- (10.5,0);
+  \draw[confoundergray!40] (0.5,-0.15) -- (0.5,0.15);
+  \node[font=\scriptsize, text=confoundergray!60] at (0.5,-0.4) {$t_0$};
+  \draw[confoundergray!40] (3.5,-0.15) -- (3.5,0.15);
+  \node[font=\scriptsize, text=confoundergray!60] at (3.5,-0.4) {$t_1$};
+  \draw[confoundergray!40] (6.5,-0.15) -- (6.5,0.15);
+  \node[font=\scriptsize, text=confoundergray!60] at (6.5,-0.4) {$t_2$};
+  \draw[confoundergray!40] (9.5,-0.15) -- (9.5,0.15);
+  \node[font=\scriptsize, text=confoundergray!60] at (9.5,-0.4) {$t_3$};
+
+  \draw[exposureblue, thick] (0.5,1.3) -- (10.2,1.3);
+  \node[font=\scriptsize, text=exposureblue, anchor=west] at (10.4,1.3) {Treat};
+
+  \draw[uteahred, thick] (0.5,0.8) -- (6.5,0.8);
+  \draw[uteahred!30, dashed] (6.5,0.8) -- (9.5,0.8);
+  \node[font=\scriptsize, text=uteahred, anchor=west] at (10.4,0.8) {No treat};
+
+  \node[font=\bfseries, text=uteahred] at (6.5,0.8) {$\times$};
+  \fill[exposureblue] (6.5,1.3) circle (2pt);
+  \node[font=\tiny\itshape, text=confoundergray, anchor=south] at (6.5,1.45) {Treat initiated};
+  \fill[confoundergray] (0.5,1.05) circle (2pt);
+  \node[font=\tiny\itshape, text=confoundergray, anchor=east] at (0.3,1.05) {Clone};
+
+  \node[summbox=exposureblue] at (1.5,-1.5) {\textbf{No immortal time}\\{\scriptsize Follow-up starts at $t_0$}};
+  \node[summbox=ccwpurple] at (5,-1.5) {\textbf{No misclassification}\\{\scriptsize $Z$ assigned at baseline}};
+  \node[summbox=accentorange] at (8.5,-1.5) {\textbf{Exchangeability}\\{\scriptsize IPCW restores it}};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.3em}
+
+{\footnotesize Compatible longitudinal estimators: IPCW/CCW, LTMLE, LMTP, parametric G-computation.}
+
+\end{frame}
+
+\begin{frame}[plain]
+\vfill
+\begin{center}
+{\Large\textbf{Clone every patient.\\Censor when they deviate.\\Weight to correct for censoring.}}
+
+\vspace{0.5cm}
+{\color{confoundergray} Three steps with direct clinical intuition.}
+\end{center}
+\vfill
+\end{frame}
+
+\begin{frame}{Step 1: Clone}
+
+\begin{center}
+\begin{tikzpicture}[
+  patient/.style={rectangle, draw, thick, rounded corners, minimum width=2.5cm, minimum height=0.8cm, align=center, font=\small}
+]
+  \node[patient, fill=confoundergray!20] (orig) at (0,2) {Patient $i$ at baseline};
+  \node[patient, fill=exposureblue!20] (c1) at (-3.5,0) {Clone $i_1$: ``Surgery\\within 6 months''};
+  \node[patient, fill=uteahred!15] (c0) at (3.5,0) {Clone $i_0$: ``No surgery\\within 6 months''};
+
+  \draw[-{Stealth[length=3mm]}, thick] (orig) -- (c1);
+  \draw[-{Stealth[length=3mm]}, thick] (orig) -- (c0);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{itemize}
+  \item Both clones are \textbf{identical at $t_0$}: exact baseline covariate balance by construction
+  \item They differ only in their \textbf{assigned grace-period strategy}
+  \item With $n$ eligible patients and 2 strategies, the cloned cohort begins with $2n$ records
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Step 2: Censor When Deviating}
+
+\textbf{Grace period}: the clinically specified window for treatment initiation (6 months).
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+  \draw[->, thick] (0,0) -- (11,0) node[right] {\small Time};
+  \draw[dashed, confoundergray, thick] (4.5,0) -- (4.5,6.5);
+  \node[font=\scriptsize\bfseries] at (4.5,7) {Grace period ends};
+  \node[font=\scriptsize] at (4.5,6.5) {(6 months)};
+
+  % Scenario A: surgery at 3mo
+  \node[font=\scriptsize\bfseries] at (-1.2,5.5) {Scenario A};
+  \draw[very thick, exposureblue] (0,5.5) -- (2.5,5.5);
+  \node[diamond, fill=exposureblue, inner sep=1.5pt] at (2.5,5.5) {};
+  \draw[very thick, exposureblue] (2.5,5.5) -- (8,5.5);
+  \node[exposureblue, font=\tiny] at (2.5,6) {Surgery 3mo};
+  \node[font=\tiny, align=left] at (9.8,5.8) {Surg clone: \textcolor{outcomegreen}{follows}};
+  \node[font=\tiny, align=left] at (9.8,5.2) {Ctrl clone: \textcolor{uteahred}{censored at 3mo}};
+
+  % Scenario B: no surgery
+  \node[font=\scriptsize\bfseries] at (-1.2,3.5) {Scenario B};
+  \draw[very thick, confoundergray] (0,3.5) -- (9,3.5);
+  \node[font=\tiny, align=left] at (9.8,3.8) {Surg clone: \textcolor{uteahred}{censored at 6mo}};
+  \node[font=\tiny, align=left] at (9.8,3.2) {Ctrl clone: \textcolor{outcomegreen}{follows}};
+
+  % Scenario C: death at 2mo
+  \node[font=\scriptsize\bfseries] at (-1.2,1.5) {Scenario C};
+  \draw[very thick, confoundergray] (0,1.5) -- (1.5,1.5);
+  \node[cross out, draw=uteahred, thick, inner sep=2pt] at (1.5,1.5) {};
+  \node[uteahred, font=\tiny] at (1.5,2) {Death 2mo};
+  \node[font=\tiny, align=left] at (9.8,1.8) {Surg clone: \textcolor{outcomegreen}{event observed}};
+  \node[font=\tiny, align=left] at (9.8,1.2) {Ctrl clone: \textcolor{outcomegreen}{event observed}};
+\end{tikzpicture}
+\end{center}
+
+\end{frame}
+
+\begin{frame}{The Catch: Artificial Censoring Is Informative}
+
+\textbf{Why censoring requires adjustment}: Patients deviate from an assigned strategy for prognostic reasons.
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item Frailer patients are less likely to undergo surgery (censored at 6 months in the surgery arm)
+  \item Fitter patients are more likely to undergo surgery early (censored at surgery in the control arm)
+  \item Artificial censoring depends on baseline and time-varying clinical covariates
+\end{itemize}
+
+\vspace{0.5em}
+
+\begin{alertblock}{Unweighted Censoring Reintroduces Selection Bias}
+Without reweighting, uncensored clones in the two arms diverge in prognosis over the grace window.
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}{Step 3: Inverse Probability of Censoring Weights}
+
+\textbf{IPCW}: Up-weight clones remaining uncensored to represent prognostic peers who deviated.
+
+\vspace{0.5em}
+
+\[
+W_i(t) = \prod_{s=1}^{t} \frac{1}{P(\text{Uncensored at } s \mid \bar{L}(s), \bar{A}(s{-}1))}
+\]
+
+\vspace{0.3em}
+
+\textbf{In practice}:
+\begin{enumerate}
+  \item Fit a pooled logistic or Cox model for the arm-specific censoring hazard
+  \item Compute cumulative probability of remaining uncensored $\hat{S}_C(t)$
+  \item Weight person-time by $1 / \hat{S}_C(t)$ and resample \emph{patients} via bootstrap
+\end{enumerate}
+
+\vspace{0.5em}
+
+{\small This applies the inverse probability weighting logic from Session 4a to artificial protocol censoring.}
+
+\end{frame}
+
+\begin{frame}{CCW Requires Explicit Clinical Decisions}
+
+\begin{alertblock}{Pre-specified protocol choices (Step 1 of the Roadmap)}
+\begin{enumerate}
+  \item \textbf{Grace period}: What initiation window reflects clinical practice (e.g., 90 vs.\ 180 days)?
+  \item \textbf{Time zero}: When are eligibility criteria met and follow-up started?
+  \item \textbf{Treatment definition}: What procedures or prescriptions count as initiation?
+  \item \textbf{Strategy contrast}: Which regimes are compared head-to-head?
+\end{enumerate}
+\end{alertblock}
+
+\vspace{0.5em}
+
+\textbf{Strength}: Forces transparent clinical protocol specification before modeling.
+
+\vspace{0.3em}
+
+\textbf{Trade-off}: Different grace windows define genuinely different causal estimands.
+
+\end{frame}
+
+% ============================================================
+% PART 5: LTMLE SUBSUMES CCW
+% ============================================================
+
+\section{LTMLE Subsumes CCW}
+
+\begin{frame}{Separating the Design Layer from the Estimation Layer}
+
+\vspace{0.5em}
+
+\begin{columns}
+\column{0.45\textwidth}
+\begin{block}{Design Layer (Protocol Clarity)}
+\begin{itemize}
+  \item Align eligibility and $t_0$
+  \item Define grace-period compliance
+  \item Prevent future-looking labels
+\end{itemize}
+\end{block}
+
+\column{0.45\textwidth}
+\begin{block}{Estimation Layer (CCW = IPCW)}
+\begin{itemize}
+  \item Inverse probability weights only
+  \item Weighted Cox or Kaplan--Meier
+  \item Patient-level bootstrap SEs
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.8em}
+
+CCW's contribution sits in the \textbf{design layer}. Once the grace-period regime is defined, standard CCW relies on an IPCW-only estimator that lacks double robustness, efficiency, and analytic influence-curve inference.
+
+\end{frame}
+
+\begin{frame}{Why LTMLE Subsumes CCW}
+
+\textbf{Three dimensions in which LTMLE generalizes CCW on the same G-formula functional}:
+
+\vspace{0.5em}
+
+\begin{enumerate}
+  \item \textbf{Double Robustness}: CCW models only the treatment/censoring mechanism ($g$). LTMLE pairs $g$ with iterated outcome regressions ($Q$), remaining consistent if \textit{either} sequence is correctly specified.
+
+  \vspace{0.5em}
+
+  \item \textbf{Semiparametric Efficiency}: Under regularity conditions and consistent nuisance learning, LTMLE attains the semiparametric efficiency bound with closed-form EIF confidence intervals.
+
+  \vspace{0.5em}
+
+  \item \textbf{Regime Flexibility}: LTMLE and LMTP estimate static, dynamic threshold, and modified treatment policy contrasts directly via \texttt{SuperLearner}.
+\end{enumerate}
+
+\end{frame}
+
+% ============================================================
+% PART 6: WORKED EXAMPLE (Maringe et al. NSCLC data)
+% ============================================================
+
+\section{Worked Example}
+
+\begin{frame}{Worked Example: Synthetic Maringe NSCLC Cohort}
+
+\textbf{Maringe et al.\ (2020)}: Simulated NSCLC surgery tutorial dataset (\texttt{maringe\_lung.rds}).
+
+\vspace{0.3em}
+
+\begin{columns}
+\column{0.50\textwidth}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item Simulated cohort of early-stage NSCLC patients
+  \item Grace-period surgical initiation vs.\ conservative management
+  \item Median time to surgery: $\sim 25\text{--}30$ days
+  \item 1-year follow-up, all-cause mortality
+  \item Baseline covariates: age, sex, performance status, stage, deprivation, Charlson, emergency route
+\end{itemize}
+
+\column{0.48\textwidth}
+\IfFileExists{images/maringe_data_head.png}{\includegraphics[width=\textwidth]{images/maringe_data_head.png}}{}
+\end{columns}
+
+\vspace{0.5em}
+
+\textbf{Strategies} (6-month grace period):
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item $\bar{a}_1$: Surgery within 182 days (``initiate within grace window'')
+  \item $\bar{a}_0$: No surgery within 182 days (``control'')
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Step 1: Clone Into Two Baseline Timelines per Patient}
+
+Each patient enters both arms at $t_0 = 0$ with identical baseline covariates.
+
+\vspace{0.3em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\textbf{P1186} (surgical patient):
+
+\IfFileExists{images/clone_P1186_timeline.png}{\includegraphics[width=0.86\textwidth]{images/clone_P1186_timeline.png}}{}
+
+{\footnotesize Clone~1 follows the surgical arm throughout. Clone~0 is artificially censored on the day surgery occurs.}
+
+\column{0.48\textwidth}
+\textbf{P1074} (non-surgical patient):
+
+\IfFileExists{images/clone_P1074_timeline.png}{\includegraphics[width=0.86\textwidth]{images/clone_P1074_timeline.png}}{}
+
+{\footnotesize Clone~0 follows the non-surgical arm throughout. Clone~1 is artificially censored at day~182 (end of grace window).}
+\end{columns}
+
+\end{frame}
+
+\begin{frame}{Step 3: IPCW Corrects for Informative Censoring}
+
+{\small The censoring hazard model estimates $\hat{S}_C(t) = P(\text{uncensored through } t)$; weights equal $1/\hat{S}_C(t)$.}
+
+\begin{center}
+\IfFileExists{images/ipcw_weights_P1074.png}{\includegraphics[width=0.46\textwidth]{images/ipcw_weights_P1074.png}}{}
+\end{center}
+
+{\footnotesize For P1074, the ``no surgery'' clone maintains weight near 1, while the ``surgery'' clone's weight rises across the grace window until censoring at day~182.}
+
+\end{frame}
+
+\begin{frame}{Results: Na\"ive vs.\ CCW on Synthetic NSCLC Data}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Method} & \textbf{HR} & \textbf{95\% CI} & \textbf{Robustness} \\
+\midrule
+Na\"ive Cox (immortal-time biased) & $0.40$ & N/A (biased) & None \\[0.3em]
+\textbf{CCW} (IPCW Cox) & $0.61$ & $[0.49,\, 0.75]$ & Single ($g$ only) \\[0.3em]
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.5em}
+
+\begin{itemize}\setlength{\itemsep}{3pt}
+  \item The na\"ive HR of $0.40$ substantially exaggerates the survival benefit of surgery
+  \item Removing immortal time via CCW attenuates the HR to $0.61$
+  \item Bootstrap 95\% CIs resample \emph{patients} prior to cloning; \texttt{code/session\_11a\_ltmle\_vs\_ccw.Rmd} pairs this directly with discretized \texttt{ltmle}
+\end{itemize}
+
+\end{frame}
+
+% ============================================================
+% CLOSING
+% ============================================================
+
+\section{Takeaways}
+
+\begin{frame}{Summary and Bridge to the ICU Clinical Arc}
+
+\begin{textblock*}{1.5cm}(0.88\paperwidth,0.04\paperheight)
+  \IfFileExists{images/fireworks.png}{\includegraphics[width=1.3cm]{images/fireworks.png}}{}
+\end{textblock*}
+
+{\small
+\begin{enumerate}
+  \item \textbf{Target Trial Emulation} anchors Step 1 of the 8-step Causal Roadmap: align eligibility, strategy assignment, and follow-up at time zero.
+
+  \item \textbf{Immortal time bias} stems from post-baseline survivor selection (Panel A) or future-looking exposure labels (Panel B).
+
+  \item \textbf{CCW} resolves time-zero misalignment via baseline cloning, artificial censoring on deviation, and IPCW.
+
+  \item \textbf{LTMLE} estimates the identical longitudinal G-formula target with \textbf{double robustness}, \textbf{efficiency}, and analytic EIF inference.
+
+  \item \textbf{Next (Session 11b)}: We launch our three-session ICU pressure-injury Clinical Arc, auditing crude charting vs.\ longitudinal bedside causal effects.
+\end{enumerate}
+}
+
+\end{frame}
+
+\end{document}
